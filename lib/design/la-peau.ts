@@ -139,6 +139,15 @@ export function lesEffets(direction: Manifeste['direction']): string {
       '@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {',
       '  .apparait { animation: vavi-apparait linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }',
       '} }',
+      // LES ORNEMENTS (28/11, `briques/ornements.tsx`) : le timbre tourne, le trait du mot souligné se trace en entrant à
+      // l'écran ; sans `animation-timeline`, il se trace une fois au chargement. Rien de cela pour qui demande moins de mouvement.
+      `@keyframes vavi-tourne { to { rotate: 360deg; } }`,
+      `@keyframes vavi-trace { from { stroke-dashoffset: 1; } }`,
+      '@media (prefers-reduced-motion: no-preference) {',
+      `  .tourne { transform-box: fill-box; transform-origin: center; animation: vavi-tourne ${mouvement === 'vivant' ? 26 : 48}s linear infinite; }`,
+      '  .se-trace { stroke-dasharray: 1; animation: vavi-trace 1.1s cubic-bezier(.6,.1,.3,1) .25s both; }',
+      '  @supports (animation-timeline: view()) { .se-trace { animation-timeline: view(); animation-range: entry 20% cover 45%; animation-delay: 0s; } }',
+      '}',
     ].join('\n') : '',
   ].filter(Boolean).join('\n');
 }
