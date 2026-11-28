@@ -1,0 +1,26 @@
+name: Inscrire vavi au registre MCP
+
+# La fiche de vavi dans le registre officiel des serveurs MCP (registry.modelcontextprotocol.io), que les annuaires
+# (PulseMCP, Smithery…) recopient. Elle se publie quand server.json change sur main, ou à la main (Actions, « Run workflow »).
+# Oui d'Antoine du 28/11. Une nouvelle version de la fiche exige un nouveau numéro « version » dans server.json.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [server.json]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publier la fiche
+        run: |
+          curl -sL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

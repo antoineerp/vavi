@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.antoineerp/vavi",
+  "title": "vavi",
+  "description": "Managed backend for apps Claude builds: database, EU hosting, Stripe, emails, owner console.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.vavi.dev",
+  "remotes": [
+    { "type": "streamable-http", "url": "https://www.vavi.dev/api/mcp" }
+  ]
+}
