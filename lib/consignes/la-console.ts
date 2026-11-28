@@ -29,7 +29,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing' },
   regles: { fr: 'Règles', en: 'Rules', sert: 'the business rules the database holds on rows' },
   confidentialite: { fr: 'Confidentialité', en: 'Privacy', sert: 'the record of processing (GDPR) derived from app.json' },
-  connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, any API), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here' },
+  connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, any API), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here; how many users of the app connected their own account' },
   secrets: { fr: 'Clés secrètes', en: 'Secret keys', sert: 'secret keys of the app (ANTHROPIC_API_KEY for AI, email or SMS provider keys), never shown again' },
 };
 
@@ -42,6 +42,7 @@ export const REGLAGES = {
     '3. OAuth consent screen: app name, support email, the scopes (gmail.modify, calendar.events or spreadsheets); in test mode, add the test users’ addresses.',
     '4. Credentials → Create credentials → OAuth client ID → Web application; authorised redirect URI: {retour}.',
     '5. In the vavi console, Connectors → “Your Google client”: paste the Client ID and Client secret, then “Connect Gmail” (or Calendar, Sheets) and accept on Google’s page.',
+    '6. Each user of the app then connects their own mailbox from the app (the page that calls `capacites.connecteur.relier`); in test mode, only the test users added in step 3 can.',
   ],
 } as const;
 

@@ -11,7 +11,7 @@ import { DOSSIER_DES_AGENTS } from '@/lib/publication/servir';
 import { leSecretScelle } from '@/lib/projets/les-projets';
 import { MODELE_PAR_DEFAUT, SECRET_DE_L_IA } from '@/lib/capacites/l-ia';
 import { IA_PAR_JOUR, type Agent } from '@/lib/backend/app/les-agents';
-import { lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
+import { lesComptesQuiOntRelie, lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { lancerUnAgent, type Course } from './le-moteur';
 import { lesBriquesReelles } from './les-briques';
 
@@ -33,12 +33,16 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
   if (!s.lu) return { raison: `the secret keys of the project could not be read (${s.pourquoi})` };
   const ouverte = s.valeur === null ? null : o.ouvrir(o.projet, SECRET_DE_L_IA, s.valeur);
   const max = o.agent.ia_par_jour ?? IA_PAR_JOUR.defaut;
+  const p = await o.base.from('vavi_projets').select('proprietaire').eq('id', o.projet).maybeSingle<{ proprietaire: string }>();
+  const proprietaire = p.error ? null : p.data?.proprietaire ?? null;
   return lancerUnAgent({
     code: code.octets, declencheur: o.declencheur,
     briques: lesBriquesReelles({
       base: o.base, schema: o.schema, compte: o.compte, cleIA: ouverte?.lu ? ouverte.valeur : null,
       modele: process.env.VAVI_MODELE_DES_APPS || MODELE_PAR_DEFAUT,
-      connecteurs: lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }),
+      connecteurs: (qui) => lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }, qui),
+      proprietaire,
+      comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       plafondIA: async () => {
         const r = await o.base.rpc('vavi_plafond', { p_cle: `agent-ia:${o.projet}:${o.agent.nom}:${max}`, p_fenetre_s: 86_400, p_max: max });
         return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data === true };

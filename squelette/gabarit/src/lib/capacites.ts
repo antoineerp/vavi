@@ -111,7 +111,26 @@ const TOUTES = {
     oublier: (ligne: { readonly table: string; readonly id: string }) => appelerLaPlateforme<{ readonly oublies: number }>('docs/<projet>/forget', { ligne }),
   },
   connecteur: {
-    /** Le logiciel que le propriétaire a branché, par son nom ; sa clé reste à la plateforme. */
+    /**
+     * Relie le compte de LA PERSONNE CONNECTÉE (Gmail `gmail`, Google Agenda `agenda`, Google Sheets `sheets`) : la page
+     * part vers l'accord du fournisseur, la personne confirme chez vavi, puis revient à `chemin` de l'app avec
+     * `?vavi_relie=ok|annule|refuse|echec&nom=<nom>` dans l'adresse, à lire pour lui dire ce qui s'est passé.
+     */
+    relier: async (nom: string, o: { readonly chemin?: string } = {}) => {
+      const ou = typeof window !== 'undefined' && (/^apercu-/.test(window.location.hostname) || /^\/p\//.test(window.location.pathname)) ? 'apercu' : 'en_ligne';
+      const r = await appelerLaPlateforme<{ adresse: string }>('external/<projet>/comptes', { geste: 'relier', nom, chemin: o.chemin ?? window.location.pathname, ou });
+      if (r.forme === 'donnee') window.location.assign(r.donnee.adresse);
+      return lu(r, () => null);
+    },
+    /** Les comptes que la personne connectée a reliés ; `aReconnecter` : l'accès a été retiré, `relier` à nouveau. */
+    relies: async () => lu(await appelerLaPlateforme<{ relies: { nom: string; compte: string | null; a_relier_a_nouveau: boolean }[] }>('external/<projet>/comptes', { geste: 'relies' }),
+      (d) => d.relies.map((x) => ({ nom: x.nom, compte: x.compte, aReconnecter: x.a_relier_a_nouveau }))),
+    /** Retire le compte relié de la personne connectée. */
+    retirer: (nom: string) => appelerLaPlateforme<{ readonly retire: string }>('external/<projet>/comptes', { geste: 'retirer', nom }),
+    /**
+     * Le logiciel que le propriétaire a branché, par son nom ; sa clé reste à la plateforme. Un compte que chaque personne
+     * relie (gmail…) est celui de la personne connectée ; elle ne l'a pas relié : un refus 409 `compte à relier`.
+     */
     appeler: async <T = unknown>(nom: string, o: { readonly chemin?: string; readonly methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly corps?: unknown } = {}) =>
       lu(await appelerLaPlateforme<{ statut: number; donnees?: T; corps: string }>('external/<projet>/call', { cible: nom, chemin: o.chemin, methode: o.methode, requete: o.corps }),
         (d) => ({ statut: d.statut, donnees: d.donnees ?? null, texte: d.corps })),

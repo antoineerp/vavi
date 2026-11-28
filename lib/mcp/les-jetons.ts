@@ -27,7 +27,7 @@ export interface Code { readonly client: string; readonly redirection: string; r
 /** `emis` : l'instant d'émission (ms), que la déconnexion de Claude compare ; absent sur un jeton d'avant le 24/11. */
 export interface Acces { readonly compte: string; readonly client: string; readonly emis?: number }
 
-type Piece = 'client' | 'code' | 'acces' | 'renouvellement' | 'vue' | 'liaison' | `secret:${string}`;
+type Piece = 'client' | 'code' | 'acces' | 'renouvellement' | 'vue' | 'liaison' | 'accord' | `secret:${string}`;
 const PREFIXE = 'vavi.';
 
 /** La clé des jetons, lue de l'environnement : absente ou mal formée, aucune pièce ne s'écrit ni ne se lit. */
@@ -172,7 +172,23 @@ export function lireUnJetonDeVue(jeton: unknown, compte: string, maintenant = Da
  * projet, le modèle, le compte vavi qui l'a demandé, et le vérificateur PKCE. Scellé, valable 10 minutes : le retour ne
  * relie que ce que ce compte a demandé, pour ce projet.
  */
-export interface Liaison { readonly projet: string; readonly modele: string; readonly compte: string; readonly verificateur: string }
+export interface Liaison {
+  readonly projet: string; readonly modele: string; readonly compte: string; readonly verificateur: string;
+  /**
+   * Une liaison commencée DANS L'APP par l'un de ses utilisateurs (28/11) : l'adresse de l'app où revenir (tirée de
+   * l'adresse servie, jamais de l'appelant) et son courriel dans l'app, montré à la confirmation. Absent : le propriétaire,
+   * depuis la console.
+   */
+  readonly retour?: string; readonly courriel?: string | null;
+}
 export const DUREE_DE_LA_LIAISON_MS = 10 * 60_000;
 export const ecrireUneLiaison = (l: Liaison, maintenant = Date.now()): string => sceller('liaison', l, maintenant + DUREE_DE_LA_LIAISON_MS);
 export const lireUneLiaison = (piece: unknown, maintenant = Date.now()): Issue<Liaison> => desceller<Liaison>('liaison', piece, maintenant);
+
+/**
+ * L'accord reçu du fournisseur pour un utilisateur de l'app, en attente de SA confirmation (« relier la boîte X à votre
+ * compte Y ») : une liaison commencée par un autre et envoyée en lien ne relie rien sans ce clic. Scellé, 10 minutes.
+ */
+export interface Accord { readonly liaison: Liaison; readonly connecteur: string }
+export const ecrireUnAccord = (a: Accord, maintenant = Date.now()): string => sceller('accord', a, maintenant + DUREE_DE_LA_LIAISON_MS);
+export const lireUnAccord = (piece: unknown, maintenant = Date.now()): Issue<Accord> => desceller<Accord>('accord', piece, maintenant);
