@@ -12,7 +12,7 @@ import { laPersonneDuJeton } from '@/app/_partage/les-comptes-reels';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { clientDeService } from '@/lib/supabase/service';
 import { leJeton } from '@/lib/capacites/la-porte';
-import { adresseDAccord, MODELES_OAUTH, RETOUR_DE_LA_LIAISON, unVerificateur } from '@/lib/connecteurs/l-autorisation';
+import { adresseDAccord, laRedirection, MODELES_OAUTH, unVerificateur } from '@/lib/connecteurs/l-autorisation';
 import { leClientDuProjet, lesComptesReliesDe } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { ecrireUneLiaison, ouvrirUnSecret, scellerUnSecret } from '@/lib/mcp/les-jetons';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
@@ -52,7 +52,7 @@ export async function POST(requete: Request, { params }: { params: Promise<{ pro
       const personne = await laPersonneDuJeton(leJeton(requete.headers.get('authorization')), projet);
       const verificateur = unVerificateur();
       const etat = ecrireUneLiaison({ projet, modele: m.id, compte, verificateur, retour, courriel: personne?.courriel ?? null });
-      return reponse(200, { adresse: adresseDAccord(m, client, `${adresseDeLaPlateforme()}${RETOUR_DE_LA_LIAISON}`, etat, verificateur) });
+      return reponse(200, { adresse: adresseDAccord(m, client, laRedirection(client, adresseDeLaPlateforme()), etat, verificateur) });
     }
     default:
       return reponse(400, { error: 'geste inconnu', detail: 'relier, relies or retirer' });

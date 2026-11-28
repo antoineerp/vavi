@@ -7,7 +7,9 @@
  * l'accès se renouvelle seul ; un accord retiré se dit « à reconnecter », avec le bouton pour le faire.
  */
 import { MODELES_DE_CONNECTEURS, FORMES_D_ACCES } from '@/lib/connecteurs/l-acces';
-import { FOURNISSEURS, FOURNISSEURS_CONNUS, MODELES_OAUTH, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
+import { duTexteDuClient, FOURNISSEURS, FOURNISSEURS_CONNUS, laRedirection, MODELES_OAUTH, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
+import { LA_VALIDATION_GOOGLE, uneEtape } from '@/lib/consignes/la-console';
+import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { connecteurDuSecret, duSecret, secretDuConnecteur, type Connecteur } from '@/lib/connecteurs/les-connecteurs';
 import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
@@ -35,6 +37,11 @@ const MOTS = {
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Garder le client', faitClient: 'Le client est gardé, chiffré.', faitClientRetire: 'Le client est retiré.',
     faitRelie: (nom: string) => `Le compte est relié : l’app et ses agents appellent « ${nom} ».`,
     parSesUtilisateurs: (n: number) => `${n} utilisateur${n > 1 ? 's' : ''} de l’app ${n > 1 ? 'ont' : 'a'} relié ${n > 1 ? 'leur' : 'son'} compte`,
+    redirection: 'URI de redirection déclarée dans ce client', surVavi: (u: string) => `sur vavi : ${u}`, surDomaine: (u: string) => `sur votre domaine : ${u}`,
+    redirectionUtilisee: (u: string) => `URI de redirection utilisée : ${u}`,
+    valider: (f: string) => `Ouvrir l’app à tous : la faire valider par ${f}`,
+    validerAide: (f: string) => `En mode test, seules les adresses ajoutées comme testeurs peuvent relier leur compte, et l’accès s’arrête au bout de 7 jours. Pour l’ouvrir à tous, c’est vous qui la faites valider par ${f}, dans votre compte : ${f} ne permet à personne d’autre de le faire. Demandez à Claude de préparer les textes qu’on vous demande (page sur les données ${f}, justification de chaque accès, déroulé de la vidéo).`,
+    sansDomaine: 'Branchez d’abord votre domaine (écran Domaine) : la validation en dépend.',
   },
   en: {
     titre: 'Connectors', explication: 'Plug in here a software your app must call. Its key is encrypted and never shown again; the app calls it by its name, never by an address it would choose.',
@@ -54,6 +61,11 @@ const MOTS = {
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Save the client', faitClient: 'The client is saved, encrypted.', faitClientRetire: 'The client is removed.',
     faitRelie: (nom: string) => `The account is connected: the app and its agents call “${nom}”.`,
     parSesUtilisateurs: (n: number) => `${n} user${n > 1 ? 's' : ''} of the app connected their own account`,
+    redirection: 'Redirect URI declared in this client', surVavi: (u: string) => `on vavi: ${u}`, surDomaine: (u: string) => `on your domain: ${u}`,
+    redirectionUtilisee: (u: string) => `Redirect URI in use: ${u}`,
+    valider: (f: string) => `Open the app to everyone: get it verified by ${f}`,
+    validerAide: (f: string) => `In test mode, only the addresses added as test users can connect their account, and access stops after 7 days. To open it to everyone, you get it verified by ${f}, in your own account: ${f} lets nobody else do it. Ask Claude to prepare the texts you are asked for (page on ${f} data, justification of each scope, demo video script).`,
+    sansDomaine: 'Connect your domain first (Domain screen): verification depends on it.',
   },
 } as const;
 
@@ -76,6 +88,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   const dejaBranche = new Set(branches.map((b) => b.nom));
   const clients = new Set(FOURNISSEURS_CONNUS.filter((f) => noms.lu && noms.valeur.includes(secretDuClient(f))));
+  // Le domaine à soi de l'app (actif) : l'URI de redirection peut y être déclarée, condition de la validation par Google.
+  const domaine = (await laCarteDesDomainesReelle()).parProjet.get(id) ?? null;
+  const plateforme = adresseDeLaPlateforme();
+  const lesClients = new Map(await Promise.all([...clients].map(async (f) => {
+    const s = await ouvrir(secretDuClient(f));
+    return [f, s.lu ? duTexteDuClient(s.valeur) : null] as const;
+  })));
   // Combien d'utilisateurs de l'app ont relié leur propre compte (28/11), par connecteur ; jamais lesquels ni leurs jetons.
   const relies = await c.base.from('vavi_comptes_relies').select('nom').eq('projet', id).returns<{ nom: string }[]>();
   const parNom = new Map<string, number>();
@@ -125,8 +144,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <details key={f} open={!clients.has(f)} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
             <summary style={{ cursor: 'pointer' }}><strong>{m.client(FOURNISSEURS[f].libelle)}</strong>{clients.has(f) && <span className="attenue"> · {m.clientPose}</span>}</summary>
             <p className="attenue">{m.clientAide(FOURNISSEURS[f].libelle)}</p>
-            <p className="attenue">{m.clientEtapes} <code>{`${adresseDeLaPlateforme()}${RETOUR_DE_LA_LIAISON}`}</code> (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
+            <p className="attenue">{m.clientEtapes} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
+            {lesClients.get(f) && <p className="attenue">{m.redirectionUtilisee(laRedirection(lesClients.get(f)!, plateforme))}</p>}
             <form action={poserLeClient.bind(null, id, f)} autoComplete="off">
+              {domaine && (
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.redirection}
+                  <select name="domaine" defaultValue={lesClients.get(f)?.domaine === domaine ? domaine : ''} style={{ width: '100%' }}>
+                    <option value="">{m.surVavi(`${plateforme}${RETOUR_DE_LA_LIAISON}`)}</option>
+                    <option value={domaine}>{m.surDomaine(`https://${domaine}${RETOUR_DE_LA_LIAISON}`)}</option>
+                  </select>
+                </label>
+              )}
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientId}<input name="id" required style={{ width: '100%' }} /></label>
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientSecret}<input name="secret" type="password" required style={{ width: '100%' }} /></label>
               <button type="submit">{m.poser}</button>
@@ -134,6 +162,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {clients.has(f) && <form action={retirerLeClient.bind(null, id, f)} style={{ marginTop: '0.5rem' }}><button type="submit">{m.clientRetirer}</button></form>}
           </details>
         ))}
+        <details style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
+          <summary style={{ cursor: 'pointer' }}><strong>{m.valider(FOURNISSEURS.google.libelle)}</strong></summary>
+          <p className="attenue">{m.validerAide(FOURNISSEURS.google.libelle)}</p>
+          {!domaine && <p role="status">{m.sansDomaine}</p>}
+          <ol style={{ paddingLeft: '1.2rem' }}>
+            {LA_VALIDATION_GOOGLE.map((e, i) => (
+              <li key={i} style={{ marginBottom: '0.4rem' }}>{uneEtape(e[c.langue], domaine, RETOUR_DE_LA_LIAISON, c.langue === 'fr' ? 'votre-domaine' : 'your-domain')}
+                {e.lien && <> (<a href={e.lien} target="_blank" rel="noreferrer">{new URL(e.lien).hostname}</a>)</>}</li>
+            ))}
+          </ol>
+        </details>
       </section>
 
       <section className="carte">

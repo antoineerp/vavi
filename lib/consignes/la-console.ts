@@ -43,8 +43,54 @@ export const REGLAGES = {
     '4. Credentials → Create credentials → OAuth client ID → Web application; authorised redirect URI: {retour}.',
     '5. In the vavi console, Connectors → “Your Google client”: paste the Client ID and Client secret, then “Connect Gmail” (or Calendar, Sheets) and accept on Google’s page.',
     '6. Each user of the app then connects their own mailbox from the app (the page that calls `capacites.connecteur.relier`); in test mode, only the test users added in step 3 can.',
+    '7. To open it beyond the test users and remove the “unverified app” warning: `google_verification`.',
   ],
 } as const;
+
+/**
+ * SORTIR LE CLIENT GOOGLE DU MODE TEST, LE FAIRE VALIDER (Antoine, 28/11 : vavi guide pas à pas, Claude prépare les textes ;
+ * vavi ne fournit aucun client). Google n'a aucune API pour publier ni demander la validation : c'est le propriétaire qui
+ * clique, dans SON Google Cloud. UNE SEULE SOURCE : l'écran Connecteurs l'affiche (fr, en), `get_project_state` la rend
+ * à Claude (`console.how_to.google_verification`). `{domaine}` : le domaine à soi de l'app ; `{retour}` : le chemin du
+ * retour d'accord. PUR.
+ */
+export interface EtapeDeValidation { readonly fr: string; readonly en: string; readonly lien?: string }
+
+export const LA_VALIDATION_GOOGLE: readonly EtapeDeValidation[] = [
+  { fr: 'Branchez le domaine à vous de l’app (écran Domaine). Google ne valide que des domaines qui sont à vous : une adresse en sites.vavi.dev ne peut pas l’être.',
+    en: 'Connect the app’s own domain (Domain screen). Google only verifies domains you own: a sites.vavi.dev address cannot be.' },
+  { fr: 'Prouvez à Google que ce domaine est à vous, dans Search Console, avec le même compte Google que Google Cloud. La balise de vérification se colle dans l’écran Référencement.',
+    en: 'Prove to Google that this domain is yours, in Search Console, with the same Google account as Google Cloud. The verification tag goes in the Search (SEO) screen.', lien: 'https://search.google.com/search-console' },
+  { fr: 'Dans Clients, ouvrez votre client et ajoutez l’URI de redirection https://{domaine}{retour}, et retirez celle de vavi (Google veut que chaque domaine soit à vous). Puis, ici, collez à nouveau le client en choisissant « sur votre domaine ».',
+    en: 'In Clients, open your client and add the redirect URI https://{domaine}{retour}, and remove vavi’s (Google wants every domain to be yours). Then, here, paste the client again and choose “on your domain”.', lien: 'https://console.cloud.google.com/auth/clients' },
+  { fr: 'Dans Branding : nom et logo de l’app, courriel d’assistance, page d’accueil https://{domaine}/, lien vers la page de confidentialité des données Google (Claude l’écrit dans l’app), domaine autorisé {domaine}.',
+    en: 'In Branding: the app’s name and logo, support email, home page https://{domaine}/, link to the Google data privacy page (Claude writes it in the app), authorised domain {domaine}.', lien: 'https://console.cloud.google.com/auth/branding' },
+  { fr: 'Dans Accès aux données : gardez seulement les accès que l’app utilise, et collez pour chacun la justification que Claude a préparée.',
+    en: 'In Data access: keep only the scopes the app uses, and paste for each the justification Claude prepared.', lien: 'https://console.cloud.google.com/auth/scopes' },
+  { fr: 'Dans Audience : « Publier l’app » (En production). Les accès ne s’arrêtent plus au bout de 7 jours, mais tant que Google n’a pas validé, 100 personnes au plus, avec l’avertissement « Google n’a pas validé cette application ».',
+    en: 'In Audience: “Publish app” (In production). Access no longer stops after 7 days, but until Google verifies it, 100 people at most, with the “Google hasn’t verified this app” warning.', lien: 'https://console.cloud.google.com/auth/audience' },
+  { fr: 'Dans le Centre de validation : demandez la validation, avec la vidéo de démonstration (sur YouTube, non répertoriée) tournée en suivant le déroulé de Claude. Comptez quelques jours à quelques semaines.',
+    en: 'In the Verification centre: request verification, with the demo video (on YouTube, unlisted) recorded from Claude’s script. Expect a few days to a few weeks.', lien: 'https://console.cloud.google.com/auth/verification' },
+  { fr: 'Gmail seulement (accès « restreint ») : Google exige en plus une évaluation de sécurité (CASA) par un évaluateur agréé, payante, à refaire tous les 12 mois. Agenda et Sheets (accès « sensibles ») n’en demandent pas.',
+    en: 'Gmail only (a “restricted” scope): Google also requires a security assessment (CASA) by an authorised assessor, paid, renewed every 12 months. Calendar and Sheets (“sensitive” scopes) do not.', lien: 'https://appdefensealliance.dev/casa' },
+];
+
+/** Ce que Claude prépare pour la validation : ce que Google demande d'écrire, jamais inventé. */
+const CE_QUE_CLAUDE_PREPARE = [
+  'Claude prepares, from what the app really does (never invented): (a) a public page of the app on Google data, linked from Branding: which Google data each scope reads or changes and for what feature, kept encrypted in the EU by vavi, never sold, never used for ads or to train AI models, how to remove access (in the app, and at https://myaccount.google.com/permissions), how to have data deleted, the contact; it says word for word “The app’s use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.” and links /confidentialite;',
+  '(b) for each scope, a justification to paste in Data access: the feature, the user action that triggers it, why a narrower scope is not enough;',
+  '(c) the demo video script, in English: the home page showing the app name, the button that connects the account, Google’s consent page with the client ID visible in the address bar, then each feature using each scope.',
+  'Say the limit plainly: without Google’s verification, at most 100 people and a warning on the consent page; for Gmail, verification also needs the paid yearly security assessment. vavi provides no Google client: the owner clicks in their own Google Cloud.',
+] as const;
+
+/** Le pas à pas de la validation, pour Claude (anglais), son domaine posé. PUR. */
+export const laValidationGoogle = (domaine: string | null, retour: string): readonly string[] => [
+  ...LA_VALIDATION_GOOGLE.map((e, i) => `${i + 1}. ${uneEtape(e.en, domaine, retour)}${e.lien ? ` (${e.lien})` : ''}`), ...CE_QUE_CLAUDE_PREPARE,
+];
+
+/** Une étape, son domaine et son retour posés (le domaine absent : `sans`). PUR. */
+export const uneEtape = (texte: string, domaine: string | null, retour: string, sans = 'your-domain'): string =>
+  texte.replaceAll('{domaine}', domaine ?? sans).replaceAll('{retour}', retour);
 
 /** Les écrans d'un projet, avec leur adresse, pour Claude (`get_project_state`). PUR. */
 export function laConsoleDuProjet(adresse: string, projet: string) {

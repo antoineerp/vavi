@@ -4,6 +4,7 @@
  * connecté (Supabase), puis passe par les fonctions de la plateforme, qui vérifient que le projet est à lui. Le résultat
  * revient à la page par son adresse (`?fait=`), jamais une valeur secrète.
  */
+import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { leJetonGoogle } from '@/lib/seo/la-note';
 import { classerUnMessage, effacerUnMessage } from '@/lib/formulaires/sur-supabase';
 import { completerLeModele, MODELES_DE_CONNECTEURS } from '@/lib/connecteurs/l-acces';
@@ -15,7 +16,7 @@ import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
 import { ecrireUneLiaison, scellerUnSecret } from '@/lib/mcp/les-jetons';
-import { adresseDAccord, enTexteDuClient, FOURNISSEURS_CONNUS, lireLeClient, MODELES_OAUTH, PREFIXE_DU_CLIENT, RETOUR_DE_LA_LIAISON, secretDuClient, unVerificateur, type NomDeFournisseur } from '@/lib/connecteurs/l-autorisation';
+import { adresseDAccord, enTexteDuClient, FOURNISSEURS_CONNUS, lireLeClient, laRedirection, MODELES_OAUTH, PREFIXE_DU_CLIENT, secretDuClient, unVerificateur, type NomDeFournisseur } from '@/lib/connecteurs/l-autorisation';
 import { leClientDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
@@ -153,7 +154,10 @@ export async function brancherUnConnecteur(id: string, modele: string, formulair
 /** Le client OAuth du propriétaire chez un fournisseur (décision d'Antoine du 28/11 : son client, pas celui de vavi), scellé. */
 export async function poserLeClient(id: string, fournisseur: string, formulaire: FormData) {
   if (!ID.test(id) || !FOURNISSEURS_CONNUS.includes(fournisseur as NomDeFournisseur)) redirect('/projets');
-  const lu = lireLeClient({ id: String(formulaire.get('id') ?? '').slice(0, 400), secret: String(formulaire.get('secret') ?? '').slice(0, 400) });
+  // L'URI de redirection sur le domaine à soi de l'app (28/11, pour la validation par Google) : seulement le sien, actif.
+  const voulu = String(formulaire.get('domaine') ?? '');
+  const domaine = voulu && voulu === (await laCarteDesDomainesReelle()).parProjet.get(id) ? voulu : undefined;
+  const lu = lireLeClient({ id: String(formulaire.get('id') ?? '').slice(0, 400), secret: String(formulaire.get('secret') ?? '').slice(0, 400), domaine });
   if (!lu.ok) return retour(id, { erreur: 'client_mal_forme', detail: lu.raison }, 'connecteurs');
   const c = await laConsole(`/projets/${id}/connecteurs`);
   const nom = secretDuClient(fournisseur as NomDeFournisseur);
@@ -179,7 +183,7 @@ export async function relierUnCompte(id: string, modele: string) {
   const client = await leClientDuProjet(c.base, id, m.fournisseur, { ouvrir: ouvrirUnSecret, sceller: scellerUnSecret });
   if (!client) return retour(id, { erreur: 'liaison_indisponible' }, 'connecteurs');
   const verificateur = unVerificateur();
-  redirect(adresseDAccord(m, client, `${adresseDeLaPlateforme()}${RETOUR_DE_LA_LIAISON}`, ecrireUneLiaison({ projet: id, modele: m.id, compte: c.compte, verificateur }), verificateur));
+  redirect(adresseDAccord(m, client, laRedirection(client, adresseDeLaPlateforme()), ecrireUneLiaison({ projet: id, modele: m.id, compte: c.compte, verificateur }), verificateur));
 }
 
 export async function retirerUnConnecteur(id: string, nom: string) {
