@@ -84,18 +84,23 @@ export type Decision =
   | { readonly faire: 'rediriger'; readonly adresse: string }
   | { readonly faire: 'refuser' };
 
-export function laDecision(hote: string | null, chemin: string, recherche: string, o: { readonly console: string; readonly domaine: string | null; readonly domaines?: DomainesActifs }): Decision {
+export function laDecision(hote: string | null, chemin: string, recherche: string, o: { readonly console: string; readonly domaine: string | null; readonly domaines?: DomainesActifs; readonly renvoyes?: readonly string[] }): Decision {
   const h = (hote ?? '').toLowerCase().split(':')[0]!;
+  // Une adresse de la console qu'un tiers rappelle sur l'hôte d'une app (le retour d'un accord OAuth déclaré sur le
+  // domaine de l'app, 28/11) : renvoyée telle quelle à la console, qui seule la sert.
+  const renvoyer = (): Decision | null => (o.renvoyes?.includes(chemin) ? { faire: 'rediriger', adresse: `${o.console.replace(/\/$/, '')}${chemin}${recherche}` } : null);
   // Le domaine à soi d'un site (`lib/domaines`) : tout y est le site en ligne, sauf les routes que l'app appelle.
   const brancheIci = o.domaines?.parHote.get(h);
   if (brancheIci && UUID.test(brancheIci)) {
     if (estUneRouteDesApps(chemin)) return { faire: 'passer' };
+    const r = renvoyer(); if (r) return r;
     return { faire: 'reecrire', chemin: `/s/${brancheIci}${chemin === '/' ? '/' : chemin}` };
   }
   if (!o.domaine) return { faire: 'passer' };
   const app = lAppDeLHote(h, o.domaine, o.domaines?.parNom);
   if (app) {
     if (estUneRouteDesApps(chemin)) return { faire: 'passer' };
+    const r = renvoyer(); if (r) return r;
     // Un site qui a son domaine branché n'a qu'une adresse : son sous-domaine y renvoie (l'aperçu, jamais).
     const ailleurs = app.lequel === 'en_ligne' ? o.domaines?.parProjet.get(app.projet) : undefined;
     if (ailleurs) return { faire: 'rediriger', adresse: `https://${ailleurs}${chemin}${recherche}` };

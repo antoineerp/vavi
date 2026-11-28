@@ -4,6 +4,7 @@ import { CORS_DES_APPS, estUneRouteDesApps, laDecision, leDomaineDesApps } from 
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { lesEntetesDeLaConsole } from '@/lib/les-entetes';
+import { RETOUR_DE_LA_LIAISON } from '@/lib/connecteurs/l-autorisation';
 
 /**
  * D'abord l'hôte (`lib/publication/les-adresses-des-apps.ts`) : une app est servie à son hôte à elle, jamais à
@@ -11,7 +12,7 @@ import { lesEntetesDeLaConsole } from '@/lib/les-entetes';
  */
 export async function middleware(requete: NextRequest) {
   const d = laDecision(requete.headers.get('host'), requete.nextUrl.pathname, requete.nextUrl.search,
-    { console: adresseDeLaPlateforme(), domaine: leDomaineDesApps(process.env), domaines: await laCarteDesDomainesReelle() });
+    { console: adresseDeLaPlateforme(), domaine: leDomaineDesApps(process.env), domaines: await laCarteDesDomainesReelle(), renvoyes: [RETOUR_DE_LA_LIAISON] });
   if (d.faire === 'refuser') return new NextResponse('introuvable', { status: 404 });
   // Les routes des apps : à toute origine, sans la session de la console.
   if (estUneRouteDesApps(requete.nextUrl.pathname)) {

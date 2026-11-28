@@ -105,7 +105,18 @@ export function lireLAutorisation(brut: unknown): Issue<AutorisationOAuth> {
   return { ok: true, valeur: { fournisseur, portees, renouvellement, jeton, expire: o.expire, compte: chaine(o.compte, 320), ...(o.perdue === true ? { perdue: true as const } : {}) } };
 }
 
-export interface ClientOAuth { readonly id: string; readonly secret: string }
+/**
+ * `domaine` : le domaine à soi de l'app, quand le propriétaire y a déclaré l'URI de redirection (28/11) — Google ne valide
+ * une app que si chaque domaine de ses URI est à son propriétaire, ce que `www.vavi.dev` n'est jamais. Sans lui, l'URI est
+ * celle de la plateforme (le mode test suffit alors).
+ */
+export interface ClientOAuth { readonly id: string; readonly secret: string; readonly domaine?: string }
+
+/** L'URI de redirection d'un client : sur le domaine de l'app s'il l'a déclaré, sinon sur la plateforme. PURE. */
+export const laRedirection = (client: ClientOAuth, plateforme: string): string =>
+  client.domaine ? `https://${client.domaine}${RETOUR_DE_LA_LIAISON}` : `${plateforme.replace(/\/$/, '')}${RETOUR_DE_LA_LIAISON}`;
+
+const DOMAINE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /** Le secret du projet qui garde le client OAuth du propriétaire chez ce fournisseur. */
 export const secretDuClient = (f: NomDeFournisseur): string => `OAUTH_${f.toUpperCase()}`;
@@ -117,7 +128,9 @@ export function lireLeClient(brut: unknown): Issue<ClientOAuth> {
   const id = typeof o.id === 'string' ? o.id.trim() : '', secret = typeof o.secret === 'string' ? o.secret.trim() : '';
   if (!/^[\w.-]{8,300}$/.test(id)) return { ok: false, raison: 'l’identifiant du client (Client ID) est celui que la console du fournisseur donne, sans espace' };
   if (!/^\S{8,300}$/.test(secret)) return { ok: false, raison: 'le secret du client (Client secret) est celui que la console du fournisseur donne, sans espace' };
-  return { ok: true, valeur: { id, secret } };
+  const domaine = typeof o.domaine === 'string' ? o.domaine.trim().toLowerCase() : '';
+  if (domaine && !DOMAINE.test(domaine)) return { ok: false, raison: 'le domaine de l’URI de redirection est un nom de domaine, sans https:// ni chemin' };
+  return { ok: true, valeur: domaine ? { id, secret, domaine } : { id, secret } };
 }
 export const enTexteDuClient = (c: ClientOAuth): string => JSON.stringify(c);
 export function duTexteDuClient(texte: string | null): ClientOAuth | null {

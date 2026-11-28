@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { compteConnecte } from '@/lib/supabase/serveur';
 import { clientDeService } from '@/lib/supabase/service';
 import { projetsSurSupabase } from '@/lib/projets/les-projets';
-import { echangerLeCode, FOURNISSEURS, MODELES_OAUTH, RETOUR_DE_LA_LIAISON } from '@/lib/connecteurs/l-autorisation';
+import { echangerLeCode, FOURNISSEURS, laRedirection, MODELES_OAUTH } from '@/lib/connecteurs/l-autorisation';
 import { leClientDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { fetchSortant } from '@/lib/connecteurs/la-sortie';
 import { enSecret, lireUnConnecteur, secretDuConnecteur } from '@/lib/connecteurs/les-connecteurs';
@@ -42,7 +42,7 @@ export async function GET(requete: Request) {
   if (!client) return ecran({ erreur: 'liaison_indisponible' });
   const code = q.get('code');
   if (!code || code.length > 2000) return ecran({ erreur: 'liaison_refusee', detail: 'aucun code reçu.' });
-  const a = await echangerLeCode({ modele: m, client, code, redirection: `${base}${RETOUR_DE_LA_LIAISON}`, verificateur, sortir: fetchSortant });
+  const a = await echangerLeCode({ modele: m, client, code, redirection: laRedirection(client, base), verificateur, sortir: fetchSortant });
   if (!a.ok) return ecran({ erreur: 'liaison_refusee', detail: a.raison });
   const connecteur = lireUnConnecteur({ nom: m.nomDansLApp, libelle: m.nom, baseUrl: m.baseUrl, cle: '', oauth: a.valeur });
   if (!connecteur.ok) return ecran({ erreur: 'liaison_refusee', detail: connecteur.raison });
@@ -61,7 +61,7 @@ async function lAccordDUnUtilisateur(requete: Request, l: Liaison, m: ModeleOAut
   const client = await leClientDuProjet(service, l.projet, m.fournisseur, { ouvrir: ouvrirUnSecret, sceller: scellerUnSecret });
   const code = q.get('code');
   if (!client || !code || code.length > 2000) return NextResponse.redirect(retourDansLApp(retour, { vavi_relie: 'echec', nom: m.nomDansLApp }));
-  const a = await echangerLeCode({ modele: m, client, code, redirection: `${base}${RETOUR_DE_LA_LIAISON}`, verificateur: l.verificateur, sortir: fetchSortant });
+  const a = await echangerLeCode({ modele: m, client, code, redirection: laRedirection(client, base), verificateur: l.verificateur, sortir: fetchSortant });
   if (!a.ok) return NextResponse.redirect(retourDansLApp(retour, { vavi_relie: 'echec', nom: m.nomDansLApp }));
   const connecteur = lireUnConnecteur({ nom: m.nomDansLApp, libelle: m.nom, baseUrl: m.baseUrl, cle: '', oauth: a.valeur });
   if (!connecteur.ok) return NextResponse.redirect(retourDansLApp(retour, { vavi_relie: 'echec', nom: m.nomDansLApp }));
