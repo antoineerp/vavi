@@ -91,9 +91,8 @@ export interface OptionsDeLIA { readonly system?: string; readonly maxTokens?: n
 export interface EnvoiFait {
   readonly envoye: boolean;
   readonly id: string | null;
-  /** Pendant un essai : rien n'est parti ; `aRegler` dit ce que le propriétaire doit encore brancher. */
+  /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
-  readonly aRegler?: string;
 }
 
 export interface FichierLu {

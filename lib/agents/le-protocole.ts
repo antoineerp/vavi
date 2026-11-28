@@ -26,7 +26,7 @@ export interface Briques {
   modifier(table: string, id: string, valeurs: Readonly<Record<string, unknown>>): Promise<Issue<null>>;
   /** Un connecteur de l'app, appelé par son nom ; la réponse du service (même un 4xx), ou le refus de la plateforme. */
   connecteur(nom: string, d: DemandeAUnConnecteur): Promise<Issue<ReponseDUnConnecteur>>;
-  /** Par le fournisseur du propriétaire ; pendant un essai, rien ne part (`simule`). */
+  /** Par le fournisseur du propriétaire (jamais appelé pendant un essai : le protocole rend `simule`). */
   courriel(e: Envoi): Promise<Issue<EnvoiFait>>;
   sms(s: Sms): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
@@ -35,8 +35,8 @@ export interface Briques {
 
 export interface EnvoiFait {
   readonly envoye: boolean; readonly id: string | null;
-  /** Pendant un essai : rien n'est parti ; `aRegler` dit ce que le propriétaire doit encore brancher pour de vrai. */
-  readonly simule?: true; readonly aRegler?: string;
+  /** Pendant un essai : rien n'est parti. */
+  readonly simule?: true;
 }
 export interface FichierLu { readonly nom: string; readonly type: string | null; readonly nature: string; readonly texte: string | null; readonly image: boolean }
 
@@ -46,8 +46,17 @@ const METHODES = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 export const BORNES = { operations: 500, journal: 200, ligneDuJournal: 500, limite: 1000, texte: 200_000, envois: 100 } as const;
 
-export interface Compteurs { operations: number; ia: number; envois: number; readonly journal: string[] }
-export const nouveauxCompteurs = (): Compteurs => ({ operations: 0, ia: 0, envois: 0, journal: [] });
+/**
+ * `essai` (`try_agent`, sur une copie de la base) : UNE règle pour tout geste qui sort de vavi (un connecteur, un courriel, un
+ * SMS) — les lectures partent, une écriture est dite au journal et rend `simule`, jamais envoyée.
+ */
+export interface Compteurs { operations: number; ia: number; envois: number; readonly journal: string[]; readonly essai: boolean }
+export const nouveauxCompteurs = (essai = false): Compteurs => ({ operations: 0, ia: 0, envois: 0, journal: [], essai });
+
+/** Ce qu'un geste qui sort rend pendant un essai, sans être parti. */
+export const SIMULE = { ok: true, statut: 0, corps: '', simule: true } as const;
+/** Un courriel ou un SMS pendant un essai : la même règle, la forme d'un envoi. */
+export const ENVOI_SIMULE: EnvoiFait = { envoye: false, id: null, simule: true };
 
 const IDENTIFIANT = /^[a-z][a-z0-9_]{0,62}$/;
 const objet = (x: unknown): x is Record<string, unknown> => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
@@ -107,7 +116,7 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const chemin = typeof a.chemin === 'string' ? a.chemin : '';
       const methode = (typeof a.methode === 'string' ? a.methode.toUpperCase() : 'GET') as DemandeAUnConnecteur['methode'];
       if (!METHODES.has(methode)) return refus(`connecteur.appeler: the method is one of ${[...METHODES].join(', ')}`);
-      const r = await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null });
+      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null });
       // Chaque appel au journal : le propriétaire voit ce que son agent a demandé à ses logiciels.
       inscrire(c, `connecteur ${nom} ${methode} ${chemin.slice(0, 120)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
       return r;
@@ -117,10 +126,10 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails or SMS per run`);
       const lu = op === 'courriel' ? lireLEnvoi({ to: a.a, subject: a.sujet, text: a.texte }) : lireLeSms({ to: a.a, body: a.texte });
       if (!lu.lu) return refus(`${op}.envoyer: ${lu.pourquoi}`);
-      const r = op === 'courriel' ? await b.courriel(lu.valeur as Envoi) : await b.sms(lu.valeur as Sms);
+      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : op === 'courriel' ? await b.courriel(lu.valeur as Envoi) : await b.sms(lu.valeur as Sms);
       const qui = op === 'courriel' ? (lu.valeur as Envoi).a.join(', ') : (lu.valeur as Sms).a;
       // Chaque envoi au journal : le propriétaire voit à qui son agent a écrit.
-      inscrire(c, `${op} → ${qui.slice(0, 200)} : ${r.lu ? (r.valeur.simule ? `not sent (try)${r.valeur.aRegler ? `; for real: ${r.valeur.aRegler}` : ''}` : 'sent') : r.pourquoi}`);
+      inscrire(c, `${op} → ${qui.slice(0, 200)} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
       return r;
     }
     case 'fichier': {

@@ -50,8 +50,6 @@ export function lesBriquesReelles(o: {
   readonly appel?: Appel;
   /** Les connecteurs du projet (`lesConnecteursDuProjet`). */
   readonly connecteurs: DependancesDeLAppel;
-  /** Un essai (`try_agent`) : seules les lectures (GET) sortent ; une écriture est dite, jamais envoyée. */
-  readonly essai: boolean;
   /** Un secret du projet, ouvert ; `null` : le propriétaire ne l'a pas posé. */
   readonly secret: (nom: string) => Promise<Issue<string | null>>;
   /** Compte un envoi de ce canal ; `false` : le plafond du jour est atteint. */
@@ -102,7 +100,6 @@ export function lesBriquesReelles(o: {
       return refus('AI: the model returned no data in the requested shape; check the schema');
     },
     async connecteur(nom, d) {
-      if (o.essai && d.methode !== 'GET') return { lu: true, valeur: { ok: true, statut: 0, corps: '', simule: true } };
       const r = await appelerUnConnecteur(nom, d, o.connecteurs);
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
@@ -110,10 +107,7 @@ export function lesBriquesReelles(o: {
     async courriel(e) {
       const f = await leFournisseur(o.secret);
       if (!f.lu) return refus(`courriel: the secret keys of the project could not be read (${f.pourquoi})`);
-      const manque = f.valeur ? null : `sending emails is not set up; the owner stores, in the vavi console (Secret keys), the key of their provider (BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY or SENDGRID_API_KEY) and ${EXPEDITEUR}, the verified sending address`;
-      // Un essai n'envoie rien, même branché : il dit seulement ce qui manquerait pour de vrai.
-      if (o.essai) return { lu: true, valeur: { envoye: false, id: null, simule: true, ...(manque ? { aRegler: manque } : {}) } };
-      if (!f.valeur) return refus(`courriel: ${manque}`);
+      if (!f.valeur) return refus(`courriel: sending emails is not set up; the owner stores, in the vavi console (Secret keys), the key of their provider (BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY or SENDGRID_API_KEY) and ${EXPEDITEUR}, the verified sending address`);
       const p = await plafond('courriel');
       if (p) return refus(`courriel: ${p}`);
       const r = await envoyer(sortie, f.valeur, e);
@@ -122,9 +116,7 @@ export function lesBriquesReelles(o: {
     async sms(s) {
       const op = await lOperateur(o.secret);
       if (!op.lu) return refus(`sms: ${op.pourquoi}`);
-      const manque = op.valeur ? null : `SMS are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys)`;
-      if (o.essai) return { lu: true, valeur: { envoye: false, id: null, simule: true, ...(manque ? { aRegler: manque } : {}) } };
-      if (!op.valeur) return refus(`sms: ${manque}`);
+      if (!op.valeur) return refus(`sms: SMS are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys)`);
       const p = await plafond('sms');
       if (p) return refus(`sms: ${p}`);
       const r = await envoyerLeSms(sortie, op.valeur, s);

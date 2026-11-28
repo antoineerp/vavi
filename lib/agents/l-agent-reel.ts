@@ -59,7 +59,6 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
       base: o.base, schema: o.schema, compte: o.compte, cleIA: ouverte?.lu ? ouverte.valeur : null,
       modele: process.env.VAVI_MODELE_DES_APPS || MODELE_PAR_DEFAUT,
       connecteurs: lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }),
-      essai: o.declencheur.type === 'essai',
       projet: o.projet,
       pieces: lesPiecesDeLAgent(o.base, o.schema),
       async secret(nom) {
