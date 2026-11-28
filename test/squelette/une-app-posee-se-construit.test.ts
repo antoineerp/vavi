@@ -112,6 +112,34 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
     const c = await construireLApp(ceQueLAppTire(arbre, m));
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
   }, 600_000);
+  // 28/11 : les ornements d'éditeur (Antoine : « je trouve le site pauvre ») se montent dans une page et se construisent.
+  it('une page qui monte tous les ornements se construit', async () => {
+    const m = unManifeste({ nature: 'site', nom: 'Essai ornements' });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', [
+      "import { PUBLIC } from '@/lib/acces';",
+      "import { Star } from 'lucide-react';",
+      "import { BoutonRempli, CadreDecale, EtiquetteVerticale, Lettrine, ListeAApercu, MotSouligne, RegleGraduee, ReperesDeCoupe, Tampon, TimbreTournant, Trame, VignetteEnLigne } from '@/briques/ornements';",
+      'export const acces = PUBLIC;',
+      'export default function Accueil() {',
+      '  return (<section className="relative">',
+      '    <EtiquetteVerticale>Édition d’hiver</EtiquetteVerticale>',
+      '    <h1>Un <MotSouligne forme="cercle">lieu</MotSouligne> <VignetteEnLigne><img src="/a.jpg" alt="" /></VignetteEnLigne> à soi</h1>',
+      '    <TimbreTournant centre={<Star />}>Ouvert toute l’année · </TimbreTournant>',
+      '    <Lettrine cadre>Il était une fois une maison.</Lettrine>',
+      '    <Trame motif="grille"><ReperesDeCoupe croix><CadreDecale plein><img src="/b.jpg" alt="b" /></CadreDecale></ReperesDeCoupe></Trame>',
+      '    <Tampon>Depuis toujours</Tampon>',
+      "    <RegleGraduee reperes={['Hier', 'Demain']} />",
+      "    <ListeAApercu elements={[{ titre: 'Le salon', photo: <img src=\"/c.jpg\" alt=\"c\" />, vers: '/' }, { titre: 'La chambre', photo: <img src=\"/d.jpg\" alt=\"d\" /> }]} />",
+      '    <BoutonRempli vers="/">Réserver</BoutonRempli>',
+      '  </section>);',
+      '}',
+      '',
+    ].join('\n'));
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+  }, 600_000);
   // 26/11 : la fiche du compte connecté (`personnes`) se lit par `useMaFiche`, et `<FicheManquante />` se monte.
   it('une page qui lit la fiche du compte se construit', async () => {
     const m = unManifeste({ nature: 'app', nom: 'Essai fiche',
