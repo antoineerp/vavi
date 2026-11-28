@@ -39,15 +39,15 @@ export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
     : signature === 'maillage' ? 'maillage overflow-hidden bg-background' : 'bg-background';
   return (
     <section data-piece="ouverture" className={cn(PLEINE_LARGEUR, fond)}>
-      <div className={cn('mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:gap-14 md:py-24', visuel && 'md:grid-cols-[1.15fr_1fr]')}>
+      <div className={cn('mx-auto grid max-w-6xl items-center gap-10 px-4 section md:gap-14', visuel && 'md:grid-cols-[1.15fr_1fr]')}>
         {/* Sans visuel, le titre se cale à gauche et grandit : le héros centré à deux boutons est le motif des sites générés (26/11). */}
         <div className={cn('space-y-7', !visuel && 'max-w-4xl lg:[&_h1]:text-8xl')}>
-          {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-          <h1 className="text-balance font-titre text-5xl leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">{titre}</h1>
-          <p className="max-w-xl text-pretty text-lg text-muted-foreground">{chapeau}</p>
+          {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+          <h1 className="titre-ouverture">{titre}</h1>
+          <p className="chapeau">{chapeau}</p>
           <div className="flex flex-wrap gap-3">
-            <Link to={premier.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-full px-7')}>{premier.libelle}</Link>
-            {second ? <Link to={second.vers} className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'rounded-full border-current bg-transparent px-7 text-inherit hover:bg-current/10 hover:text-inherit')}>{second.libelle}</Link> : null}
+            <Link to={premier.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-bouton px-7')}>{premier.libelle}</Link>
+            {second ? <Link to={second.vers} className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'rounded-bouton border-current bg-transparent px-7 text-inherit hover:bg-current/10 hover:text-inherit')}>{second.libelle}</Link> : null}
           </div>
           {preuves.length > 0 ? (
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -55,7 +55,7 @@ export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
             </ul>
           ) : null}
         </div>
-        {visuel ? <div className="apparait [&>img]:aspect-[4/5] [&>img]:w-full [&>img]:rounded-xl [&>img]:ombre-teintee md:[&>img]:aspect-[5/6]">{visuel}</div> : null}
+        {visuel ? <div className="apparait [&>img]:aspect-[4/5] [&>img]:w-full [&>img]:rounded-lg [&>img]:ombre-teintee md:[&>img]:aspect-[5/6]">{visuel}</div> : null}
       </div>
     </section>
   );
@@ -71,17 +71,17 @@ export function SectionIllustree({ surtitre, titre, texte, points = [], geste, v
   readonly geste?: Geste; readonly visuel: ReactNode; readonly inverse?: boolean;
 }) {
   return (
-    <section data-piece="section-illustree" className="apparait grid items-center gap-10 py-14 md:grid-cols-[1fr_1.1fr] md:gap-16 md:py-20">
+    <section data-piece="section-illustree" className="apparait grid items-center gap-10 section md:grid-cols-[1fr_1.1fr] md:gap-16">
       <div className={cn('space-y-5', inverse && 'md:order-2')}>
-        {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-        <h2 className="text-balance font-titre text-3xl leading-tight tracking-tight md:text-4xl">{titre}</h2>
-        <p className="max-w-prose text-pretty text-lg text-muted-foreground">{texte}</p>
+        {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+        <h2 className="titre-section">{titre}</h2>
+        <p className="chapeau">{texte}</p>
         {points.length > 0 ? (
           <ul className="space-y-2">{points.map((p) => <li key={p} className="flex items-start gap-2"><Check className="mt-1 size-4 shrink-0 text-accent-texte" />{p}</li>)}</ul>
         ) : null}
         {geste ? <Link to={geste.vers} className="inline-block font-medium underline decoration-primary decoration-2 underline-offset-8">{geste.libelle}</Link> : null}
       </div>
-      <div className="min-w-0 [&>img]:aspect-[4/3] [&>img]:w-full [&>img]:rounded-xl [&>img]:ombre-teintee">{visuel}</div>
+      <div className="min-w-0 [&>img]:aspect-[4/3] [&>img]:w-full [&>img]:rounded-lg [&>img]:ombre-teintee">{visuel}</div>
     </section>
   );
 }
@@ -96,14 +96,14 @@ export function AppelFinal({ surtitre, titre, chapeau, geste, visuel }: {
   readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly geste: Geste; readonly visuel?: ReactNode;
 }) {
   return (
-    <section data-piece="appel-final" className={cn('apparait mt-10 grid items-center gap-10 border-t border-border py-16 md:py-24', visuel && 'md:grid-cols-[1.1fr_1fr] md:gap-16')}>
+    <section data-piece="appel-final" className={cn('apparait mt-10 grid items-center gap-10 border-t border-border section', visuel && 'md:grid-cols-[1.1fr_1fr] md:gap-16')}>
       <div className="max-w-2xl space-y-6">
-        {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-        <h2 className="text-balance font-titre text-4xl leading-[1.05] tracking-tight md:text-6xl">{titre}</h2>
-        {chapeau ? <p className="max-w-xl text-pretty text-lg text-muted-foreground">{chapeau}</p> : null}
-        <Link to={geste.vers} className={cn(buttonVariants({ size: 'lg' }), 'souleve rounded-full px-8')}>{geste.libelle}</Link>
+        {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+        <h2 className="titre-section">{titre}</h2>
+        {chapeau ? <p className="chapeau">{chapeau}</p> : null}
+        <Link to={geste.vers} className={cn(buttonVariants({ size: 'lg' }), 'souleve rounded-bouton px-8')}>{geste.libelle}</Link>
       </div>
-      {visuel ? <div className="min-w-0 [&>img]:aspect-[4/3] [&>img]:w-full [&>img]:rounded-xl [&>img]:ombre-teintee">{visuel}</div> : null}
+      {visuel ? <div className="min-w-0 [&>img]:aspect-[4/3] [&>img]:w-full [&>img]:rounded-lg [&>img]:ombre-teintee">{visuel}</div> : null}
     </section>
   );
 }
@@ -115,9 +115,9 @@ export function EnTeteDePage({ surtitre, titre, chapeau, children }: {
   return (
     <header data-piece="en-tete-de-page" className="mb-10 flex pt-10 flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
       <div className="max-w-2xl space-y-3">
-        {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-        <h1 className="text-balance font-titre text-4xl tracking-tight md:text-5xl">{titre}</h1>
-        {chapeau ? <p className="text-pretty text-lg text-muted-foreground">{chapeau}</p> : null}
+        {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+        <h1 className="titre-section">{titre}</h1>
+        {chapeau ? <p className="chapeau">{chapeau}</p> : null}
       </div>
       {children}
     </header>
@@ -165,7 +165,7 @@ export function FicheDObjet({ photo, galerie = [], surtitre, titre, prix, descri
   return (
     <article data-piece="fiche" className="grid gap-10 pt-8 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="space-y-3">
-        <div className="overflow-hidden rounded-xl bg-muted [&_img]:aspect-square [&_img]:w-full">{vues[vue]}</div>
+        <div className="overflow-hidden rounded-lg bg-muted [&_img]:aspect-square [&_img]:w-full">{vues[vue]}</div>
         {vues.length > 1 ? (
           <div className="grid grid-cols-5 gap-2">
             {vues.map((v, i) => (
@@ -177,8 +177,8 @@ export function FicheDObjet({ photo, galerie = [], surtitre, titre, prix, descri
       </div>
       <div className="space-y-6 md:sticky md:top-24 md:self-start">
         <div className="space-y-3">
-          {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-          <h1 className="text-balance font-titre text-4xl tracking-tight">{titre}</h1>
+          {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+          <h1 className="titre-section">{titre}</h1>
           {prix ? <p className="text-2xl font-semibold tabular-nums">{prix}</p> : null}
         </div>
         {description ? <div className="text-pretty leading-relaxed text-muted-foreground">{description}</div> : null}
@@ -207,7 +207,7 @@ export function Recherche({ vers, libelle, className }: { readonly vers: string;
       onSubmit={(e) => { e.preventDefault(); const q = String(new FormData(e.currentTarget).get('q') ?? '').trim(); void aller(q ? `${vers}?q=${encodeURIComponent(q)}` : vers); }}>
       <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input name="q" type="search" defaultValue={params.get('q') ?? ''} placeholder={libelle} aria-label={libelle}
-        className="h-10 w-full rounded-full border border-input bg-card pl-10 pr-4 text-sm placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20" />
+        className="h-10 w-full rounded-bouton border border-input bg-card pl-10 pr-4 text-sm placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20" />
     </form>
   );
 }
@@ -249,7 +249,7 @@ export function ListeAFilets({ elements }: {
     <ul data-piece="liste-a-filets" className="border-b border-border">
       {elements.map((e) => (
         <li key={e.titre} className="grid gap-3 border-t border-border py-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10">
-          <h3 className="font-titre text-2xl leading-tight md:text-3xl">{e.titre}</h3>
+          <h3 className="titre-bloc">{e.titre}</h3>
           <div className="space-y-3">
             <p className="max-w-prose text-muted-foreground">{e.texte}</p>
             {e.vers ? <Link to={e.vers} className="inline-block font-medium underline underline-offset-4">{e.libelle ?? e.titre}</Link> : null}

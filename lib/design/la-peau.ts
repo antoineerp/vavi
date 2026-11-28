@@ -90,6 +90,9 @@ export function jetonsDeLaPeau(direction: Manifeste['direction']): Readonly<Reco
     POLICE_TITRES: pile(direction.polices.titres),
     POLICE_TEXTE: pile(direction.polices.texte),
     RAYON: RAYONS[direction.rayon],
+    // LA GRAISSE DES TITRES (28/11) : une seule pour toutes les pages et toutes les briques, tirée de la police des titres ;
+    // un empattement se tient droit (400), une linéale a besoin de corps (600). Une page peut la forcer (`font-bold`).
+    GRAISSE_TITRE: police(direction.polices.titres).repli === 'serif' ? '400' : '600',
   };
 }
 
@@ -107,6 +110,28 @@ export function poserLesJetons(gabarit: string, direction: Manifeste['direction'
     return v;
   });
 }
+
+/**
+ * LA GRAMMAIRE TYPOGRAPHIQUE ET LE RYTHME (28/11, Antoine : « pas encore au niveau d'un site fait sur Figma »). Un site de
+ * studio tient UNE échelle : trois tailles de titre, un surtitre, un chapeau, trois respirations de section, les mêmes sur
+ * chaque page et dans chaque brique. Ce qu'elle remplace : chaque section réglait ses tailles et ses marges à la main
+ * (`text-4xl md:text-6xl` ici, `md:text-5xl` là, `py-20` sur `pb-20`), et chaque brique avait les siennes (un titre de FAQ
+ * maigre sous des titres gras) : relevé sur un corpus de quatre sites (artisan, bureau d'études, bistrot, location), titres
+ * de cinq tailles sur une même page, vides doublés entre deux sections. Les tailles sont fluides (`clamp`) : la même classe
+ * vaut du téléphone au grand écran, sans paliers. `voile-photo` : le voile d'un texte posé sur une photo, plus dense du côté
+ * du texte, teinté de la bande sombre ; un voile uni de 40 % laissait un chapeau illisible sur une photo claire.
+ */
+export const LA_GRAMMAIRE: readonly (readonly [string, string])[] = [
+  ['titre-ouverture', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2.75rem, 1.6rem + 5.4vw, 6.75rem); line-height: .95; letter-spacing: -0.035em; text-wrap: balance;'],
+  ['titre-section', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2rem, 1.25rem + 2.9vw, 4rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance;'],
+  ['titre-bloc', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(1.375rem, 1.15rem + .75vw, 1.875rem); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance;'],
+  ['surtitre', 'font-family: var(--police-texte); font-size: .75rem; line-height: 1.4; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--accent-texte);'],
+  ['chapeau', 'font-size: clamp(1.0625rem, .95rem + .45vw, 1.3125rem); line-height: 1.6; color: var(--sur-fond-attenue); max-inline-size: 36em; text-wrap: pretty;'],
+  ['section', 'padding-block: clamp(4rem, 2.5rem + 5vw, 8rem);'],
+  ['section-serree', 'padding-block: clamp(2.5rem, 1.75rem + 2.5vw, 4.5rem);'],
+  ['section-ample', 'padding-block: clamp(6rem, 3.5rem + 8vw, 11rem);'],
+  ['voile-photo', 'pointer-events: none; background: linear-gradient(to top, color-mix(in oklab, var(--ancre) 85%, transparent) 0%, color-mix(in oklab, var(--ancre) 45%, transparent) 45%, transparent 85%), linear-gradient(to right, color-mix(in oklab, var(--ancre) 35%, transparent), transparent 65%);'],
+];
 
 /**
  * LES EFFETS DE LA DIRECTION (26/11, repris du langage du 12/05 de constructor-v13 : verre, titre en dégradé, maillage,
@@ -128,7 +153,8 @@ export function lesEffets(direction: Manifeste['direction']): string {
     u('verre', verre
       ? 'background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border: 1px solid color-mix(in oklab, var(--bordure) 55%, transparent);'
       : 'background: var(--surface); border: 1px solid var(--bordure);'),
-    u('bande-ancre', 'background: var(--ancre); color: var(--sur-ancre);'),
+    u('bande-ancre', 'background: var(--ancre); color: var(--sur-ancre); & .surtitre, & .chapeau { color: var(--sur-ancre-attenue); }'),
+    ...LA_GRAMMAIRE.map(([nom, corps]) => u(nom, corps)),
     u('maillage', 'position: relative; isolation: isolate; &::before { content: ""; position: absolute; inset: -10% -5%; z-index: -1; pointer-events: none; filter: blur(70px); opacity: .5;'
       + ' background: radial-gradient(40% 50% at 78% 22%, var(--accent), transparent 70%), radial-gradient(35% 45% at 12% 80%, var(--seconde), transparent 70%); }'),
     u('ombre-teintee', 'box-shadow: 0 1px 2px color-mix(in oklab, var(--sur-fond) 8%, transparent), 0 22px 44px -22px color-mix(in oklab, var(--accent) 45%, transparent);'),

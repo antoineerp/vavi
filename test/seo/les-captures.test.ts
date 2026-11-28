@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { capturer, ECRANS, requeteDeLaCapture, type NavigateurAPhotographier } from '@/lib/seo/les-captures';
+import { capturer, ECRANS, lesTranches, requeteDeLaCapture, type NavigateurAPhotographier } from '@/lib/seo/les-captures';
 
 const site = 'http://127.0.0.1:41234/__vavi_base__/';
 const base = ['https://abc.supabase.co'];
@@ -42,10 +42,42 @@ describe('les captures', () => {
       { env: { supabaseUrl: 'https://abc.supabase.co', cleAnonyme: 'a', schema: 'app_x', projet: 'p' }, langue: 'fr', hotesDesImages: images });
     expect(vus).toEqual([ECRANS.bureau, ECRANS.telephone]);
     expect(r.captures.map((x) => x.ecran)).toEqual(['bureau']);
-    expect(r.manquees).toEqual(['telephone: timeout']);
+    expect(r.manquees).toEqual(['/ telephone: timeout']);
     // La mesure de l'accueil (26/11) se prend sur l'écran d'ordinateur.
     expect(r.mesure).toEqual({ sections: 7, photos: 5, photosCassees: 0, titres: 1 });
     expect(ferme).toBe(true);
+  });
+});
+
+/** INCIDENT 28/11 (corpus de quatre sites, Antoine : « pas encore au niveau d'un site fait sur Figma ») : Claude ne voyait
+ * que les 800 premiers pixels de l'accueil, jamais le rythme, les photos du bas ni le pied. La page se voit en entier. */
+describe('la page entière, en tranches', () => {
+  it('une page de 3 500 px sur ordinateur : trois tranches ; de 9 000 px : quatre, et le reste dit', () => {
+    expect(lesTranches('bureau', 3500)).toEqual({ tranches: [{ y: 0, h: 1600 }, { y: 1600, h: 1600 }, { y: 3200, h: 300 }], reste: 0 });
+    expect(lesTranches('bureau', 9000)).toMatchObject({ reste: 2600 });
+    expect(lesTranches('bureau', 9000).tranches).toHaveLength(4);
+    expect(lesTranches('telephone', 5000)).toEqual({ tranches: [{ y: 0, h: 1400 }, { y: 1400, h: 1400 }, { y: 2800, h: 1400 }], reste: 800 });
+  });
+  it('chaque tranche est photographiée à sa place, l’accueil d’abord, puis les pages demandées ; l’ordinateur à l’échelle 0,75', async () => {
+    const pris: { url: string; echelle?: number; clip?: unknown }[] = [];
+    let url = '';
+    let echelle: number | undefined;
+    const navigateur: NavigateurAPhotographier = {
+      async newPage(o) {
+        echelle = o.deviceScaleFactor;
+        return { route: async () => undefined, goto: async (u) => { url = u; }, waitForFunction: async () => undefined,
+          screenshot: async (x) => { pris.push({ url, echelle, clip: x.clip }); return Buffer.from('jpeg'); },
+          evaluate: async (e) => (e.includes('scrollTo') ? 2000 : { sections: 6, photos: 4, photosCassees: 0, titres: 1 }), close: async () => undefined };
+      },
+      async close() { /* rien */ },
+    };
+    const r = await capturer(navigateur, new Map([['index.html', Buffer.from('<html><head></head><body></body></html>')]]),
+      { env: { supabaseUrl: 'https://abc.supabase.co', cleAnonyme: 'a', schema: 'app_x', projet: 'p' }, langue: 'fr', hotesDesImages: images, pages: ['/contact'] });
+    expect(r.captures.map((x) => `${x.page} ${x.ecran} ${x.partie}/${x.de}`)).toEqual(['/ bureau 1/2', '/ bureau 2/2', '/ telephone 1/2', '/ telephone 2/2',
+      '/contact bureau 1/2', '/contact bureau 2/2', '/contact telephone 1/2', '/contact telephone 2/2']);
+    expect(pris[1]).toMatchObject({ echelle: 0.75, clip: { x: 0, y: 1600, width: 1280, height: 400 } });
+    expect(pris[4]!.url).toMatch(/\/__vavi_base__\/contact$/);
+    expect(r.mesure).toEqual({ sections: 6, photos: 4, photosCassees: 0, titres: 1 });
   });
 });
 

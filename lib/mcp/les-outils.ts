@@ -128,8 +128,9 @@ export const DEFINITIONS = {
       name: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/).describe('The name a page shows it by: `<Photo nom="…" />`.'),
       subject: z.string().min(3).max(120).describe('What the photo shows, in concrete English words: a place, a material, a gesture, an object.'),
       alt: z.string().min(3).max(200).describe('The alternative text, in the language of the app.'),
+      replace: z.boolean().optional().describe('true: the photo already set under this name does not suit (you saw it): another one takes its place.'),
     })).min(1).max(8) }),
-    description: 'Finds a real photo for each subject in the platform photo bank and sets it under its name (src/images.json, which you never write). A page shows it with `<Photo nom="…" />` from `@/briques/Photo`; photo credits are served by the platform. Never write an image address yourself.',
+    description: 'Finds a real photo for each subject in the platform photo bank and sets it under its name (src/images.json, which you never write), then shows you each photo set, small, below: look at them, and set again with `replace: true` (another subject if needed) any photo that does not show the subject or clashes in light or colour with the others. A page shows it with `<Photo nom="…" />` from `@/briques/Photo`; photo credits are served by the platform. Never write an image address yourself.',
     geste: (c, a) => g.chercherDesImages(c, a),
   }),
   import_images: def({
@@ -162,8 +163,9 @@ export const DEFINITIONS = {
     geste: (c, a) => g.ajouterDesPaquets(c, a),
   }),
   build_preview: def({
-    title: 'Build the preview', lecture: false, entree: z.object({ project: projet }),
-    description: 'Type-checks and builds the current version. Green: the preview now shows it (give the person `owner_url`: it opens the preview signed in as them; `preview_url` is the address for others). Red: each error with its file and line; the preview keeps the last green version.',
+    title: 'Build the preview', lecture: false, entree: z.object({ project: projet,
+      pages: z.array(z.string().regex(/^\/[a-z0-9/_-]*$/)).max(3).optional().describe('Other pages to see whole after the home page, by address (`/contact`), up to 3.') }),
+    description: 'Type-checks and builds the current version. Green: the preview now shows it, and you see the whole home page (and the `pages` you name) from top to bottom on a desktop and a phone (give the person `owner_url`: it opens the preview signed in as them; `preview_url` is the address for others). Red: each error with its file and line; the preview keeps the last green version.',
     geste: (c, a) => g.construireLApercu(c, a),
   }),
   try_journey: def({

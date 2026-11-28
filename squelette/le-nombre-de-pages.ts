@@ -32,3 +32,19 @@ export function lesPagesQuiManquent(m: Manifeste, siens: ReadonlyMap<string, str
   const pages = lesPagesPubliques(siens);
   return pages.length >= PAGES_D_UN_SITE ? undefined : { public_pages: pages, to_add: PAGES_D_UN_SITE - pages.length };
 }
+
+/**
+ * L'ORDRE DU MENU (28/11, corpus de quatre sites) : une page à `titre` sans `ordre` se range au menu par le nom de son
+ * fichier, et le menu de deux sites sur quatre s'ouvrait sur « Contact ». Ce n'est jamais un refus : quand une page du menu
+ * n'a pas d'ordre, le build vert dit le menu tel qu'il s'affiche, et Claude le range au tour. `undefined` : rien à dire.
+ * Même tri que le menu de l'app (`src/lib/navigation.ts`). PUR.
+ */
+export function lOrdreDuMenu(siens: ReadonlyMap<string, string>): { readonly menu: readonly string[]; readonly without_order: readonly string[] } | undefined {
+  const lu = (source: string, nom: string): string | null => new RegExp(`export\\s+const\\s+${nom}\\s*=\\s*(?:'([^']*)'|"([^"]*)"|(-?\\d+(?:\\.\\d+)?))`).exec(source)?.slice(1).find((x) => x !== undefined) ?? null;
+  const pages = [...siens].filter(([chemin]) => /^src\/pages\/[^$]+\.tsx$/.test(chemin))
+    .map(([chemin, source]) => ({ chemin, titre: lu(source, 'titre'), ordre: lu(source, 'ordre') }))
+    .filter((p): p is { chemin: string; titre: string; ordre: string | null } => Boolean(p.titre))
+    .sort((a, b) => (a.ordre === null ? 100 : Number(a.ordre)) - (b.ordre === null ? 100 : Number(b.ordre)) || a.chemin.localeCompare(b.chemin));
+  const sans = pages.filter((p) => p.ordre === null);
+  return pages.length >= 2 && sans.length ? { menu: pages.map((p) => p.titre), without_order: sans.map((p) => p.titre) } : undefined;
+}

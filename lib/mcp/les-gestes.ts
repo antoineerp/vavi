@@ -39,12 +39,12 @@ import { ceQuiTrahitLaPage, leDessinDeLaPage, type ReleveVu } from '@/lib/design
 import { lesLiensMorts } from '@/squelette/les-liens';
 import { lesEcartsDeDroit } from '@/squelette/les-droits-des-pages';
 import { lesPagesSansDescription } from '@/squelette/les-descriptions';
-import { lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
+import { lOrdreDuMenu, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
 import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from '@/lib/parcours/le-parcours';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
 import { jouerLaRecette, leDernierPassage } from './la-recette';
-import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
+import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
 import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
@@ -64,7 +64,7 @@ export interface Contexte {
   /** Le pré-rendu des pages publiques d'un build vert (`lib/seo`) ; rend `null` sans navigateur sur ce serveur. */
   readonly preRendre: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste) => Promise<PreRendu | null>;
   /** Les captures de l'accueil d'un build vert, ordinateur et téléphone (`lib/seo/les-captures`), rendues à Claude ; absent : aucune. */
-  readonly capturer?: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste) => Promise<{ readonly captures: readonly { readonly ecran: string; readonly jpeg: Buffer }[]; readonly manquees: readonly string[]; readonly mesure?: MesureVue; readonly releve?: ReleveVu } | null>;
+  readonly capturer?: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste, pages?: readonly string[]) => Promise<{ readonly captures: readonly { readonly ecran: string; readonly page?: string; readonly partie?: number; readonly de?: number; readonly coupee?: number; readonly jpeg: Buffer }[]; readonly manquees: readonly string[]; readonly mesure?: MesureVue; readonly releve?: ReleveVu } | null>;
   /** Lance un travail après la réponse de l'outil (le pré-rendu) ; absent, l'outil l'attend (essais). */
   readonly enArrierePlan?: (nom: string, travail: () => Promise<void>) => void;
   /** Les paquets du gabarit verrouillé. */
@@ -544,6 +544,11 @@ export async function appliquerDesChangements(c: Contexte, a: { project: string;
   });
 }
 
+/** Ce que montre chaque image d'un build, dans l'ordre des images : la page, l'écran, la tranche. PURE. */
+export function lesVuesDites(captures: readonly { readonly ecran: string; readonly page?: string; readonly partie?: number; readonly de?: number; readonly coupee?: number }[]): string[] {
+  return captures.map((x, i) => `${i + 1}. ${x.page ?? '/'} on ${x.ecran === 'bureau' ? 'a desktop screen (1280 wide)' : 'a phone (390 wide)'}${x.de && x.de > 1 ? `, part ${x.partie} of ${x.de}` : ''}${x.coupee ? ` (the page goes on for ${x.coupee} more pixels, not shown)` : ''}`);
+}
+
 /** Le build d'après un changement, rendu dans la réponse de `apply_changes` : vert (l'aperçu) ou ses erreurs, à corriger. */
 async function leBuildDuChangement(c: Contexte, id: string): Promise<Record<string, unknown>> {
   const b = await construireLApercu(c, { project: id });
@@ -617,15 +622,16 @@ export async function leGuideDuDesign(c: Contexte, a: { project?: string; nature
  * Des photos réelles pour l'app : la banque de la plateforme cherche chaque sujet, la photo retenue est posée sous son nom
  * dans `src/images.json` (que Claude n'écrit pas), en une version ; une page la montre par `<Photo nom="…" />`.
  */
-export async function chercherDesImages(c: Contexte, a: { project: string; work_session: string; images: readonly { name: string; subject: string; alt: string }[] }): Promise<Rendu> {
+export async function chercherDesImages(c: Contexte, a: { project: string; work_session: string; images: readonly { name: string; subject: string; alt: string; replace?: boolean }[] }): Promise<Rendu> {
   const p = await leChantier(c, a.project, a.work_session);
   if (!p.ok) return p.refus;
   if (!c.banque) return refuser('plateforme_en_panne', 'No photo bank is plugged into this vavi server yet.', { geste: 'Write the pages without photos for now (a drawing, a colour block), and tell the person photos will come.' });
   const f = await lesFichiers(c, a.project);
   if (!f.ok) return f.refus;
   const actuel = f.valeur.get(CHEMIN_DES_IMAGES);
-  const demandes: DemandeDImage[] = a.images.map((x) => ({ nom: x.name, sujet: x.subject, alt: x.alt }));
-  const r = await poserLesImages(actuel, demandes, c.banque).catch((e: unknown) => ({ erreur: String((e as Error)?.message ?? e).slice(0, 200), cle: e instanceof CleDeLaBanqueRefusee }));
+  const demandes: DemandeDImage[] = a.images.map((x) => ({ nom: x.name, sujet: x.subject, alt: x.alt, ...(x.replace ? { remplacer: true } : {}) }));
+  const r = await poserLesImages(actuel, demandes, c.banque).catch((e: unknown) => ({ erreur: String((e as Error)?.message ?? e).slice(0, 200), cle: e instanceof CleDeLaBanqueRefusee, quota: e instanceof QuotaDeLaBanqueAtteint }));
+  if ('erreur' in r && r.quota) return refuser('plateforme_en_panne', 'The photo bank has served all of this hour\'s searches for vavi.', { geste: 'Write the pages now with the photos already set, or a drawing or a colour block where a photo is missing, and call `search_images` again in an hour for the missing ones. Tell the person photos are coming, nothing for them to do.' });
   // Une clé refusée ne se lève pas en réessayant (Antoine, 26/11 : deux 401 de suite, Claude relancé pour rien).
   if ('erreur' in r && r.cle) return refuser('plateforme_en_panne', 'The photo bank refuses this vavi server\'s key: trying again will not help.', { geste: 'Do not call `search_images` again in this conversation. Write the pages without photos (a drawing, a colour block), and tell the person that vavi\'s photo bank is being repaired on vavi\'s side, nothing for them to do.' });
   if ('erreur' in r) return refuser('plateforme_en_panne', `The photo bank did not answer (${r.erreur}).`, { geste: 'Try again in a moment, or write the page without photos.' });
@@ -634,7 +640,14 @@ export async function chercherDesImages(c: Contexte, a: { project: string; work_
     ecrits: new Map([[CHEMIN_DES_IMAGES, r.texte]]), supprimes: [], pourquoi: 'photos chosen for the pages' });
   if (!w.lu) return panne(w.pourquoi);
   if (!w.valeur.applique) return 'conflit' in w.valeur ? refuser('conflit', 'The photos changed while they were searched.', { fichiers: w.valeur.conflit }) : refuser('chantier_requis', 'The work session was closed.');
-  return fait({ version: w.valeur.version, images: r.dits, next: 'Show each set photo with `<Photo nom="…" />` from `@/briques/Photo` (a name not set does not compile), then run `build_preview`.' });
+  // Claude VOIT chaque photo posée (28/11) : une vignette par nom, dans l'ordre de `shown_below`.
+  const banque = c.banque;
+  const vignettes = banque.vignette ? await Promise.all(r.posees.map(async (x) => ({ nom: x.nom, jpeg: await banque.vignette!(x.source).catch(() => null) }))) : [];
+  const montrees = vignettes.filter((x): x is { nom: string; jpeg: Buffer } => x.jpeg !== null);
+  return fait({ version: w.valeur.version, images: r.dits,
+    ...(montrees.length ? { shown_below: montrees.map((x) => x.nom), look: 'Each photo set, in this order. Keep a photo only if it shows the subject of its page and shares the light and colour of the others (all warm, all cool, or all black and white); otherwise call `search_images` again for that name with `replace: true`, in other concrete words if needed.' } : {}),
+    next: 'Show each set photo with `<Photo nom="…" />` from `@/briques/Photo` (a name not set does not compile), then run `build_preview`.',
+    ...(montrees.length ? { _images: montrees.map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}) });
 }
 
 /**
@@ -717,7 +730,7 @@ export async function poserUnSecret(c: Contexte, a: { project: string; name: str
 const ligneDe = (fait: string): number | undefined => { const m = /ligne (\d+)/.exec(fait); return m ? Number(m[1]) : undefined; };
 const TEXTES_DU_DIST = /\.(js|mjs|css|html|json|txt|map)$/;
 
-export async function construireLApercu(c: Contexte, a: { project: string }): Promise<Rendu> {
+export async function construireLApercu(c: Contexte, a: { project: string; pages?: readonly string[] }): Promise<Rendu> {
   const p = await leProjet(c, a.project);
   if (!p.ok) return p.refus;
   if (!c.magasin) return refuser('plateforme_en_panne', 'The storage of the builds is not configured on this vavi server.');
@@ -795,7 +808,7 @@ export async function construireLApercu(c: Contexte, a: { project: string }): Pr
   const designe = await c.projets.publierLApercu(c.compte, a.project, arbre.empreinte);
   // Claude voit ce qu'il a fait (Antoine, 25/11, « comme Lovable ») : l'accueil, sur ordinateur et téléphone, en images.
   const t1 = Date.now();
-  const vues = c.capturer ? await c.capturer(a.project, b.dist, arbre.manifeste).catch((e: unknown) => ({ captures: [], manquees: [String((e as Error)?.message ?? e).slice(0, 200)], mesure: undefined })) : null;
+  const vues = c.capturer ? await c.capturer(a.project, b.dist, arbre.manifeste, a.pages).catch((e: unknown) => ({ captures: [], manquees: [String((e as Error)?.message ?? e).slice(0, 200)], mesure: undefined })) : null;
   if (vues) console.log(`[build_preview] ${a.project} captures ${Date.now() - t1} ms (${vues.captures.length})`);
   // Les défauts objectifs de l'accueil rendu (image cassée, titre principal) et les liens écrits vers nulle part. Jamais un refus.
   const ecarts = vues?.mesure ? lesEcartsDeLAccueil(arbre.manifeste, vues.mesure) : [];
@@ -807,10 +820,13 @@ export async function construireLApercu(c: Contexte, a: { project: string }): Pr
   const droits = lesEcartsDeDroit(arbre.manifeste, siens);
   const sansDescription = lesPagesSansDescription(siens, f.valeur.get('src/referencement.json'));
   const manquent = lesPagesQuiManquent(arbre.manifeste, siens);
+  const menu = lOrdreDuMenu(siens);
   return fait({
     project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, duration_ms: b.duree, timings_ms: temps,
     preview_updated: designe.lu,
-    ...(vues ? { screens: vues.captures.length ? `the home page on ${vues.captures.map((x) => x.ecran === 'bureau' ? 'a desktop screen (1280×800)' : 'a phone (390×844)').join(' and ')}, as images below: look at them and fix what is visibly wrong (empty or broken section, unreadable text, overflowing menu) before showing the person`
+    ...(vues ? { screens: vues.captures.length ? { images_below: lesVuesDites(vues.captures),
+      next: 'These are the whole pages, from top to bottom, as a visitor sees them. Look at each as an art director before showing the person: does the first screen hold the subject? Does every photo show the subject, in the same light as the others? Do titles, overlines and spacing follow one scale from section to section? Is any text unreadable on its photo, any section empty, any gap or overflow? Fix what you see. `build_preview` with `pages` shows other pages.',
+      ...(vues.manquees.length ? { not_taken: vues.manquees } : {}) }
       : `not taken: ${vues.manquees.join(' | ')}` } : {}),
     ...(vues?.mesure ? { home_checks: ecarts.length ? { to_fix: ecarts, measured: vues.mesure } : 'no broken image, one main title' } : {}),
     ...(trahit.length || dessin ? { design_checks: { ...(trahit.length ? { looks_generated: trahit } : {}), ...(dessin ? { drawing: dessin } : {}),
@@ -819,6 +835,7 @@ export async function construireLApercu(c: Contexte, a: { project: string }): Pr
     ...(droits.length ? { access_checks: { to_fix: droits.slice(0, 20), next: 'Each page here shows a table its audience cannot read, or saves into one it cannot write: change the `acces` of the table with `configure_backend`, or the `acces` of the page.' } } : {}),
     ...(manquent ? { pages_checks: { ...manquent,
       next: `A website has at least four public pages: add ${manquent.to_add} (one per thing a visitor comes for, always a contact page), each in the menu, built from what the person gave; a missing fact is a marked "to be completed" placeholder, said to the person, never invented. Unless the person insisted on fewer pages. Never a refusal.` } } : {}),
+    ...(menu ? { menu_checks: { ...menu, next: 'The menu shows in this order, pages without `ordre` sorted by file name: set `export const ordre = <n>` on each page of the menu, in the order a visitor reads them (the contact page last). Never a refusal.' } } : {}),
     ...(sansDescription.length ? { seo_checks: { pages_without_description: sansDescription.slice(0, 30),
       next: 'Each of these public pages shows the app’s description under its Google link, the same on every page: add `export const description = \'…\'` to it, one or two sentences of 70 to 160 characters saying what THIS page offers, in the language of the page.' } } : {}),
     ...(vues?.captures.length ? { _images: vues.captures.map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}),

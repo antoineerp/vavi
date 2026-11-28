@@ -3,7 +3,7 @@
  * SQL, prouvées sur un PostgreSQL réel dans test/projets/). Chaque garde-fou du cahier tenu par un outil est essayé des
  * deux côtés : le geste qu'il refuse, et le geste permis qui passe (l'instrument discrimine).
  */
-import { CleDeLaBanqueRefusee } from '@/lib/images/la-banque';
+import { CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, leRefusDeLaBanque } from '@/lib/images/la-banque';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -344,7 +344,8 @@ describe('Claude voit ce qu’il a fait (Antoine, 25/11, « comme Lovable »)', 
     expect(r.result.content.filter((x) => x.type === 'image')).toEqual([
       { type: 'image', data: jpeg.toString('base64'), mimeType: 'image/jpeg' }, { type: 'image', data: jpeg.toString('base64'), mimeType: 'image/jpeg' }]);
     expect(r.result.content[0]!.text).not.toContain('_images');
-    expect((r.result.structuredContent.build as Record<string, unknown>).screens).toMatch(/desktop.*phone/);
+    // 28/11 : chaque image est dite (la page, l'écran, la tranche), dans l'ordre des blocs.
+    expect(((r.result.structuredContent.build as Record<string, unknown>).screens as { images_below: string[] }).images_below).toEqual(['1. / on a desktop screen (1280 wide)', '2. / on a phone (390 wide)']);
     (c as { capturer?: Contexte['capturer'] }).capturer = async () => ({ captures: [], manquees: ['Chromium did not start'] });
     const b = await ok('apply_changes', { ...w, why: 'encore', changes: [{ path: 'src/pages/index.tsx', read_fingerprint: await empreinteDe(w.project, 'src/pages/index.tsx'), content: 'export default function B() { return null; }' }] });
     expect((b.build as Record<string, unknown>).screens).toBe('not taken: Chromium did not start');
@@ -519,6 +520,19 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect(r.code).toBe('plateforme_en_panne');
     expect(String(r.geste)).toMatch(/Do not call `search_images` again/);
     expect(String(r.geste)).not.toMatch(/Try again/);
+  });
+  // INCIDENT 28/11 : une trentaine de recherches dans l'heure, Unsplash rend 403 « Rate Limit Exceeded » ; vavi disait la clé
+  // refusée et la banque « en réparation ». Le quota de l'heure se dit comme tel : les photos reviennent dans l'heure.
+  it('le quota de l’heure atteint (403 Rate Limit) n’est pas une clé refusée : réessayer dans l’heure', async () => {
+    expect(leRefusDeLaBanque(403, '0', 'Rate Limit Exceeded')).toBeInstanceOf(QuotaDeLaBanqueAtteint);
+    expect(leRefusDeLaBanque(403, null, 'Rate Limit Exceeded')).toBeInstanceOf(QuotaDeLaBanqueAtteint);
+    expect(leRefusDeLaBanque(403, '42', 'OAuth error: The access token is invalid')).toBeInstanceOf(CleDeLaBanqueRefusee);
+    expect(leRefusDeLaBanque(500, null, '')).toBeNull();
+    const { project, work_session } = await unChantier();
+    (c as { banque?: unknown }).banque = { chercher: async () => { throw new QuotaDeLaBanqueAtteint(); }, signaler: async () => undefined };
+    const r = await refus('search_images', { project, work_session, images: [{ name: 'salle', subject: 'cafe interior', alt: 'La salle' }] });
+    expect(String(r.geste)).toMatch(/again in an hour/);
+    expect(String(r.geste)).not.toMatch(/Do not call `search_images` again/);
   });
 });
 
