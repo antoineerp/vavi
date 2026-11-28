@@ -34,6 +34,7 @@ const MOTS = {
     clientEtapes: 'Dans la console Google Cloud : créez un projet, activez l’API voulue (Gmail, Calendar, Sheets), réglez l’écran de consentement, puis Identifiants → Créer → ID client OAuth → Application Web, avec cette URI de redirection autorisée :',
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Garder le client', faitClient: 'Le client est gardé, chiffré.', faitClientRetire: 'Le client est retiré.',
     faitRelie: (nom: string) => `Le compte est relié : l’app et ses agents appellent « ${nom} ».`,
+    parSesUtilisateurs: (n: number) => `${n} utilisateur${n > 1 ? 's' : ''} de l’app ${n > 1 ? 'ont' : 'a'} relié ${n > 1 ? 'leur' : 'son'} compte`,
   },
   en: {
     titre: 'Connectors', explication: 'Plug in here a software your app must call. Its key is encrypted and never shown again; the app calls it by its name, never by an address it would choose.',
@@ -52,6 +53,7 @@ const MOTS = {
     clientEtapes: 'In the Google Cloud console: create a project, enable the API you need (Gmail, Calendar, Sheets), set up the consent screen, then Credentials → Create → OAuth client ID → Web application, with this authorised redirect URI:',
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Save the client', faitClient: 'The client is saved, encrypted.', faitClientRetire: 'The client is removed.',
     faitRelie: (nom: string) => `The account is connected: the app and its agents call “${nom}”.`,
+    parSesUtilisateurs: (n: number) => `${n} user${n > 1 ? 's' : ''} of the app connected their own account`,
   },
 } as const;
 
@@ -74,6 +76,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   const dejaBranche = new Set(branches.map((b) => b.nom));
   const clients = new Set(FOURNISSEURS_CONNUS.filter((f) => noms.lu && noms.valeur.includes(secretDuClient(f))));
+  // Combien d'utilisateurs de l'app ont relié leur propre compte (28/11), par connecteur ; jamais lesquels ni leurs jetons.
+  const relies = await c.base.from('vavi_comptes_relies').select('nom').eq('projet', id).returns<{ nom: string }[]>();
+  const parNom = new Map<string, number>();
+  for (const x of relies.error ? [] : relies.data) parNom.set(x.nom, (parNom.get(x.nom) ?? 0) + 1);
   return (
     <main className="console">
       <h1>{m.titre}</h1>
@@ -108,7 +114,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             const ouvert = clients.has(x.fournisseur);
             return (
               <li key={x.id}>
-                <span><strong>{x.nom}</strong> <span className="attenue">— {x.aide[c.langue]}</span></span>
+                <span><strong>{x.nom}</strong> <span className="attenue">— {x.aide[c.langue]}{parNom.get(x.nomDansLApp) ? ` · ${m.parSesUtilisateurs(parNom.get(x.nomDansLApp)!)}` : ''}</span></span>
                 {ouvert ? <form action={relierUnCompte.bind(null, id, x.id)}><button type="submit">{dejaBranche.has(x.nomDansLApp) ? m.reconnecter : m.relier(x.nom)}</button></form>
                   : <span className="attenue">{m.bientot(FOURNISSEURS[x.fournisseur].libelle)}</span>}
               </li>

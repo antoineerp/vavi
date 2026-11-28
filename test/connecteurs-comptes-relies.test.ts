@@ -126,7 +126,8 @@ describe('un agent et ses connecteurs', () => {
       noms: async () => ({ ok: true as const, valeur: ['gmail'] }), lire: async () => ({ ok: true as const, valeur: c }),
       sortir: (url: string, o: OptionsSortie) => { sorties.push(`${o.methode} ${url}`); return fetchSortant(url, { ...o, resolveur: PUBLIC, transport: (async () => Response.json({ a: 1 })) as unknown as typeof fetch }); },
     };
-    const b = lesBriquesReelles({ base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }), connecteurs });
+    const b = lesBriquesReelles({ base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
+      connecteurs: () => connecteurs, proprietaire: 'c', comptesQuiOntRelie: async () => ({ lu: true, valeur: [] }) });
     const essai = nouveauxCompteurs(true);
     expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages/1/modify', methode: 'POST', requete: {} }, b, essai)).toEqual({ lu: true, valeur: { ok: true, statut: 0, corps: '', simule: true } });
     expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages' }, b, essai)).toMatchObject({ lu: true, valeur: { ok: true, statut: 200, donnees: { a: 1 } } });
@@ -145,5 +146,77 @@ describe('le client OAuth du propriétaire (décision d’Antoine du 28/11)', ()
     expect(duTexteDuClient(enTexteDuClient({ id: CLIENT.id, secret: 'GOCSPX-abc123' }))).toEqual({ id: CLIENT.id, secret: 'GOCSPX-abc123' });
     expect(duTexteDuClient('illisible')).toBeNull();
     expect(secretDuClient('google')).toBe('OAUTH_GOOGLE');
+  });
+});
+
+describe('chaque utilisateur relie sa boîte (Antoine, 28/11)', () => {
+  const PROPRIETAIRE = '00000000-0000-4000-8000-0000000000aa';
+  const ANNE = '00000000-0000-4000-8000-0000000000a1';
+  const BOB = '00000000-0000-4000-8000-0000000000b2';
+  const boite = (qui: string, oauth = true): Connecteur => ({ nom: 'gmail', libelle: 'Gmail', baseUrl: GMAIL.baseUrl, acces: { forme: 'bearer' }, cle: oauth ? '' : 'k',
+    ...(oauth ? { oauth: { fournisseur: 'google' as const, portees: GMAIL.portees, renouvellement: `rt-${qui}`, jeton: `at-${qui}`, expire: 9e15, compte: `${qui}@exemple.fr` } } : {}) });
+
+  it('la règle : sa boîte d’abord ; la boîte du propriétaire ne sert que lui ; un compte à relier se dit', async () => {
+    const { choisirLeConnecteur } = await import('@/lib/connecteurs/les-connecteurs-du-projet');
+    const membre = { compte: ANNE, proprietaire: false }, proprio = { compte: PROPRIETAIRE, proprietaire: true };
+    expect(choisirLeConnecteur('gmail', boite('anne'), boite('proprio'), membre)).toEqual(boite('anne'));
+    expect(choisirLeConnecteur('gmail', null, boite('proprio'), proprio)).toEqual(boite('proprio'));
+    expect(choisirLeConnecteur('gmail', null, boite('proprio'), membre)).toBe('a_relier');
+    expect(choisirLeConnecteur('gmail', null, null, membre)).toBe('a_relier');
+    expect(choisirLeConnecteur('gmail', null, null, { compte: null, proprietaire: false })).toBe('a_relier');
+    // Un connecteur à clé, branché par le propriétaire pour l'app, sert tous ses membres (comme avant).
+    const n8n = { ...boite('x', false), nom: 'n8n' };
+    expect(choisirLeConnecteur('n8n', null, n8n, membre)).toEqual(n8n);
+    expect(choisirLeConnecteur('crm', null, null, membre)).toBeNull();
+  });
+
+  it('un compte à relier : 409 dit, avec le geste, sans rien envoyer', async () => {
+    const r = await appelerUnConnecteur('gmail', { chemin: '/messages' }, {
+      noms: async () => ({ ok: true, valeur: [] }), lire: async () => ({ ok: true, valeur: 'a_relier' as const }),
+      sortir: async () => { throw new Error('ne sort pas'); },
+    });
+    expect(r).toMatchObject({ ok: false, statut: 409, erreur: 'compte à relier', detail: expect.stringContaining("relier('gmail')") });
+  });
+
+  it('un agent du propriétaire traite chaque boîte reliée ; un agent lancé par un membre n’atteint que la sienne', async () => {
+    const { lesBriquesReelles } = await import('@/lib/agents/les-briques');
+    const { executer, nouveauxCompteurs } = await import('@/lib/agents/le-protocole');
+    const vus: string[] = [];
+    const deps = (qui: { compte: string; proprietaire: boolean }) => ({
+      noms: async () => ({ ok: true as const, valeur: ['gmail'] }),
+      lire: async () => ({ ok: true as const, valeur: boite(qui.compte) }),
+      sortir: (url: string, o: OptionsSortie) => { vus.push(String(o.entetes?.authorization)); return fetchSortant(url, { ...o, resolveur: PUBLIC, transport: (async () => Response.json({})) as unknown as typeof fetch }); },
+    });
+    const briques = (compte: string) => lesBriquesReelles({ base: {} as never, schema: 's', compte, cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
+      connecteurs: deps, proprietaire: PROPRIETAIRE, comptesQuiOntRelie: async () => ({ lu: true, valeur: [ANNE, BOB] }) });
+    const c = nouveauxCompteurs();
+    const proprio = briques(PROPRIETAIRE);
+    expect(await executer('comptes', { nom: 'gmail' }, proprio, c)).toEqual({ lu: true, valeur: [ANNE, BOB] });
+    for (const pour of [ANNE, BOB]) expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages', pour }, proprio, c)).toMatchObject({ lu: true, valeur: { statut: 200 } });
+    expect(vus).toEqual([`Bearer at-${ANNE}`, `Bearer at-${BOB}`]);
+    expect(c.journal).toContain(`connecteur gmail (for ${ANNE.slice(0, 8)}) GET /messages → 200`);
+    // Anne lance l'agent d'un bouton : elle ne voit qu'elle, et la boîte de Bob lui est refusée.
+    const anne = briques(ANNE);
+    expect(await executer('comptes', { nom: 'gmail' }, anne, c)).toEqual({ lu: true, valeur: [ANNE] });
+    expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages', pour: BOB }, anne, c)).toMatchObject({ lu: false, pourquoi: expect.stringContaining('may not act for another') });
+    expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages', pour: 'pas-un-id' }, anne, c)).toMatchObject({ lu: false });
+    expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages' }, anne, c)).toMatchObject({ lu: true });
+    expect(vus.at(-1)).toBe(`Bearer at-${ANNE}`);
+  });
+
+  it('le retour dans l’app porte ce qui s’est passé, sur l’adresse de l’app', async () => {
+    const { retourDansLApp } = await import('@/app/api/connecteurs/l-accord');
+    expect(retourDansLApp('https://tri.sites.vavi.dev/reglages?x=1', { vavi_relie: 'ok', nom: 'gmail' })).toBe('https://tri.sites.vavi.dev/reglages?x=1&vavi_relie=ok&nom=gmail');
+  });
+
+  it('la page d’accord nomme la boîte, le compte et l’app, échappés', async () => {
+    const { laPageDeLAccord } = await import('@/app/api/connecteurs/l-accord');
+    const r = laPageDeLAccord({ langue: 'fr', app: 'Tri <des> mails', service: 'Gmail', boite: 'anne@gmail.com', courriel: 'anne@pme.fr', accord: 'vavi.x"y', annuler: 'https://tri.sites.vavi.dev/?vavi_relie=annule' });
+    const html = await r.text();
+    expect(html).toContain('anne@gmail.com');
+    expect(html).toContain('anne@pme.fr');
+    expect(html).toContain('Tri &lt;des&gt; mails');
+    expect(html).toContain('value="vavi.x&quot;y"');
+    expect(r.headers.get('x-frame-options')).toBe('DENY');
   });
 });

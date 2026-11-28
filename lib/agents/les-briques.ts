@@ -27,8 +27,12 @@ export function lesBriquesReelles(o: {
   /** Compte un appel à l'IA ; `false` : le plafond du jour est atteint. */
   readonly plafondIA: () => Promise<Issue<boolean>>;
   readonly appel?: Appel;
-  /** Les connecteurs du projet (`lesConnecteursDuProjet`). */
-  readonly connecteurs: DependancesDeLAppel;
+  /** Les connecteurs du projet, pour un compte (`lesConnecteursDuProjet`, `qui`). */
+  readonly connecteurs: (qui: { readonly compte: string; readonly proprietaire: boolean }) => DependancesDeLAppel;
+  /** Le propriétaire du projet ; `null` : illisible (alors l'agent n'agit pour personne d'autre que son compte). */
+  readonly proprietaire: string | null;
+  /** Les comptes de l'app qui ont relié ce connecteur. */
+  readonly comptesQuiOntRelie: (nom: string) => Promise<Issue<readonly string[]>>;
 }): Briques {
   // Le relais COMME ce compte (`voie_neuve_pour`), marqué « par un agent » : ce qu'il crée ne réveille aucun agent
   // (`le-sql-des-agents.ts`).
@@ -52,9 +56,22 @@ export function lesBriquesReelles(o: {
       return refus('AI: the model returned no data in the requested shape; check the schema');
     },
     async connecteur(nom, d) {
-      const r = await appelerUnConnecteur(nom, d, o.connecteurs);
+      // LA RÈGLE (28/11) : un agent agit pour le compte où il tourne ; celui du propriétaire (un réveil horaire, un évènement)
+      // peut agir pour chaque compte qui a relié le sien. Un agent lancé par un membre n'atteint jamais le compte d'un autre.
+      const pour = d.pour ?? o.compte;
+      if (pour !== o.compte && o.compte !== o.proprietaire) return refus(`connecteur ${nom}: this agent runs for one account and may not act for another`);
+      const r = await appelerUnConnecteur(nom, d, o.connecteurs({ compte: pour, proprietaire: pour === o.proprietaire }));
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
+    },
+    async comptes(nom) {
+      if (o.compte !== o.proprietaire) {
+        // Un membre : lui seul, s'il a relié le sien.
+        const r = await o.comptesQuiOntRelie(nom);
+        return r.lu ? { lu: true, valeur: r.valeur.filter((x) => x === o.compte) } : refus(`connecteur.comptes ${nom}: ${r.pourquoi}`);
+      }
+      const r = await o.comptesQuiOntRelie(nom);
+      return r.lu ? r : refus(`connecteur.comptes ${nom}: ${r.pourquoi}`);
     },
     async lire(table, egal, limite) {
       const r = await relais('voie_neuve_lire', { p_table: table, p_egal: egal, p_limite: limite });

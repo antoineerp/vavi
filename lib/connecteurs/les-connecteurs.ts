@@ -87,13 +87,16 @@ export function urlDeLAppel(c: Pick<Connecteur, 'nom' | 'baseUrl'>, chemin: stri
 export interface DemandeDAppel { readonly chemin?: unknown; readonly methode?: unknown; readonly requete?: unknown }
 export type IssueDeLAppel =
   | { readonly ok: true; readonly statut: number; readonly hote: string; readonly corps: string; readonly donnees?: unknown; readonly repondu: boolean }
-  | { readonly ok: false; readonly statut: 400 | 502 | 503; readonly erreur: string; readonly detail: string; readonly connus?: readonly string[] };
+  | { readonly ok: false; readonly statut: 400 | 409 | 502 | 503; readonly erreur: string; readonly detail: string; readonly connus?: readonly string[] };
 
 export interface DependancesDeLAppel {
   /** Les noms des connecteurs branchés. */
   readonly noms: () => Promise<Issue<readonly string[]>>;
-  /** Le connecteur, ouvert ; `null` : il n'est pas branché. */
-  readonly lire: (nom: string) => Promise<Issue<Connecteur | null>>;
+  /**
+   * Le connecteur, ouvert ; `null` : il n'est pas branché ; `a_relier` : c'est un compte que chaque personne relie, et
+   * celle pour qui l'on appelle ne l'a pas relié (`les-connecteurs-du-projet.ts`).
+   */
+  readonly lire: (nom: string) => Promise<Issue<Connecteur | null | 'a_relier'>>;
   readonly sortir: (url: string, o: OptionsSortie) => Promise<ReponseSortante | SortieRefusee>;
   /**
    * Un compte relié dont le jeton expire : le renouvelle ET garde le connecteur renouvelé (ou marqué `perdue`) dans son
@@ -117,6 +120,10 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   if (!FORME_DU_NOM.test(nom)) return { ok: false, statut: 400, erreur: 'connecteur requis', detail: 'nommez le connecteur à appeler (« n8n », « gestion »…)' };
   const c = await d.lire(nom);
   if (!c.ok) return { ok: false, statut: 503, erreur: 'connecteur illisible', detail: c.raison };
+  if (c.valeur === 'a_relier') {
+    return { ok: false, statut: 409, erreur: 'compte à relier',
+      detail: `« ${nom} » is an account each person connects, and this person has not connected theirs: the app offers it (\`capacites.connecteur.relier('${nom}')\`)` };
+  }
   if (!c.valeur) {
     const n = await d.noms();
     const connus = n.ok ? n.valeur : [];
