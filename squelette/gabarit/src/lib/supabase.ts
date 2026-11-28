@@ -2,7 +2,7 @@
  * Le client Supabase de l'app, unique. `null` quand aucune base n'est branchée : l'app s'affiche quand même.
  *
  * UN RÔLE À LA FOIS : un compte qui porte plusieurs rôles (le propriétaire les porte tous) entre sous un seul, le sien
- * (`roleParDefaut`), et passe à un autre par « Essayer en tant que ». Le choix vit dans l'onglet ; chaque appel à la base
+ * (`roleParDefaut`), et passe à un autre par « Essayer en tant que », sans recharger la page. Le choix vit dans l'onglet ; chaque appel à la base
  * le porte (`x-vavi-essai`), et la base ne fait que retirer les autres rôles du compte (`role_essaye`, `la-base.ts`) :
  * elle n'en donne jamais un qu'il n'a pas. Ce qu'il remplace : tous les rôles à la fois par défaut, qui mêlaient dans un
  * même menu les écrans de l'équipe et ceux de la personne servie.
@@ -15,20 +15,43 @@ const CLE_DE_L_ESSAI = `vavi-essai-${SCHEMA ?? ''}`;
 /** Le choix « tous mes rôles », gardé pour qu'il ne redevienne pas un seul rôle à la lecture suivante. */
 const TOUS = '*';
 
-const choixGarde = (): string | null => {
+/**
+ * Le choix de l'onglet, tenu EN MÉMOIRE ; le stockage de l'onglet n'en est que la copie, qui le fait survivre à un
+ * rechargement quand le navigateur la permet. INCIDENT 28/11 (maquette d'app métier, vue de vavi dans Claude) : dans un
+ * cadre intégré (sandbox), le stockage est refusé ; « Revenir à tous mes rôles » rechargeait la page, qui perdait alors
+ * son rôle ET sa session (gardée en mémoire faute de stockage, `comptes.ts`). Ce qu'il remplace (interdit 9) : le
+ * stockage seul comme source, et `location.reload()` à chaque changement de rôle.
+ */
+const lireLeStockage = (): string | null => {
   try { return typeof window === 'undefined' ? null : window.sessionStorage.getItem(CLE_DE_L_ESSAI); } catch { return null; }
+};
+let choix: string | null = lireLeStockage();
+let generation = 0;
+const abonnes = new Set<() => void>();
+const garder = (c: string): void => {
+  choix = c;
+  try { window.sessionStorage.setItem(CLE_DE_L_ESSAI, c); } catch { /* sans stockage, le choix vit en mémoire, le temps de l'onglet */ }
 };
 
 /** Le rôle sous lequel cet onglet voit l'app, ou `null` : tous les rôles du compte. */
 export function roleEssaye(): string | null {
-  const c = choixGarde();
-  return c === TOUS ? null : c;
+  return choix === TOUS ? null : choix;
 }
 
-/** Essayer l'app en tant que ce rôle (`null` : tous les rôles du compte). La page se recharge, lue à neuf. */
+/** Le nombre de changements de rôle de l'onglet : la coquille (`App.tsx`) remonte l'app à chacun, lue à neuf. */
+export const generationDeLEssai = (): number => generation;
+
+/** Écoute les changements de rôle de l'onglet ; rend de quoi cesser d'écouter. */
+export function surLEssai(f: () => void): () => void { abonnes.add(f); return () => { abonnes.delete(f); }; }
+
+/**
+ * Essayer l'app en tant que ce rôle (`null` : tous les rôles du compte). Sans recharger la page : l'app est remontée et
+ * relue sous ce rôle (les lectures vidées, `donnees.tsx`), la session gardée.
+ */
 export function essayerEnTantQue(role: string | null): void {
-  try { window.sessionStorage.setItem(CLE_DE_L_ESSAI, role ?? TOUS); } catch { /* sans stockage, l'essai ne tient pas */ }
-  window.location.reload();
+  garder(role ?? TOUS);
+  generation += 1;
+  for (const f of abonnes) f();
 }
 
 /**
@@ -37,10 +60,10 @@ export function essayerEnTantQue(role: string | null): void {
  * pour un compte d'un seul rôle, ou quand un choix est déjà fait.
  */
 export function roleParDefaut(roles: readonly string[], declares: readonly { readonly nom: string; readonly obtenu: string }[]): string | null {
-  if (roles.length < 2 || choixGarde() !== null) return null;
+  if (roles.length < 2 || choix !== null) return null;
   const portes = declares.filter((r) => roles.includes(r.nom));
   const role = (portes.find((r) => r.obtenu === 'proprietaire') ?? portes[0])?.nom ?? null;
-  if (role) try { window.sessionStorage.setItem(CLE_DE_L_ESSAI, role); } catch { return null; }
+  if (role) garder(role);
   return role;
 }
 

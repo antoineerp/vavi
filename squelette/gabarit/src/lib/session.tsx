@@ -58,6 +58,9 @@ function motif(code: string, L: Libelles): string {
   return L.connexionImpossible;
 }
 
+/** Le code du lien, échangé une seule fois : la session se remonte à chaque rôle essayé (`App.tsx`), sans le rejouer. */
+let codeAEchanger: string | null = CODE_DU_LIEN;
+
 const compteDe = (c: CompteDeLApp | null): Compte | null => (c ? { id: c.id, email: c.email } : null);
 
 async function lireLesRoles(): Promise<readonly string[] | null> {
@@ -94,8 +97,10 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
     };
     void (async () => {
       // Un lien reçu par courriel : son code contre une session (il confirme l'adresse), avant de lire le compte.
-      if (CODE_DU_LIEN) {
-        const r = await appelerLesComptes('echanger', { code: CODE_DU_LIEN });
+      const code = codeAEchanger;
+      codeAEchanger = null;
+      if (code) {
+        const r = await appelerLesComptes('echanger', { code });
         if (r.ok && prendreLaSession(r.donnee)) vientDEntrer.current = true;
       }
       // Une session gardée dont le renouvellement est refusé n'est plus une session.
