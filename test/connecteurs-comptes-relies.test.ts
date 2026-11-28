@@ -127,7 +127,8 @@ describe('un agent et ses connecteurs', () => {
       sortir: (url: string, o: OptionsSortie) => { sorties.push(`${o.methode} ${url}`); return fetchSortant(url, { ...o, resolveur: PUBLIC, transport: (async () => Response.json({ a: 1 })) as unknown as typeof fetch }); },
     };
     const b = lesBriquesReelles({ base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
-      connecteurs: () => connecteurs, proprietaire: 'c', comptesQuiOntRelie: async () => ({ lu: true, valeur: [] }) });
+      connecteurs: () => connecteurs, proprietaire: 'c', comptesQuiOntRelie: async () => ({ lu: true, valeur: [] }),
+      secret: async () => ({ lu: true, valeur: null }), plafondDEnvoi: async () => ({ lu: true, valeur: true }), pieces: {} as never, projet: 'p' });
     const essai = nouveauxCompteurs(true);
     expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages/1/modify', methode: 'POST', requete: {} }, b, essai)).toEqual({ lu: true, valeur: { ok: true, statut: 0, corps: '', simule: true } });
     expect(await executer('connecteur', { nom: 'gmail', chemin: '/messages' }, b, essai)).toMatchObject({ lu: true, valeur: { ok: true, statut: 200, donnees: { a: 1 } } });
@@ -188,7 +189,8 @@ describe('chaque utilisateur relie sa boîte (Antoine, 28/11)', () => {
       sortir: (url: string, o: OptionsSortie) => { vus.push(String(o.entetes?.authorization)); return fetchSortant(url, { ...o, resolveur: PUBLIC, transport: (async () => Response.json({})) as unknown as typeof fetch }); },
     });
     const briques = (compte: string) => lesBriquesReelles({ base: {} as never, schema: 's', compte, cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
-      connecteurs: deps, proprietaire: PROPRIETAIRE, comptesQuiOntRelie: async () => ({ lu: true, valeur: [ANNE, BOB] }) });
+      connecteurs: deps, proprietaire: PROPRIETAIRE, comptesQuiOntRelie: async () => ({ lu: true, valeur: [ANNE, BOB] }),
+      secret: async () => ({ lu: true, valeur: null }), plafondDEnvoi: async () => ({ lu: true, valeur: true }), pieces: {} as never, projet: 'p' });
     const c = nouveauxCompteurs();
     const proprio = briques(PROPRIETAIRE);
     expect(await executer('comptes', { nom: 'gmail' }, proprio, c)).toEqual({ lu: true, valeur: [ANNE, BOB] });

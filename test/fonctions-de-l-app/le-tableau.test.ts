@@ -23,6 +23,11 @@ describe('le tableau des fonctions', () => {
     expect(leTableauDesFonctions(app({ fonctions: { sms: true } }), 'fr', new Set(['TWILIO_SID'])).find((s) => s.titre === 'Capacités')!.fonctions[0]).toMatchObject({ etat: 'actif' });
     expect(t.find((s) => s.titre === 'Automatisations et agents')!.fonctions).toEqual([{ libelle: 'Relance les notes en brouillon', detail: 'déclarée dans l’app, pas encore active dans vavi', etat: 'pas_encore' }]);
   });
+  it('un agent déclaré tourne : il est actif, avec ce qu’il fait (28/11)', () => {
+    const avecAgent = { ...app({}), automatisations: [], agents: [{ libelle: 'Relances', dit: 'Relance chaque lundi les factures en retard.' }] } as unknown as Parameters<typeof leTableauDesFonctions>[0];
+    expect(leTableauDesFonctions(avecAgent, 'fr').find((s) => s.titre === 'Automatisations et agents')!.fonctions)
+      .toEqual([{ libelle: 'Relances', detail: 'Relance chaque lundi les factures en retard.', etat: 'actif' }]);
+  });
   it('en anglais aussi', () => {
     expect(leTableauDesFonctions(lu(NOTES), 'en')[0]).toMatchObject({ titre: 'Kind' });
   });

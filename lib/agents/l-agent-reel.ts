@@ -12,6 +12,8 @@ import { leSecretScelle } from '@/lib/projets/les-projets';
 import { MODELE_PAR_DEFAUT, SECRET_DE_L_IA } from '@/lib/capacites/l-ia';
 import { IA_PAR_JOUR, type Agent } from '@/lib/backend/app/les-agents';
 import { lesComptesQuiOntRelie, lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
+import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
+import { SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lancerUnAgent, type Course } from './le-moteur';
 import { lesBriquesReelles } from './les-briques';
 
@@ -24,6 +26,24 @@ export interface AgentAFaireTourner {
   readonly projet: string; readonly empreinte: string; readonly agent: Pick<Agent, 'nom' | 'ia_par_jour'>;
   /** Le schéma où il agit : celui de l'app, ou d'une copie. */
   readonly schema: string; readonly compte: string; readonly declencheur: Record<string, unknown>;
+}
+
+/** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur. */
+export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50 } as const;
+
+/** Les pièces jointes, lues seulement, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
+function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDesPieces {
+  const aucun = async () => 'an agent does not write files';
+  return {
+    schema: async () => ({ lu: true, valeur: schema }),
+    base: (c, s, f, a) => plateformePour(base, c, s, f, a),
+    async lire(chemin) {
+      const { data, error } = await base.storage.from(SEAU_DES_PIECES).download(chemin);
+      if (error) return /not.?found|404|400/i.test(error.message) ? { lu: true, valeur: null } : { lu: false, pourquoi: error.message };
+      return { lu: true, valeur: new Uint8Array(await data.arrayBuffer()) };
+    },
+    deposer: aucun, supprimer: aucun,
+  };
 }
 
 export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course | { readonly raison: string }> {
@@ -43,6 +63,19 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
       connecteurs: (qui) => lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }, qui),
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
+      projet: o.projet,
+      pieces: lesPiecesDeLAgent(o.base, o.schema),
+      async secret(nom) {
+        const x = await leSecretScelle(o.base, o.projet, nom);
+        if (!x.lu) return x;
+        if (x.valeur === null) return { lu: true, valeur: null };
+        const v = o.ouvrir(o.projet, nom, x.valeur);
+        return v.lu ? { lu: true, valeur: v.valeur } : { lu: false, pourquoi: v.pourquoi };
+      },
+      plafondDEnvoi: async (canal) => {
+        const r = await o.base.rpc('vavi_plafond', { p_cle: `agent-${canal}:${o.projet}:${o.agent.nom}`, p_fenetre_s: 86_400, p_max: ENVOIS_PAR_JOUR[canal] });
+        return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data === true };
+      },
       plafondIA: async () => {
         const r = await o.base.rpc('vavi_plafond', { p_cle: `agent-ia:${o.projet}:${o.agent.nom}:${max}`, p_fenetre_s: 86_400, p_max: max });
         return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data === true };

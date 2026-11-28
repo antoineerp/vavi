@@ -26,8 +26,15 @@
  *     const r = await ctx.connecteur.appeler('gmail', { chemin: '/messages?q=is:unread', pour: compte });
  *   }
  *
- * vavi sort l'appel avec la clé ou le jeton (renouvelé seul) ; l'agent ne les voit jamais. Pendant un essai
- * (`try_agent`), seuls les GET partent : une écriture rend `{ simule: true }` sans rien envoyer. La base répond sous les
+ * vavi sort l'appel avec la clé ou le jeton (renouvelé seul) ; l'agent ne les voit jamais. Il envoie un courriel ou un
+ * SMS par le fournisseur du propriétaire (ses clés dans la console, Clés secrètes), et lit le fichier joint à une ligne :
+ *
+ *   const f = await ctx.fichier.lire('factures', id, 'piece');           // { texte } d'un PDF, Word, CSV… ; { image: true } d'une photo
+ *   const total = await ctx.ia.donnee('Le total TTC ?', schema, { images: [{ table: 'tickets', id, colonne: 'photo' }] });
+ *   await ctx.courriel.envoyer({ a: client.courriel, sujet: 'Votre facture', texte: '…' });
+ *
+ * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS). Pendant un essai
+ * (`try_agent`), seuls les GET partent : une écriture, un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
  * règles d'accès de l'app (pour le propriétaire, ou pour la personne qui a lancé le bouton) ; l'IA répond sur la clé du
  * propriétaire, dans le plafond de l'agent ; chaque geste est inscrit au journal que le propriétaire lit. Une erreur
  * lancée arrête l'agent, et son message est dit.
@@ -50,9 +57,21 @@ export interface ContexteDAgent {
   readonly maintenant: string;
   readonly ia: {
     /** Une réponse en texte. */
-    texte(prompt: string, o?: { readonly system?: string; readonly maxTokens?: number }): Promise<string>;
+    texte(prompt: string, o?: OptionsDeLIA): Promise<string>;
     /** Une donnée à la forme d'un JSON Schema d'objet. */
-    donnee<T = Record<string, unknown>>(prompt: string, schema: Readonly<Record<string, unknown>>, o?: { readonly system?: string; readonly maxTokens?: number }): Promise<T>;
+    donnee<T = Record<string, unknown>>(prompt: string, schema: Readonly<Record<string, unknown>>, o?: OptionsDeLIA): Promise<T>;
+  };
+  readonly courriel: {
+    /** Par le fournisseur du propriétaire ; lance une erreur s'il n'est pas branché. 50 destinataires au plus. */
+    envoyer(e: { readonly a: string | readonly string[]; readonly sujet: string; readonly texte: string }): Promise<EnvoiFait>;
+  };
+  readonly sms: {
+    /** Par le compte Twilio du propriétaire ; numéro international (+33…), 1 600 caractères au plus. */
+    envoyer(e: { readonly a: string; readonly texte: string }): Promise<EnvoiFait>;
+  };
+  readonly fichier: {
+    /** Le fichier joint à une ligne (un champ `fichier` ou `image`) que ce compte voit. */
+    lire(table: Table, id: string, colonne: string): Promise<FichierLu>;
   };
   readonly base: {
     lire<T extends Table>(table: T, o?: { readonly egal?: Partial<Ligne<T>>; readonly limite?: number }): Promise<Ligne<T>[]>;
@@ -79,6 +98,27 @@ export interface ContexteDAgent {
   };
   /** Une ligne du journal de l'agent, que le propriétaire lit. */
   journal(texte: string): void;
+}
+
+/** Une image jointe à une ligne, montrée au modèle (6 au plus). */
+export interface ImageDUneLigne { readonly table: Table; readonly id: string; readonly colonne: string }
+export interface OptionsDeLIA { readonly system?: string; readonly maxTokens?: number; readonly images?: readonly ImageDUneLigne[] }
+
+export interface EnvoiFait {
+  readonly envoye: boolean;
+  readonly id: string | null;
+  /** Pendant un essai : rien n'est parti. */
+  readonly simule?: true;
+}
+
+export interface FichierLu {
+  readonly nom: string;
+  readonly type: string | null;
+  /** pdf, word, powerpoint, csv, texte… ou image. */
+  readonly nature: string;
+  /** Le texte lu ; `null` pour une image (à passer à `ctx.ia` par `images`). */
+  readonly texte: string | null;
+  readonly image: boolean;
 }
 
 export interface ReponseDUnConnecteur {
