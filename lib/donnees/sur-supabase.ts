@@ -15,25 +15,59 @@ export interface LesDonnees {
   periode(schema: string, table: string, debut: string, fin: string, du: Date, au: Date): Promise<Issue<readonly Ligne[]>>;
 }
 
+/**
+ * Une fonction de la base que la plateforme appelle et qui n'y est pas encore (sa migration n'est pas collée) : dite par
+ * ce mot, que la console traduit, jamais par le message brut de PostgREST (Antoine, 28/11 : le planning affichait
+ * « Could not find the function public.vavi_console_periode… »).
+ */
+export const FONCTION_ABSENTE = 'fonction_absente';
+const pourquoi = (e: { code?: string; message: string }, fonction: string): string => {
+  if (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message)) {
+    console.error(`[donnees] la fonction ${fonction} manque en base : sa migration est à coller`);
+    return FONCTION_ABSENTE;
+  }
+  return enMots(e);
+};
+
+/**
+ * PURE — un refus de la base, en mots, jamais le message anglais de PostgreSQL : ce que vavi lève lui-même (une règle,
+ * une période prise) reste tel quel ; le reste se dit par son code, la colonne nommée quand il y en a une.
+ */
+export function enMots(e: { code?: string; message: string }): string {
+  const m = e.message ?? '';
+  if (m.startsWith('règle : ') || e.code === '23P01' || e.code === 'P0001' || e.code === '22023') return m;
+  const colonne = /column "([^"]+)"/.exec(m)?.[1];
+  switch (e.code) {
+    case '23502': return colonne ? `le champ « ${colonne} » doit être rempli` : 'un champ obligatoire est vide';
+    case '23505': return 'cette valeur existe déjà';
+    case '23503': return 'la ligne liée n’existe pas, ou plus';
+    case '23514': return 'une valeur n’est pas acceptée (hors des choix ou des limites permis)';
+    case '22P02': case '22007': case '22008': return 'une valeur n’a pas la bonne forme (un nombre, une date)';
+    case '22003': return 'un nombre est trop grand';
+    case '42501': return 'ce geste n’est pas permis';
+    default: return /^[\x20-\x7e]*$/.test(m) ? `la base a refusé (code ${e.code ?? 'inconnu'})` : m;
+  }
+}
+
 export function donneesSurSupabase(base: SupabaseClient): LesDonnees {
   return {
     async lire(schema, table, o) {
       const r = await base.rpc('vavi_console_lire', { p_schema: schema, p_table: table, p_cherche: o.cherche ?? null, p_decalage: o.decalage ?? 0, p_limite: o.limite ?? 50 });
-      if (r.error) return { lu: false, pourquoi: r.error.message };
+      if (r.error) return { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_lire') };
       const d = r.data as { total: number; lignes: Ligne[] };
       return { lu: true, valeur: { total: Number(d.total), lignes: d.lignes } };
     },
     async ecrire(schema, table, id, valeurs, proprietaire, ouverts) {
       const r = await base.rpc('vavi_console_ecrire', { p_schema: schema, p_table: table, p_id: id, p_valeurs: valeurs, p_proprietaire: proprietaire, p_ouverts: ouverts });
-      return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: (r.data as Ligne | null) ?? null };
+      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_ecrire') } : { lu: true, valeur: (r.data as Ligne | null) ?? null };
     },
     async supprimer(schema, table, id, ouverts) {
       const r = await base.rpc('vavi_console_supprimer', { p_schema: schema, p_table: table, p_id: id, p_ouverts: ouverts });
-      return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: Boolean(r.data) };
+      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_supprimer') } : { lu: true, valeur: Boolean(r.data) };
     },
     async periode(schema, table, debut, fin, du, au) {
       const r = await base.rpc('vavi_console_periode', { p_schema: schema, p_table: table, p_debut: debut, p_fin: fin, p_du: du.toISOString(), p_au: au.toISOString() });
-      return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: (r.data as Ligne[] | null) ?? [] };
+      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_periode') } : { lu: true, valeur: (r.data as Ligne[] | null) ?? [] };
     },
   };
 }

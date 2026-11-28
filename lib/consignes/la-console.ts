@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -27,6 +27,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   domaine: { fr: 'Domaine', en: 'Domain', sert: 'the person’s own domain name' },
   fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing' },
   regles: { fr: 'Règles', en: 'Rules', sert: 'the business rules the database holds on rows' },
+  planning: { fr: 'Planning', en: 'Schedule', sert: 'the calendar of a table with periods (bookings, appointments): a free slot opens a dated row, a stay counts in nights' },
   confidentialite: { fr: 'Confidentialité', en: 'Privacy', sert: 'the record of processing (GDPR) derived from app.json' },
   connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, any API), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here' },
   secrets: { fr: 'Clés secrètes', en: 'Secret keys', sert: 'secret keys of the app (ANTHROPIC_API_KEY for AI, email or SMS provider keys), never shown again' },
