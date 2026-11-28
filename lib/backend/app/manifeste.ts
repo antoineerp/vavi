@@ -156,7 +156,7 @@ export const Table = z.object({
     debut: Identifiant.describe('le champ date où la ligne commence'),
     fin: Identifiant.describe('le champ date où elle finit'),
     libelle: Identifiant.describe('le champ texte qui la nomme sur la frise'),
-    exclusive: z.boolean().default(false).describe('deux lignes ne se chevauchent jamais (une réservation, un rendez-vous, une location, un planning) : la base refuse la seconde, quel que soit qui l’écrit'),
+    exclusive: z.boolean().default(false).describe('deux lignes ne se chevauchent jamais (une réservation, un rendez-vous, une location, un planning) : la base refuse la seconde, quel que soit qui l’écrit ; vavi sert alors ses périodes en iCal et lit celles d’Airbnb, Booking, Google Agenda… que la personne branche dans la console (« Synchroniser les calendriers »), et la base refuse aussi une période prise là-bas'),
     ressource: Identifiant.optional().describe('avec `exclusive` : le champ qui nomme ce que la ligne occupe (une référence vers la salle, la personne, le véhicule ; un choix) ; deux lignes de ressources différentes peuvent se chevaucher'),
     libre: z.array(Identifiant).default([]).describe('avec `exclusive` et un cycle : les états où la ligne ne tient plus sa place (annulée, refusée)'),
     nuits: z.boolean().default(false).describe('sur deux champs date : la ligne se compte en nuits (un séjour à l’hôtel, une location saisonnière, un camping) : elle occupe de son début à la veille de sa fin, le jour de la fin se libère pour l’arrivée suivante, et la fin vient après le début ; absente, une date occupe sa journée entière (une location du 10 au 12 prend le 12)'),
@@ -238,7 +238,7 @@ export const Boutique = z.object({
 }).describe('ce que la vente de l’app sait de son vendeur : pays, devise, TVA, livraison, codes de remise');
 
 /** Les tables que la plateforme pose elle-même : aucune table d'app.json ne prend leur nom. */
-export const TABLES_DE_LA_PLATEFORME = ['membres', 'membres_invitations', 'membres_espaces', 'membres_choix', 'commande', 'coffre_documents', 'coffre_dossiers'] as const;
+export const TABLES_DE_LA_PLATEFORME = ['membres', 'membres_invitations', 'membres_espaces', 'membres_choix', 'commande', 'coffre_documents', 'coffre_dossiers', 'occupations_externes'] as const;
 
 const Couleur = z.string().regex(/^#[0-9a-f]{6}$/i);
 /**

@@ -29,6 +29,7 @@ import { publierLeDist, racineDuBuild } from '@/lib/publication/publier';
 import { refuser, suiteDeRefus, paquetInconnu, uneErreurMasquee, BUILDS_ROUGES_AVANT_L_ARRET, ARRETER_APRES_LES_ROUGES, type Refus } from '@/lib/consignes';
 import { estUnFichierDEnvironnement, unSecretDans } from './les-secrets';
 import { connecteurDuSecret, PREFIXE_DU_SECRET } from '@/lib/connecteurs/les-connecteurs';
+import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { CHEMIN_DU_GABARIT, garderLeGabaritCourant, lArbreLu, laVersionFixee, leFichierDuGabarit } from '@/lib/projets/le-gabarit-du-projet';
 import { leGabaritCourant } from '@/squelette/registre';
 import { revenirA } from '@/lib/versions/revenir';
@@ -317,6 +318,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string }): Promis
     ...vueDuProjet(c, p.valeur),
     ...(plan ? { plan } : {}),
     connectors: connecteurs ?? 'unknown',
+    // Les calendriers extérieurs (Airbnb, Booking…) branchés dans la console : leur nombre seul, leur adresse est un secret.
+    outside_calendars: secrets.lu ? secrets.valeur.filter((n) => n.startsWith(PREFIXE_DU_CALENDRIER)).length : 'unknown',
     // La console (Antoine, 28/11) : chaque écran, son adresse pour ce projet, ce qu'il permet ; les réglages que la personne
     // fait elle-même, pas à pas, pour l'y guider.
     console: {
@@ -697,6 +700,10 @@ export async function poserUnSecret(c: Contexte, a: { project: string; name: str
   // Un connecteur (son adresse, sa clé) ne se branche que dans la console, par la personne : jamais une adresse choisie ici.
   if (a.name.startsWith(PREFIXE_DU_SECRET)) {
     return refuser('confirmation_requise', `A connector is plugged in by the person in the vavi console: ${c.adresse}/projets/${a.project}/connecteurs. The page then calls \`capacites.connecteur.appeler('<name>', { chemin })\`.`);
+  }
+  // Un calendrier extérieur (Airbnb, Booking…) se branche dans la console : vavi le relit lui-même.
+  if (a.name.startsWith(PREFIXE_DU_CALENDRIER)) {
+    return refuser('confirmation_requise', `An outside calendar (Airbnb, Booking…) is plugged in by the person in the vavi console: ${c.adresse}/projets/${a.project}/calendriers. vavi reads it every 15 minutes and before each payment; nothing to write in the app.`);
   }
   const r = await c.projets.poserUnSecret(c.compte, a.project, a.name, c.scellerUnSecret(a.project, a.name, a.value));
   // La valeur n'est jamais répétée : ni ici, ni au journal.
