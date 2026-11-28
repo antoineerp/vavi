@@ -9,6 +9,7 @@ import { classerUnMessage, effacerUnMessage } from '@/lib/formulaires/sur-supaba
 import { completerLeModele, MODELES_DE_CONNECTEURS } from '@/lib/connecteurs/l-acces';
 import { enSecret, FORME_DU_NOM, lireUnConnecteur, PREFIXE_DU_SECRET, secretDuConnecteur } from '@/lib/connecteurs/les-connecteurs';
 import { redirect } from 'next/navigation';
+import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
 import { laConsole } from '@/app/_partage/la-console';
 import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
@@ -123,6 +124,7 @@ export async function poserUnSecret(id: string, formulaire: FormData) {
   const valeur = String(formulaire.get('valeur') ?? '');
   if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(nom) || valeur.length === 0 || valeur.length > 8000) retour(id, { erreur: 'secret_mal_forme' }, 'secrets');
   if (nom.startsWith(PREFIXE_DU_SECRET) || nom.startsWith(PREFIXE_DU_CLIENT)) retour(id, { erreur: 'secret_d_un_connecteur' }, 'secrets');
+  if (nom.startsWith(PREFIXE_DU_CALENDRIER)) retour(id, { erreur: 'secret_d_un_calendrier' }, 'secrets');
   const c = await laConsole(`/projets/${id}`);
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, valeur));
   retour(id, r.lu ? { fait: 'secret', nom } : { erreur: 'panne' }, 'secrets');

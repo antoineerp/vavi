@@ -39,6 +39,11 @@ export interface DependancesDeLaVente {
   readonly stripe: AppelStripe;
   /** Ce que la vente dit au journal : l'étape et la cause, jamais une donnée de l'acheteur. */
   journal(ligne: string): void;
+  /**
+   * Juste avant d'ouvrir le paiement : une ligne payée qu'un calendrier extérieur a prise entre-temps (`lib/calendriers`).
+   * Rend la raison d'un refus, ou `null`. Absent : rien à relire.
+   */
+  avantDePayer?(id: string, schema: string, proprietaire: string, lignes: readonly { readonly table: string; readonly id: string }[]): Promise<string | null>;
 }
 
 export type Reponse = { readonly statut: number; readonly corps: Record<string, unknown> };
@@ -138,6 +143,11 @@ export async function ouvrirLaVente(d: DependancesDeLaVente, id: string, corps: 
   if (!encaisse) return { statut: 503, corps: { error: fr ? 'Le paiement n’est pas encore configuré pour cette boutique.' : 'Payment is not set up for this shop yet.', code: 'paiement-non-configure' } };
   const a = lesArticlesAPayer(o.boutique, p, destination);
   if ('impossible' in a.envoi) return non(refus(409, `${a.envoi.impossible}.`));
+  const payees = lireLesLignes(corps.lignes);
+  if (d.avantDePayer && typeof payees !== 'string' && await d.avantDePayer(id, o.schema, o.proprietaire, payees)) {
+    return non(refus(409, fr ? 'Ces dates viennent d’être réservées sur une autre plateforme : choisissez-en d’autres. Rien n’a été encaissé.'
+      : 'These dates have just been booked on another platform: choose others. Nothing was charged.'));
+  }
   const r = await d.rpc('app_ouvrir_une_commande', { p_schema: o.schema, p_compte: compte ?? o.proprietaire, p_lignes: a.lignes, p_montant: a.montant,
     p_livraison: a.frais, p_devise: o.boutique.devise, p_courriel: acheteur.courriel, p_nom: acheteur.nom, p_adresse: acheteur.adresse, p_tva: a.tva,
     p_mode: o.boutique.livraison.pays.length > 0 || acheteur.retrait ? (acheteur.retrait ? 'retrait' : 'expedition') : null,

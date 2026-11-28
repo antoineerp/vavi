@@ -104,6 +104,11 @@ export function exigencesDuGeste(t: Table, T: string): string[] {
  * `<table>_occupations(du, au, ressource)` rend ce qui est pris, sans rien d'autre (ni qui, ni quoi) : les périodes, leur
  * ressource, la capacité ; la plateforme la sert aux pages, même sans compte (`/api/occupations`).
  *
+ * Les périodes prises AILLEURS (un calendrier iCal d'Airbnb, de Booking… que le propriétaire a branché, `lib/calendriers`)
+ * sont dans `occupations_externes`, que la plateforme seule remplace (`<table>_externes`, sous sa marque) : le déclencheur
+ * refuse une ligne qui les recouvre quand elle naît ou change de dates (une réservation déjà là, renvoyée par la
+ * plateforme qui l'a importée, ne se bloque pas elle-même), et `<table>_occupations` les rend avec les autres.
+ *
  * Ce qu'elle remplace : la période qui ne servait qu'à la frise ; deux personnes réservaient le même créneau.
  */
 export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): string[] {
@@ -121,7 +126,10 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
     const fin = finDuJour ? `(${l}.${p.fin} + 1)::timestamptz` : `${l}.${p.fin}::timestamptz`;
     return `tstzrange(${l}.${p.debut}::timestamptz, ${fin}, '[)')`;
   };
-  const retrait = [`drop trigger if exists ${t.nom}_occupe on ${T};`, `drop function if exists ${s}.${t.nom}_occupations(timestamptz, timestamptz, text);`];
+  const retrait = [`drop trigger if exists ${t.nom}_occupe on ${T};`, `drop function if exists ${s}.${t.nom}_occupations(timestamptz, timestamptz, text);`,
+    `drop function if exists ${s}.${t.nom}_externes(text, text, jsonb);`, `drop function if exists ${s}.${t.nom}_ailleurs(uuid);`];
+  const E = `${s}.occupations_externes`;
+  const ailleurs = (l: string): string => `${E} e where e.table_nom = ${cite(t.nom)}${p.ressource ? ` and (e.ressource is null or e.ressource = ${l})` : ''}`;
   if (!p.exclusive) return [...pose, ...retrait];
   const libres = p.libre.length > 0 && t.cycle ? tableau(p.libre) : null;
   const tient = (l: string): string => `${p.debut ? `${l}.${p.debut} is not null and ${l}.${p.fin} is not null` : ''}${libres ? ` and not (${l}.etat = any(${libres}))` : ''}`;
@@ -135,6 +143,10 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
     return '1';
   };
   return [...pose,
+    `create table if not exists ${E} (id bigint generated always as identity primary key, table_nom text not null, ressource text, source text not null,`
+      + ` uid text, debut timestamptz not null, fin timestamptz not null, releve_le timestamptz not null default now(), check (fin > debut));`,
+    `create index if not exists occupations_externes_source on ${E} (table_nom, source);`,
+    `alter table ${E} enable row level security;`, `alter table ${E} force row level security;`, `revoke all on ${E} from anon, authenticated;`,
     [`create or replace function ${s}.${t.nom}_occupe() returns trigger language plpgsql security definer set search_path = '' as $fn$`,
       'declare v_foule bigint;',
       'begin',
@@ -146,6 +158,10 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
       `    from (select lower(${plage('new')}) as t union select lower(${plage('l')}) from ${T} l`,
       `          where l.id <> new.id and ${tient('l')}${meme('l', `new.${p.ressource}`)} and ${plage('l')} && ${plage('new')}) d`,
       `    where ${plage('new')} @> d.t) q;`,
+      `  if (tg_op = 'INSERT' or new.${p.debut} is distinct from old.${p.debut} or new.${p.fin} is distinct from old.${p.fin}${p.ressource ? ` or new.${p.ressource} is distinct from old.${p.ressource}` : ''})`,
+      `     and exists (select 1 from ${ailleurs(`new.${p.ressource}::text`)} and tstzrange(e.debut, e.fin, '[)') && ${plage('new')}) then`,
+      `    raise exception '% : cette période est déjà prise sur un autre calendrier', ${cite(t.libelle)} using errcode = '23P01';`,
+      '  end if;',
       `  if v_foule + 1 > ${capacite(`new.${p.ressource}`)} then`,
       `    raise exception '% : cette période est déjà prise', ${cite(t.libelle)} using errcode = '23P01';`,
       '  end if;',
@@ -163,9 +179,34 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
       `  return jsonb_build_object('capacite', ${p.ressource ? `case when p_ressource is null then null else ${capacite(ref?.type === 'reference' ? 'nullif(p_ressource, \'\')::uuid' : 'p_ressource')} end` : capacite('null')},`,
       `    'occupations', coalesce((select jsonb_agg(o order by o.debut) from (select lower(${plage('l')}) as debut, upper(${plage('l')}) as fin${p.ressource ? `, l.${p.ressource}::text as ressource` : ''}`,
       `      from ${T} l where ${tient('l')} and ${plage('l')} && tstzrange(p_du, p_au, '[)')${p.ressource ? ` and (p_ressource is null or l.${p.ressource}::text = p_ressource)` : ''}`,
+      `      union all select e.debut, e.fin${p.ressource ? ', e.ressource' : ''} from ${E} e where e.table_nom = ${cite(t.nom)} and tstzrange(e.debut, e.fin, '[)') && tstzrange(p_du, p_au, '[)')${p.ressource ? ' and (p_ressource is null or e.ressource is null or e.ressource = p_ressource)' : ''}`,
       `      order by 1 limit 5000) o), '[]'::jsonb));`,
       'end $fn$;'].join('\n'),
     `revoke all on function ${s}.${t.nom}_occupations(timestamptz, timestamptz, text) from public;`,
     `grant execute on function ${s}.${t.nom}_occupations(timestamptz, timestamptz, text) to authenticated, service_role;`,
+    // Les périodes d'un calendrier lu ailleurs, remplacées d'un coup ; seulement par la plateforme (sa marque).
+    [`create or replace function ${s}.${t.nom}_externes(p_source text, p_ressource text, p_periodes jsonb) returns integer`,
+      `language plpgsql volatile security definer set search_path = '' as $fn$`,
+      'declare v_n integer;',
+      'begin',
+      "  if coalesce(current_setting('vavi.plateforme', true), '') <> 'oui' then raise exception 'externes : réservé à la plateforme' using errcode = '42501'; end if;",
+      "  if p_source is null or p_source !~ '^CALENDRIER_[0-9A-F]{8}$' or jsonb_typeof(coalesce(p_periodes, '[]'::jsonb)) <> 'array' then",
+      "    raise exception 'externes : une source et une liste de périodes' using errcode = '22023';",
+      '  end if;',
+      `  delete from ${E} where table_nom = ${cite(t.nom)} and source = p_source;`,
+      `  insert into ${E} (table_nom, ressource, source, uid, debut, fin)`,
+      `    select ${cite(t.nom)}, nullif(p_ressource, ''), p_source, left(x.uid, 200), x.debut, x.fin`,
+      "    from jsonb_to_recordset(coalesce(p_periodes, '[]'::jsonb)) as x(debut timestamptz, fin timestamptz, uid text)",
+      "    where x.debut is not null and x.fin > x.debut and x.fin > now() - interval '1 day' limit 5000;",
+      '  get diagnostics v_n = row_count;',
+      '  return v_n;',
+      'end $fn$;'].join('\n'),
+    `revoke all on function ${s}.${t.nom}_externes(text, text, jsonb) from public, anon;`,
+    `grant execute on function ${s}.${t.nom}_externes(text, text, jsonb) to authenticated;`,
+    // Juste avant un paiement : la ligne recouvre-t-elle une période prise ailleurs depuis sa création ?
+    [`create or replace function ${s}.${t.nom}_ailleurs(p_id uuid) returns boolean language sql stable security definer set search_path = '' as $fn$`,
+      `  select exists (select 1 from ${T} l, ${ailleurs(p.ressource ? 'l.' + p.ressource + '::text' : 'null')} and l.id = p_id and ${p.debut ? `l.${p.debut} is not null and l.${p.fin} is not null and ` : ''}tstzrange(e.debut, e.fin, '[)') && ${plage('l')}) $fn$;`].join('\n'),
+    `revoke all on function ${s}.${t.nom}_ailleurs(uuid) from public, anon;`,
+    `grant execute on function ${s}.${t.nom}_ailleurs(uuid) to authenticated;`,
   ];
 }

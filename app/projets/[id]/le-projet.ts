@@ -37,6 +37,7 @@ export const ERREURS: Record<string, { fr: string; en: string }> = {
   liaison_refusee: { fr: 'le compte n’est pas relié :', en: 'the account is not connected:' },
   connecteur_mal_forme: { fr: 'le connecteur n’est pas branché :', en: 'the connector is not plugged in:' },
   secret_d_un_connecteur: { fr: 'un nom qui commence par CONNECTEUR_ est celui d’un connecteur : branchez-le dans « Connecteurs ».', en: 'a name starting with CONNECTEUR_ belongs to a connector: plug it in under “Connectors”.' },
+  secret_d_un_calendrier: { fr: 'un nom qui commence par CALENDRIER_ est celui d’un calendrier : branchez-le dans « Synchroniser les calendriers ».', en: 'a name starting with CALENDRIER_ belongs to a calendar: plug it in under “Calendar sync”.' },
   courriel_mal_forme: { fr: 'cette adresse de courriel ne se lit pas.', en: 'this e-mail address cannot be read.' },
   secret_mal_forme: { fr: 'le nom s’écrit en MAJUSCULES_ET_SOULIGNÉS, et la valeur ne peut pas être vide.', en: 'the name is UPPER_CASE_WITH_UNDERSCORES and the value cannot be empty.' },
 };

@@ -96,6 +96,16 @@ describe.runIf(POSTGRES_PRESENT)('la vente, sur un PostgreSQL réel', () => {
     expect(pg.comme(ACHETEUSE, `select count(*) from ${S}.commande;`).sortie).toBe('1');
   });
 
+  it('juste avant le paiement, une date prise sur une autre plateforme : 409, ni commande ni Stripe (calendriers, 28/11)', async () => {
+    const avant = sessions.length;
+    const vues: unknown[] = [];
+    const o = await ouvrirLaVente({ ...d(), avantDePayer: async (...a) => { vues.push(a); return 'these dates have just been booked elsewhere'; } }, P,
+      { lignes: [{ table: 'the', id: ids.sencha, quantite: 1 }], acheteur: ACHETEUR }, null, 'https://vavi.test');
+    expect(o).toMatchObject({ statut: 409, corps: { error: expect.stringMatching(/autre plateforme.*Rien n’a été encaissé/) } });
+    expect(vues).toEqual([[P, S, PROPRIO, [{ table: 'the', id: ids.sencha, quantite: 1 }]]]);
+    expect(sessions.length).toBe(avant);
+  });
+
   it('le stock de la base borne la commande', async () => {
     const o = await ouvrirLaVente(d(), P, { lignes: [{ table: 'the', id: ids.matcha, quantite: 2 }], acheteur: ACHETEUR }, null, 'https://vavi.test');
     expect(o).toMatchObject({ statut: 409, corps: { error: expect.stringContaining('1') } });

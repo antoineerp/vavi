@@ -4,6 +4,8 @@
  * n'en sait rien.
  */
 import 'server-only';
+import { avantDePayer } from '@/lib/calendriers/les-calendriers-reels';
+import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { clientDeService } from '@/lib/supabase/service';
 import { leProjetServi } from '@/lib/projets/les-projets';
 import { comptesSurSupabase } from '@/lib/stripe-connect/sur-supabase';
@@ -29,6 +31,7 @@ export function laVenteReelle(): DependancesDeLaVente {
     secretDuWebhook: process.env[SECRET_DU_WEBHOOK_DE_VAVI]?.trim() || null,
     stripe: (url, init) => fetch(url, init),
     journal: (ligne) => { console.error(ligne); },
+    avantDePayer: (id, schema, proprietaire, lignes) => avantDePayer(base, id, ouvrirUnSecret, proprietaire, schema, lignes),
   };
 }
 
