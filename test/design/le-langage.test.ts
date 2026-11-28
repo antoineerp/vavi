@@ -68,7 +68,8 @@ describe('les effets de la peau', () => {
   });
   it('la direction règle les effets : sans verre, opaque ; sans dégradé, un aplat ; immobile, rien ne bouge', () => {
     const sans = lesEffets({ ...base, verre: false, degrade: false, mouvement: 'immobile' });
-    expect(sans).not.toMatch(/backdrop-filter|linear-gradient|@keyframes|translateY/);
+    // Le voile d'un texte sur photo (`voile-photo`, 28/11) est un dégradé de lisibilité, pas de décor : il reste.
+    expect(sans.replace(/@utility voile-photo \{[^\n]*\}/, '')).not.toMatch(/backdrop-filter|linear-gradient|@keyframes|translateY/);
     expect(lesEffets(base)).toMatch(/linear-gradient[\s\S]*backdrop-filter[\s\S]*@keyframes vavi-apparait/);
   });
   it('la seconde teinte et la bande sombre se lisent : sur le fond, et sous le texte de la bande', () => {

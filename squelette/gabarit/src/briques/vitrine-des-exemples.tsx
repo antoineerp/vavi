@@ -17,8 +17,8 @@ import { langueCourante } from '../lib/langue';
 import { libellesPour } from '../lib/libelles';
 import { PLEINE_LARGEUR, type Geste } from './vitrine';
 
-/** Un voile uni sur la photo : le texte posé dessus reste lisible, quelle que soit la photo. */
-const VOILE = 'pointer-events-none absolute inset-0 bg-foreground/45';
+/** Le voile sur la photo (`voile-photo`, plus dense du côté du texte) : le texte posé dessus reste lisible, quelle que soit la photo. */
+const VOILE = 'voile-photo absolute inset-0';
 
 /**
  * Le haut d'une page en grande photo : la photo occupe toute la largeur et presque tout l'écran, le titre très grand, une
@@ -41,13 +41,13 @@ export function GrandePhoto({ photo, surtitre, titre, chapeau, gestes, place = '
       <div className="absolute inset-0 -z-10 [&_img]:size-full [&_img]:object-cover">{photo}</div>
       <div className={cn(VOILE, '-z-10')} aria-hidden="true" />
       <div className={cn('mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 pt-32 md:pb-24', centre && 'max-w-3xl text-center')}>
-        {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em]">{surtitre}</p> : null}
-        <h1 className={cn('max-w-3xl text-balance font-titre text-5xl leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl', centre && 'mx-auto')}>{titre}</h1>
-        {chapeau ? <p className={cn('max-w-xl text-pretty text-lg opacity-90', centre && 'mx-auto')}>{chapeau}</p> : null}
+        {surtitre ? <p className="surtitre text-background!">{surtitre}</p> : null}
+        <h1 className={cn('max-w-4xl titre-ouverture', centre && 'mx-auto')}>{titre}</h1>
+        {chapeau ? <p className={cn('max-w-xl text-pretty text-lg opacity-90 md:text-xl', centre && 'mx-auto')}>{chapeau}</p> : null}
         {premier ? (
           <div className={cn('flex flex-wrap gap-3', centre && 'justify-center')}>
-            <Link to={premier.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-full bg-background px-7 text-foreground hover:bg-background/90')}>{premier.libelle}</Link>
-            {second ? <Link to={second.vers} className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'rounded-full border-background bg-transparent px-7 text-background hover:bg-background/10 hover:text-background')}>{second.libelle}</Link> : null}
+            <Link to={premier.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-bouton bg-background px-7 text-foreground hover:bg-background/90')}>{premier.libelle}</Link>
+            {second ? <Link to={second.vers} className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'rounded-bouton border-background bg-transparent px-7 text-background hover:bg-background/10 hover:text-background')}>{second.libelle}</Link> : null}
           </div>
         ) : null}
         {preuves.length > 0 ? (
@@ -76,7 +76,8 @@ export function TuileDeMosaique({ vers, photo, titre, detail, prix, grande = fal
   return (
     <Link to={vers} data-piece="tuile" className={cn('apparait souleve group relative block overflow-hidden rounded-lg bg-muted', grande && 'col-span-2 row-span-2')}>
       <div className="absolute inset-0 [&_img]:size-full [&_img]:object-cover [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.03]">{photo}</div>
-      <div className="absolute inset-x-0 bottom-0 space-y-0.5 bg-foreground/60 px-4 py-3 text-background">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ancre/80 via-ancre/15 via-45% to-transparent" aria-hidden="true" />
+      <div className="absolute inset-x-0 bottom-0 space-y-0.5 px-4 py-3 text-background md:px-5 md:py-4">
         <p className={cn('font-titre leading-snug', grande ? 'text-2xl' : 'text-base')}>{titre}</p>
         {detail ? <p className="text-sm opacity-85">{detail}</p> : null}
         {prix ? <p className="text-sm font-semibold tabular-nums">{prix}</p> : null}
@@ -97,15 +98,15 @@ export function Carrousel({ diapos, libelle }: { readonly diapos: readonly Diapo
   const n = diapos.length;
   const aller = (pas: number): void => ouvrir((i) => (i + pas + n) % n);
   return (
-    <section data-piece="carrousel" aria-roledescription="carrousel" aria-label={libelle} className="relative overflow-hidden rounded-xl bg-muted text-background">
+    <section data-piece="carrousel" aria-roledescription="carrousel" aria-label={libelle} className="relative overflow-hidden rounded-lg bg-muted text-background">
       {diapos.map((d, i) => (
         <div key={d.titre} hidden={i !== ouverte} aria-roledescription="diapositive" className="relative aspect-[4/5] sm:aspect-[16/10] md:aspect-[21/9]">
           <div className="absolute inset-0 [&_img]:size-full [&_img]:object-cover">{d.photo}</div>
           <div className={VOILE} aria-hidden="true" />
           <div className="absolute inset-0 flex max-w-xl flex-col items-start justify-end gap-4 p-6 md:justify-center md:p-14">
-            <h2 className="text-balance font-titre text-3xl leading-tight tracking-tight md:text-5xl">{d.titre}</h2>
+            <h2 className="titre-section">{d.titre}</h2>
             {d.chapeau ? <p className="text-pretty text-lg opacity-90">{d.chapeau}</p> : null}
-            {d.geste ? <Link to={d.geste.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-full bg-background px-7 text-foreground hover:bg-background/90')}>{d.geste.libelle}</Link> : null}
+            {d.geste ? <Link to={d.geste.vers} className={cn(buttonVariants({ size: 'lg' }), 'rounded-bouton bg-background px-7 text-foreground hover:bg-background/90')}>{d.geste.libelle}</Link> : null}
           </div>
         </div>
       ))}

@@ -23,6 +23,8 @@ export interface Banque {
   /** Au plus `combien` images ; une liste vide est un fait, une panne est une exception dite à l'agent. */
   chercher(sujet: string, combien: number, ecartees: ReadonlySet<string>): Promise<readonly ImageTrouvee[]>;
   signaler(image: ImageTrouvee): Promise<void>;
+  /** La photo en petit (JPEG), pour que Claude VOIE celle qui est posée ; `null` : elle ne s'est pas chargée. */
+  vignette?(source: string): Promise<Buffer | null>;
 }
 
 /** Une image posée, telle que `src/images.json` la porte et que `<Photo>` la lit. */
@@ -105,6 +107,22 @@ export class CleDeLaBanqueRefusee extends Error {
   constructor(readonly statut: number) { super(`la banque d’images refuse la clé de vavi (${statut})`); }
 }
 
+/**
+ * La banque a servi toutes les recherches de l'heure (Unsplash : 403 « Rate Limit Exceeded », `X-Ratelimit-Remaining: 0`).
+ * INCIDENT 28/11 (corpus de quatre sites, une trentaine de recherches) : ce 403 se lisait comme une clé refusée, et Claude
+ * entendait « la banque est en réparation, ne réessayez pas de la conversation ». La clé est bonne : les photos reviennent
+ * à l'heure suivante.
+ */
+export class QuotaDeLaBanqueAtteint extends Error {
+  constructor() { super('la banque d’images a servi toutes les recherches de l’heure'); }
+}
+
+/** Le refus de la banque : sa clé, ou son quota de l'heure. PURE. */
+export function leRefusDeLaBanque(statut: number, restantes: string | null, corps: string): CleDeLaBanqueRefusee | QuotaDeLaBanqueAtteint | null {
+  if (statut === 429 || (statut === 403 && (restantes === '0' || /rate limit/i.test(corps)))) return new QuotaDeLaBanqueAtteint();
+  return statut === 401 || statut === 403 ? new CleDeLaBanqueRefusee(statut) : null;
+}
+
 /** Unsplash, avec la provenance que ses règles d'usage demandent sur chaque lien de crédit. */
 export class Unsplash implements Banque {
   constructor(private readonly cle: string, private readonly application: string) {}
@@ -117,7 +135,8 @@ export class Unsplash implements Banque {
     const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(sujet)}&per_page=${Math.min(24, combien * 4)}`
       + '&content_filter=high&orientation=landscape&order_by=relevant';
     const r = await avecDelai(url, this.cle);
-    if (r.status === 401 || r.status === 403) throw new CleDeLaBanqueRefusee(r.status);
+    const refus = r.ok ? null : leRefusDeLaBanque(r.status, r.headers.get('x-ratelimit-remaining'), await r.text().catch(() => ''));
+    if (refus) throw refus;
     if (!r.ok) throw new Error(`la banque d’images a répondu ${r.status} sur « ${sujet} »`);
     const charge = await r.json() as ReponseUnsplash;
     const trouvees: ImageTrouvee[] = [];
@@ -139,6 +158,15 @@ export class Unsplash implements Banque {
   async signaler(image: ImageTrouvee): Promise<void> {
     if (image.signalement) await avecDelai(image.signalement, this.cle).catch(() => undefined);
   }
+
+  async vignette(source: string): Promise<Buffer | null> {
+    const stop = new AbortController();
+    const minuteur = setTimeout(() => stop.abort(), DELAI_MS);
+    try {
+      const r = await fetch(`${source}?w=360&h=240&q=55&fm=jpg&fit=crop`, { signal: stop.signal });
+      return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    } catch { return null; } finally { clearTimeout(minuteur); }
+  }
 }
 
 /** La banque de la plateforme, ou `null` quand aucune n'est branchée : l'outil le dit alors à l'agent. */
@@ -147,32 +175,45 @@ export function banqueDeLaPlateforme(env: NodeJS.ProcessEnv = process.env): Banq
   return cle ? new Unsplash(cle, (env.UNSPLASH_APPLICATION ?? '').trim()) : null;
 }
 
-export interface DemandeDImage { readonly nom: string; readonly sujet: string; readonly alt: string }
+export interface DemandeDImage {
+  readonly nom: string; readonly sujet: string; readonly alt: string;
+  /** Remplacer la photo déjà posée sous ce nom (Claude l'a vue et elle ne convient pas) : elle est écartée de la recherche. */
+  readonly remplacer?: boolean;
+}
 
 /**
- * Les photos demandées, posées dans `src/images.json` (son texte actuel, ou `undefined`) : chacune quand la banque dit y
- * voir le sujet ; un nom déjà posé est gardé ; un sujet qu'aucune ne montre est dit, rien n'est posé. Rend le nouveau
- * texte (`null` : rien n'a changé) et ce qui est dit pour chaque nom.
+ * Les photos demandées, posées dans `src/images.json` (son texte actuel, ou `undefined`) : pour chacune, celle dont la
+ * description de la banque nomme le plus du sujet ; si aucune n'en nomme rien, la plus pertinente selon la banque, DITE
+ * comme telle. Un nom déjà posé est gardé, sauf `remplacer` : la photo posée est alors écartée et une autre prend sa
+ * place. Rend le nouveau texte (`null` : rien n'a changé), ce qui est dit pour chaque nom, et les photos posées, que
+ * l'outil montre à Claude en petit.
+ *
+ * Ce qu'il remplace (28/11, corpus de quatre sites) : la description seule décidait, sans que personne VOIE la photo. Un mot
+ * commun suffisait (« walnut wood table » posait une pomme de pin sur une table de café ; « living room » une forêt à la
+ * fenêtre d'un salon parisien), et une photo juste dont la description ne nommait pas le sujet était refusée. Claude voit
+ * désormais chaque photo posée et la remplace s'il le faut.
  */
-export async function poserLesImages(actuel: string | undefined, demandes: readonly DemandeDImage[], banque: Banque): Promise<{ readonly texte: string | null; readonly dits: readonly string[] }> {
+export async function poserLesImages(actuel: string | undefined, demandes: readonly DemandeDImage[], banque: Banque): Promise<{ readonly texte: string | null; readonly dits: readonly string[]; readonly posees: readonly { readonly nom: string; readonly source: string }[] }> {
   const posees = lireLesImages(actuel);
   const ecartees = new Set(Object.values(posees).flatMap((i) => (i.sources ?? []).map(([, s]) => s.split('?')[0]!)));
   const dits: string[] = [];
+  const vues: { nom: string; source: string }[] = [];
   let change = false;
   for (const d of demandes) {
-    if (posees[d.nom]) { dits.push(`${d.nom}: already set, kept.`); continue; }
+    if (posees[d.nom] && !d.remplacer) { dits.push(`${d.nom}: already set, kept (\`replace: true\` to change it).`); continue; }
     const candidates = await banque.chercher(d.sujet, 6, ecartees);
-    const trouvee = laPhotoDuSujet(d.sujet, candidates);
+    const nommee = laPhotoDuSujet(d.sujet, candidates);
+    const trouvee = nommee ?? candidates[0] ?? null;
     if (!trouvee) {
-      const vues = candidates.map((c) => c.decrit).filter(Boolean).slice(0, 3);
-      dits.push(`${d.nom}: no photo shows "${d.sujet}"${vues.length ? ` (the bank sees: ${vues.join('; ')})` : ''}; name the thing shown in one or two concrete English words, or write the page without this photo.`);
+      dits.push(`${d.nom}: the bank has no other photo for "${d.sujet}"; name the thing shown in other concrete English words, or write the page without this photo.`);
       continue;
     }
     posees[d.nom] = poser(trouvee, d.alt);
     ecartees.add(trouvee.source);
     change = true;
     await banque.signaler(trouvee);
-    dits.push(`${d.nom}: set${trouvee.decrit ? ` (the bank sees: ${trouvee.decrit})` : ''}.`);
+    vues.push({ nom: d.nom, source: trouvee.source });
+    dits.push(`${d.nom}: ${d.remplacer ? 'replaced' : 'set'}${trouvee.decrit ? ` (the bank sees: ${trouvee.decrit})` : ''}${nommee ? '' : '; its description does not name the subject: look at it below'}.`);
   }
-  return { texte: change ? `${JSON.stringify(posees, null, 2)}\n` : null, dits };
+  return { texte: change ? `${JSON.stringify(posees, null, 2)}\n` : null, dits, posees: vues };
 }

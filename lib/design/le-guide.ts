@@ -20,7 +20,7 @@ const VITRINE = [
   'Alternate at least two compositions on a page (a full-width photo carrying the title, text beside a photo, a mosaic of photos of different sizes, a carousel, cards that each show their own photo). Never three sections in a row with the same grid, never a row of identical icon cards.',
   'Use at least four real photos of the subject, found with `search_images` (the subject in one to three concrete English words: a place, a material, a gesture, an object), shown with `<Photo nom="…" />`; the photo of the first screen has `prioritaire`.',
   'Follow the direction of app.json: its `intention` line by line, its register, its signature on the first screen, its colours (`bg-ancre text-sur-ancre` for dark bands, `text-seconde-texte` for the second hue) and the visual language below.',
-  'The brand links to the home page and is shown with `<Marque />` from `@/briques/chrome` (the logo the owner uploads, else the name); the menu lists the other pages, never a page that does not exist.',
+  'The brand links to the home page and is shown with `<Marque />` from `@/briques/chrome` (the logo the owner uploads, else the name); the menu lists the other pages in the order a visitor reads them (`ordre` on each page, the contact page last), never a page that does not exist.',
 ] as const;
 
 const QUATRE_PAGES = 'A website has at least four public pages (Antoine, 28/11): its home page plus one page per thing a visitor comes for (what is offered, the approach or the people, the work or the places, the news…), always a contact page (`<Contact>` of `@/briques/sections`, with the details the person gave), each in the menu and as rich as the home page in its own way. The legal pages are served by vavi and do not count. A page is built from what the person gave; a fact they did not give is a marked "to be completed" placeholder, said to them, never invented. If the person asks for a single page, propose these four and say why; build one page only if they insist.';
@@ -36,7 +36,7 @@ const PAR_NATURE: Readonly<Partial<Record<Manifeste['nature'], readonly string[]
   app: [QUATRE_PAGES_D_UNE_APP, 'The public home page shows what the person gets from the app (the product itself, its own screens filled with its examples) before it explains; the work screens follow the rules below.'],
 };
 
-const VERIFIER = 'Before `build_preview`, check: does the first screen look like THIS subject? Six sections or more, with different rhythms? Four real photos? Nothing generic, nothing invented, nothing left empty?';
+const VERIFIER = 'Before `build_preview`, check: does the first screen look like THIS subject? Six sections or more, with different rhythms, on one type scale and one spacing? Four real photos that show the subject, in one light? Nothing generic, nothing invented, nothing left empty? Then look at the whole page `build_preview` shows you, as an art director, and fix what you see.';
 
 /** L'app a-t-elle une vitrine publique (le guide de la vitrine la concerne) ? */
 export const aUneVitrine = (m: Manifeste): boolean => !ceQueLAppPorte(m).privee && m.nature !== 'jeu';

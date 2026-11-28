@@ -1,7 +1,7 @@
 /**
  * Les photos d'une app (demande d'Antoine du 25/11 : des sites aussi riches qu'en août, qui portaient de vraies photos) :
- * la photo posée est celle dont la banque dit voir le sujet ; un nom posé est gardé ; un sujet qu'aucune ne montre est dit,
- * rien n'est posé ; l'image posée a ses tailles et ses crédits ; un texte illisible ne casse rien.
+ * la photo posée est celle dont la banque dit voir le sujet, sinon sa plus pertinente, dite et montrée à Claude (28/11) ; un
+ * nom posé est gardé, sauf à le remplacer ; l'image posée a ses tailles et ses crédits ; un texte illisible ne casse rien.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const une = (source: string, decrit: string): ImageTrouvee => ({ source: `https:
 
 function banque(trouvees: Record<string, ImageTrouvee[]>): Banque & { signalees: string[] } {
   const signalees: string[] = [];
-  return { signalees, chercher: async (sujet) => trouvees[sujet] ?? [], signaler: async (i) => { signalees.push(i.source); } };
+  return { signalees, chercher: async (sujet, _n, ecartees) => (trouvees[sujet] ?? []).filter((t) => !ecartees.has(t.source)), signaler: async (i) => { signalees.push(i.source); } };
 }
 
 describe('les photos de l’app', () => {
@@ -28,13 +28,29 @@ describe('les photos de l’app', () => {
     expect(posees.comptoir).toMatchObject({ alt: 'Le comptoir', auteur: 'Ada', banque: 'Unsplash' });
     expect(b.signalees).toEqual(['https://images.unsplash.com/b']);
   });
-  it('garde un nom déjà posé, dit un sujet qu’aucune photo ne montre, et ne réécrit rien sans changement', async () => {
+  it('garde un nom déjà posé, dit qu’aucune photo n’existe, et ne réécrit rien sans changement', async () => {
     const avant = `${JSON.stringify({ comptoir: { alt: 'x', largeur: 1, hauteur: 1, sources: [[640, 'https://images.unsplash.com/z?w=640']], auteur: '', profil: '', banque: '', lienBanque: '' } })}\n`;
-    const r = await poserLesImages(avant, [{ nom: 'comptoir', sujet: 'bread', alt: 'Pain' }, { nom: 'four', sujet: 'stone oven', alt: 'Four' }],
-      banque({ 'stone oven': [une('c', 'a mountain lake')] }));
+    const r = await poserLesImages(avant, [{ nom: 'comptoir', sujet: 'bread', alt: 'Pain' }, { nom: 'four', sujet: 'stone oven', alt: 'Four' }], banque({}));
     expect(r.texte).toBeNull();
-    expect(r.dits[0]).toMatch(/already set/);
-    expect(r.dits[1]).toMatch(/no photo shows "stone oven" \(the bank sees: a mountain lake\)/);
+    expect(r.dits[0]).toMatch(/already set, kept \(`replace: true`/);
+    expect(r.dits[1]).toMatch(/no other photo for "stone oven"/);
+    expect(r.posees).toEqual([]);
+  });
+  // INCIDENT 28/11 (corpus de quatre sites) : la description de la banque décidait seule. « walnut wood table » posait une
+  // pomme de pin sur une table de café (un mot commun), et « bistro interior » refusait une salle juste dont la description
+  // disait « brown wooden table and chairs ». Désormais la photo posée est rendue à Claude, qui la voit et la remplace.
+  it('une photo dont la description ne nomme pas le sujet est posée, dite, et montrée à Claude', async () => {
+    const r = await poserLesImages(undefined, [{ nom: 'salle', sujet: 'bistro interior', alt: 'La salle' }], banque({ 'bistro interior': [une('d', 'brown wooden table and chairs')] }));
+    expect(lireLesImages(r.texte!).salle!.sources[0]![1]).toMatch(/unsplash\.com\/d\?/);
+    expect(r.dits[0]).toMatch(/does not name the subject: look at it below/);
+    expect(r.posees).toEqual([{ nom: 'salle', source: 'https://images.unsplash.com/d' }]);
+  });
+  it('`remplacer` écarte la photo posée et en pose une autre sous le même nom', async () => {
+    const avant = `${JSON.stringify({ plateau: { alt: 'x', largeur: 1, hauteur: 1, sources: [[640, 'https://images.unsplash.com/pomme?w=640']], auteur: '', profil: '', banque: '', lienBanque: '' } })}\n`;
+    const b = banque({ 'walnut table': [une('pomme', 'pine cone on table'), une('noyer', 'walnut table top')] });
+    const r = await poserLesImages(avant, [{ nom: 'plateau', sujet: 'walnut table', alt: 'Le plateau', remplacer: true }], b);
+    expect(lireLesImages(r.texte!).plateau!.sources[0]![1]).toMatch(/unsplash\.com\/noyer\?/);
+    expect(r.dits[0]).toMatch(/^plateau: replaced/);
   });
   it('un images.json illisible se lit vide', () => {
     expect(lireLesImages('pas du json')).toEqual({});

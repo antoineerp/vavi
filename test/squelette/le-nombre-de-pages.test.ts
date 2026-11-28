@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { leGuideDeDesign } from '@/lib/design/le-guide';
 import { INSTRUCTIONS_DU_SERVEUR as INSTRUCTIONS } from '@/lib/consignes/instructions';
-import { lesPagesPubliques, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
+import { lOrdreDuMenu, lesPagesPubliques, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
 import { unManifeste } from '../aides/un-manifeste';
 
 const PUBLIQUE = "import { PUBLIC } from '@/lib/acces';\nexport const acces = PUBLIC;\nexport default function P() { return <h1>x</h1>; }\n";
@@ -51,5 +51,18 @@ describe('quatre pages au moins pour un site', () => {
     expect(leGuideDeDesign(VITRINE_D_APP).guide.join(' ')).toMatch(/at least four public pages[\s\S]*prices only if the person gave them[\s\S]*never invented/);
     expect(INSTRUCTIONS).toMatch(/at least four public pages/);
     expect(INSTRUCTIONS).not.toMatch(/one-page site has no menu/);
+  });
+});
+
+// INCIDENT 28/11 (corpus de quatre sites) : sans `ordre`, le menu se rangeait par nom de fichier et s'ouvrait sur « Contact ».
+describe('l’ordre du menu', () => {
+  const page = (titre: string, ordre?: number) => `export const titre = '${titre}';\n${ordre === undefined ? '' : `export const ordre = ${ordre};\n`}export default function P() { return null; }\n`;
+  it('dit le menu tel qu’il s’affiche quand une de ses pages n’a pas d’ordre', () => {
+    const siens = new Map([['src/pages/index.tsx', 'export default function A() { return null; }'], ['src/pages/appartement.tsx', page('L’appartement')],
+      ['src/pages/contact.tsx', page('Contact')], ['src/pages/quartier.tsx', page('Le quartier')]]);
+    expect(lOrdreDuMenu(siens)).toEqual({ menu: ['L’appartement', 'Contact', 'Le quartier'], without_order: ['L’appartement', 'Contact', 'Le quartier'] });
+  });
+  it('rien à dire quand chaque page du menu a son ordre', () => {
+    expect(lOrdreDuMenu(new Map([['src/pages/contact.tsx', page('Contact', 3)], ['src/pages/carte.tsx', page('La carte', 1)]]))).toBeUndefined();
   });
 });

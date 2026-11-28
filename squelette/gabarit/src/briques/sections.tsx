@@ -30,9 +30,9 @@ import type { Geste } from './vitrine';
 function TeteDeSection({ surtitre, titre, chapeau }: { readonly surtitre?: string; readonly titre: string; readonly chapeau?: string }) {
   return (
     <div className="mb-10 max-w-2xl space-y-3">
-      {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-texte">{surtitre}</p> : null}
-      <h2 className="text-balance font-titre text-3xl leading-tight tracking-tight md:text-4xl">{titre}</h2>
-      {chapeau ? <p className="text-pretty text-lg text-muted-foreground">{chapeau}</p> : null}
+      {surtitre ? <p className="surtitre">{surtitre}</p> : null}
+      <h2 className="titre-section">{titre}</h2>
+      {chapeau ? <p className="chapeau">{chapeau}</p> : null}
     </div>
   );
 }
@@ -56,7 +56,7 @@ export function Galerie({ surtitre, titre, chapeau, photos }: {
   const [ouverte, ouvrir] = useState<number | null>(null);
   const vue = ouverte === null ? null : photos[ouverte];
   return (
-    <section data-piece="galerie" className="apparait py-14 md:py-20">
+    <section data-piece="galerie" className="apparait section">
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="columns-2 gap-3 md:columns-3 md:gap-4 [&>*]:mb-3 md:[&>*]:mb-4">
         {photos.map((p, i) => (
@@ -97,15 +97,15 @@ export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre
   const langue = langueCourante();
   const monnaie = devise ?? APP.vente?.devise ?? 'EUR';
   return (
-    <section data-piece="tarifs" className="apparait py-14 md:py-20">
+    <section data-piece="tarifs" className="apparait section">
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
         {lu.lignes.map((l, i) => {
           const f = formule(l);
           return (
-            <article key={i} className={cn('flex flex-col gap-6 rounded-xl border p-7', f.misEnAvant ? 'border-primary bg-primary text-primary-foreground shadow-lg' : 'border-border bg-card')}>
+            <article key={i} className={cn('flex flex-col gap-6 rounded-lg border p-7', f.misEnAvant ? 'border-primary bg-primary text-primary-foreground shadow-lg' : 'border-border bg-card')}>
               <div className="space-y-2">
-                <h3 className="font-titre text-2xl">{f.nom}</h3>
+                <h3 className="titre-bloc">{f.nom}</h3>
                 {f.prix === null ? null : (
                   <p className="text-4xl font-semibold tabular-nums">{enDevise(Math.round(f.prix * 100), monnaie, langue)}{f.periode ? <span className="text-base font-normal opacity-80"> {f.periode}</span> : null}</p>
                 )}
@@ -114,7 +114,7 @@ export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre
                 <ul className="space-y-2">{f.points.map((p) => <li key={p} className="flex items-start gap-2"><Check className="mt-1 size-4 shrink-0" />{p}</li>)}</ul>
               ) : null}
               {f.geste ? (
-                <Link to={f.geste.vers} className={cn(buttonVariants({ size: 'lg', variant: f.misEnAvant ? 'outline' : 'default' }), 'mt-auto rounded-full', f.misEnAvant && 'border-transparent bg-background text-foreground hover:bg-background/90')}>{f.geste.libelle}</Link>
+                <Link to={f.geste.vers} className={cn(buttonVariants({ size: 'lg', variant: f.misEnAvant ? 'outline' : 'default' }), 'mt-auto rounded-bouton', f.misEnAvant && 'border-transparent bg-background text-foreground hover:bg-background/90')}>{f.geste.libelle}</Link>
               ) : null}
             </article>
           );
@@ -139,14 +139,14 @@ export function Avis<T extends NomDeTable>({ table, demande, avis, surtitre, tit
   if ('rendu' in lu) return <>{lu.rendu}</>;
   if (lu.lignes.length === 0) return null;
   return (
-    <section data-piece="avis" className="apparait py-14 md:py-20">
+    <section data-piece="avis" className="apparait section">
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="columns-1 gap-5 md:columns-2 lg:columns-3 [&>*]:mb-5">
         {lu.lignes.map((l, i) => {
           const a = avis(l);
           const note = typeof a.note === 'number' ? Math.max(0, Math.min(5, Math.round(a.note))) : null;
           return (
-            <figure key={i} className="break-inside-avoid space-y-4 rounded-xl bg-secondary p-6">
+            <figure key={i} className="break-inside-avoid space-y-4 rounded-lg bg-secondary p-6">
               {note === null ? null : (
                 <div className="flex gap-0.5" role="img" aria-label={L.noteSur.replace('{n}', String(note))}>
                   {[1, 2, 3, 4, 5].map((n) => <Star key={n} aria-hidden className={cn('size-4', n <= note ? 'fill-accent-texte text-accent-texte' : 'text-border')} />)}
@@ -171,23 +171,23 @@ export function Plan({ adresse, horaires, titre }: { readonly adresse: string; r
   const [montre, montrer] = useState(false);
   const q = encodeURIComponent(adresse);
   return (
-    <section data-piece="plan" className="grid gap-6 py-14 md:grid-cols-[1fr_1.6fr] md:py-20">
+    <section data-piece="plan" className="grid gap-6 section md:grid-cols-[1fr_1.6fr]">
       <div className="space-y-5">
-        <h2 className="font-titre text-3xl tracking-tight">{titre ?? L.nousTrouver}</h2>
+        <h2 className="titre-section">{titre ?? L.nousTrouver}</h2>
         <p className="flex items-start gap-2 text-lg"><MapPin className="mt-1 size-5 shrink-0 text-accent-texte" />{adresse}</p>
         {horaires && horaires.length > 0 ? (
           <div className="space-y-1"><p className="font-semibold">{L.horaires}</p>{horaires.map((h) => <p key={h} className="text-muted-foreground">{h}</p>)}</div>
         ) : null}
         <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noopener noreferrer" className="inline-block font-medium underline decoration-primary decoration-2 underline-offset-8">{L.ouvrirDansMaps}</a>
       </div>
-      <div className="relative min-h-72 overflow-hidden rounded-xl bg-muted">
+      <div className="relative min-h-72 overflow-hidden rounded-lg border border-border bg-muted bg-[linear-gradient(var(--bordure)_1px,transparent_1px),linear-gradient(90deg,var(--bordure)_1px,transparent_1px)] bg-[size:40px_40px]">
         {montre ? (
           <iframe title={adresse} src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0" />
         ) : (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
-            <div className="max-w-sm space-y-4">
+            <div className="max-w-sm space-y-4 rounded-lg bg-background/90 p-6 ombre-teintee">
               <MapPin className="mx-auto size-10 text-accent-texte" aria-hidden />
-              <button type="button" onClick={() => montrer(true)} className={cn(buttonVariants({ size: 'lg' }), 'rounded-full')}>{L.afficherLePlan}</button>
+              <button type="button" onClick={() => montrer(true)} className={cn(buttonVariants({ size: 'lg' }), 'rounded-bouton')}>{L.afficherLePlan}</button>
               <p className="text-sm text-muted-foreground">{L.planChezGoogle}</p>
             </div>
           </div>
@@ -229,10 +229,10 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
     if (Object.keys(vues).length === 0) void envoyer({ formKey, donnees }).then((r) => { if (r.forme === 'donnee') form.reset(); });
   };
   return (
-    <section data-piece="contact" className="grid gap-10 py-14 md:grid-cols-[1fr_1.4fr] md:py-20">
+    <section data-piece="contact" className="grid gap-10 section md:grid-cols-[1fr_1.4fr]">
       <div className="space-y-5">
-        <h2 className="text-balance font-titre text-3xl tracking-tight md:text-4xl">{titre}</h2>
-        {chapeau ? <p className="text-pretty text-lg text-muted-foreground">{chapeau}</p> : null}
+        <h2 className="titre-section">{titre}</h2>
+        {chapeau ? <p className="chapeau">{chapeau}</p> : null}
         {coordonnees ? (
           <ul className="space-y-3">
             {coordonnees.adresse ? <li className="flex items-start gap-2"><MapPin className="mt-1 size-4 shrink-0 text-accent-texte" />{coordonnees.adresse}</li> : null}
@@ -243,9 +243,9 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
         ) : null}
       </div>
       {etat.forme === 'envoye' ? (
-        <p role="status" className="flex items-start gap-2 rounded-xl bg-secondary p-6 text-lg"><Check className="mt-1 size-5 shrink-0 text-accent-texte" />{L.messageEnvoye}</p>
+        <p role="status" className="flex items-start gap-2 rounded-lg bg-secondary p-6 text-lg"><Check className="mt-1 size-5 shrink-0 text-accent-texte" />{L.messageEnvoye}</p>
       ) : (
-        <form noValidate onSubmit={soumettre} className="space-y-4 rounded-xl border border-border bg-card p-6 md:p-8">
+        <form noValidate onSubmit={soumettre} className="space-y-4 rounded-lg border border-border bg-card p-6 md:p-8">
           {champs.map((c) => (
             <div key={c} className="space-y-1.5">
               <Label htmlFor={`contact-${c}`}>{libelle[c]}</Label>
@@ -256,7 +256,7 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
             </div>
           ))}
           {etat.forme === 'refus' ? <p role="alert" className="text-sm text-destructive">{etat.raison} — {etat.geste}</p> : null}
-          <button type="submit" disabled={etat.forme === 'envoi'} className={cn(buttonVariants({ size: 'lg' }), 'w-full rounded-full')}>{etat.forme === 'envoi' ? L.envoiEnCours : L.envoyer}</button>
+          <button type="submit" disabled={etat.forme === 'envoi'} className={cn(buttonVariants({ size: 'lg' }), 'w-full rounded-bouton')}>{etat.forme === 'envoi' ? L.envoiEnCours : L.envoyer}</button>
         </form>
       )}
     </section>
@@ -268,7 +268,7 @@ export function QuestionsFrequentes({ surtitre, titre, questions }: {
   readonly surtitre?: string; readonly titre: string; readonly questions: readonly { readonly question: string; readonly reponse: ReactNode }[];
 }) {
   return (
-    <section data-piece="questions" className="grid gap-8 py-14 md:grid-cols-[1fr_1.6fr] md:py-20">
+    <section data-piece="questions" className="grid gap-8 section md:grid-cols-[1fr_1.6fr]">
       <TeteDeSection surtitre={surtitre} titre={titre} />
       <Accordion type="single" collapsible className="border-t border-border">
         {questions.map((q) => (

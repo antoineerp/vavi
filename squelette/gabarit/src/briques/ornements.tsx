@@ -62,12 +62,14 @@ export function MotSouligne({ children, forme = 'trait', className, ...situe }: 
   const t = TRACES[forme];
   const cercle = forme === 'cercle';
   return (
-    <span data-piece="mot-souligne" data-texte={situe['data-texte']} className="relative inline-block whitespace-nowrap">
+    <span data-piece="mot-souligne" data-texte={situe['data-texte']} className={cn('relative inline-block whitespace-nowrap', cercle && 'mx-[0.12em]')}>
       <span className="relative z-10">{children}</span>
       <svg viewBox={t.vue} preserveAspectRatio="none" aria-hidden="true"
-        className={cn('pointer-events-none absolute max-w-none text-primary', cercle ? '-left-[0.35em] -top-[0.25em] h-[calc(100%+0.5em)] w-[calc(100%+0.7em)]' : '-bottom-[0.18em] left-0 h-[0.32em] w-full', className)}>
-        <path d={t.d} pathLength={1} className="se-trace fill-none stroke-current" strokeLinecap="round"
-          style={{ strokeWidth: cercle ? '0.06em' : '0.09em' }} />
+        className={cn('pointer-events-none absolute max-w-none text-primary', cercle ? '-left-[0.22em] -top-[0.12em] h-[calc(100%+0.24em)] w-[calc(100%+0.44em)]' : '-bottom-[0.18em] left-0 h-[0.32em] w-full', className)}>
+        {/* Le trait garde son épaisseur quelle que soit la largeur du mot (`non-scaling-stroke`) : étiré avec le dessin, il
+            devenait trois fois plus gras sur un grand titre et débordait sur les mots voisins (28/11). */}
+        <path d={t.d} pathLength={1} className="se-trace fill-none stroke-current" strokeLinecap="round" vectorEffect="non-scaling-stroke"
+          style={{ strokeWidth: cercle ? 'max(2px, 0.045em)' : 'max(2px, 0.07em)' }} />
       </svg>
     </span>
   );

@@ -36,18 +36,18 @@ export interface Article {
 }
 
 function Rubrique({ texte }: { readonly texte?: string }) {
-  return texte ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-texte">{texte}</p> : null;
+  return texte ? <p className="surtitre">{texte}</p> : null;
 }
 
 /** L'article à la une : la photo à gauche sur deux tiers, le titre très grand à côté ; tout est un lien. */
 export function ArticleALaUne({ article, action }: { readonly article: Article; readonly action?: string }) {
   return (
     <Link to={article.vers} data-piece="article-a-la-une" className="group grid items-center gap-8 py-10 md:grid-cols-[1.6fr_1fr] md:gap-12 md:py-16">
-      {article.photo ? <div className="aspect-[4/3] overflow-hidden rounded-2xl ombre-teintee [&_img]:size-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-[1.03]">{article.photo}</div> : null}
+      {article.photo ? <div className="aspect-[4/3] overflow-hidden rounded-lg ombre-teintee [&_img]:size-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-[1.03]">{article.photo}</div> : null}
       <div className="space-y-4">
         <Rubrique texte={article.rubrique} />
-        <h2 className="text-balance font-titre text-4xl leading-[1.02] tracking-tight md:text-5xl lg:text-6xl">{article.titre}</h2>
-        {article.chapeau ? <p className="text-pretty text-lg text-muted-foreground">{article.chapeau}</p> : null}
+        <h2 className="titre-section">{article.titre}</h2>
+        {article.chapeau ? <p className="chapeau">{article.chapeau}</p> : null}
         {article.meta ? <p className="text-sm text-muted-foreground">{article.meta}</p> : null}
         {action ? <span className="inline-flex items-center gap-2 font-medium underline-offset-4 group-hover:underline">{action}<ArrowRight className="size-4" /></span> : null}
       </div>
@@ -59,7 +59,7 @@ export function ArticleALaUne({ article, action }: { readonly article: Article; 
 export function CarteDArticle({ article, grande = false }: { readonly article: Article; readonly grande?: boolean }) {
   return (
     <Link to={article.vers} data-piece="carte-d-article" className={cn('group flex flex-col gap-4', grande && 'md:col-span-2')}>
-      {article.photo ? <div className={cn('overflow-hidden rounded-xl [&_img]:size-full [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.04]', grande ? 'aspect-[16/9]' : 'aspect-[4/3]')}>{article.photo}</div> : null}
+      {article.photo ? <div className={cn('overflow-hidden rounded-lg [&_img]:size-full [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.04]', grande ? 'aspect-[16/9]' : 'aspect-[4/3]')}>{article.photo}</div> : null}
       <div className="space-y-2">
         <Rubrique texte={article.rubrique} />
         <h3 className={cn('text-balance font-titre leading-snug tracking-tight underline-offset-4 group-hover:underline', grande ? 'text-3xl' : 'text-xl')}>{article.titre}</h3>
@@ -86,11 +86,11 @@ export function EnTeteDArticle({ titre, chapeau, rubrique, meta, photo }: Omit<A
     <header data-piece="en-tete-d-article" className="pt-10 md:pt-16">
       <div className="mx-auto max-w-3xl space-y-5 text-center">
         <Rubrique texte={rubrique} />
-        <h1 className="text-balance font-titre text-4xl leading-[1.02] tracking-[-0.02em] md:text-6xl">{titre}</h1>
+        <h1 className="titre-ouverture">{titre}</h1>
         {chapeau ? <p className="text-pretty text-xl text-muted-foreground">{chapeau}</p> : null}
         {meta ? <p className="text-sm text-muted-foreground">{meta}</p> : null}
       </div>
-      {photo ? <div className="mx-auto mt-10 aspect-[21/9] max-w-6xl overflow-hidden rounded-2xl [&_img]:size-full">{photo}</div> : null}
+      {photo ? <div className="mx-auto mt-10 aspect-[21/9] max-w-6xl overflow-hidden rounded-lg [&_img]:size-full">{photo}</div> : null}
     </header>
   );
 }
@@ -135,17 +135,17 @@ export function InscriptionALaLettre({ formKey = 'lettre', titre, chapeau, bouto
     if (!pourquoi) void envoyer({ formKey, donnees: { courriel } });
   };
   return (
-    <section data-piece="inscription-a-la-lettre" className={cn('my-14 rounded-2xl bg-secondary px-6 py-10 md:my-20 md:px-12 md:py-14', className)}>
+    <section data-piece="inscription-a-la-lettre" className={cn('my-14 rounded-lg bg-secondary px-6 py-10 md:my-20 md:px-12 md:py-14', className)}>
       <div className="mx-auto grid max-w-5xl items-center gap-8 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-3">
-          <h2 className="text-balance font-titre text-3xl tracking-tight md:text-4xl">{titre}</h2>
+          <h2 className="titre-section">{titre}</h2>
           {chapeau ? <p className="text-pretty text-muted-foreground">{chapeau}</p> : null}
         </div>
         {etat.forme === 'envoye' ? <p role="status" className="flex items-start gap-2 text-lg"><Check className="mt-1 size-5 shrink-0 text-accent-texte" />{merci}</p> : (
           <form noValidate onSubmit={soumettre} className="space-y-2">
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Input name="courriel" type="email" autoComplete="email" aria-label={L.courriel} placeholder={L.courriel} aria-invalid={erreur ? true : undefined} className="rounded-full" />
-              <Button type="submit" disabled={etat.forme === 'envoi'} className="h-11 rounded-full px-6">{bouton}</Button>
+              <Input name="courriel" type="email" autoComplete="email" aria-label={L.courriel} placeholder={L.courriel} aria-invalid={erreur ? true : undefined} className="rounded-bouton" />
+              <Button type="submit" disabled={etat.forme === 'envoi'} className="h-11 rounded-bouton px-6">{bouton}</Button>
             </div>
             {erreur ? <p className="text-sm text-destructive">{erreur}</p> : etat.forme === 'refus' ? <p className="text-sm text-destructive">{etat.raison}</p> : null}
           </form>

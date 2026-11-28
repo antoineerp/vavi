@@ -152,7 +152,7 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
           installation: { nom: m.nom, description: m.description, langue: m.langues.principale, fond: j.FOND!, theme: j.FOND!,
             icone: { initiale: lInitiale(m.nom), accent: j.ACCENT!, surAccent: j.SUR_ACCENT!, fond: j.FOND!, logo } } });
       }),
-      capturer: (projet, dist, m) => enFile('captures', async () => {
+      capturer: (projet, dist, m, pages) => enFile('captures', async () => {
         const publique = configurationPublique(process.env);
         const schema = schemaDuProjet(projet);
         if (!publique.lue || !schema) return null;
@@ -160,7 +160,7 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
         const o = await ouvrirLeNavigateur([publique.valeur.url, ...images]);
         if ('raison' in o) return { captures: [], manquees: [o.raison] };
         return capturer(o.navigateur as unknown as NavigateurAPhotographier, dist, {
-          env: { supabaseUrl: publique.valeur.url, cleAnonyme: publique.valeur.cleAnonyme, schema, projet }, langue: m.langues.principale, hotesDesImages: images });
+          env: { supabaseUrl: publique.valeur.url, cleAnonyme: publique.valeur.cleAnonyme, schema, projet }, langue: m.langues.principale, hotesDesImages: images, ...(pages?.length ? { pages } : {}) });
       }),
       jouer: (projet, empreinte, m, etapes, { copie: surCopie, role, ecran }) => enFile('parcours', async () => {
         const publique = configurationPublique(process.env);
