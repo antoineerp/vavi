@@ -45,8 +45,8 @@ async function lancer() {
     declencheur: debut.declencheur,
     maintenant: debut.maintenant,
     ia: Object.freeze({
-      texte: (prompt, o) => demander('ia', { prompt, system: o && o.system, maxTokens: o && o.maxTokens }).then((v) => String(v)),
-      donnee: (prompt, schema, o) => demander('ia', { prompt, schema, system: o && o.system, maxTokens: o && o.maxTokens }),
+      texte: (prompt, o) => demander('ia', { prompt, system: o && o.system, maxTokens: o && o.maxTokens, images: o && o.images }).then((v) => String(v)),
+      donnee: (prompt, schema, o) => demander('ia', { prompt, schema, system: o && o.system, maxTokens: o && o.maxTokens, images: o && o.images }),
     }),
     base: Object.freeze({
       lire: (table, o) => demander('lire', { table, egal: o && o.egal, limite: o && o.limite }),
@@ -56,6 +56,9 @@ async function lancer() {
     connecteur: Object.freeze({
       appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete }),
     }),
+    courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte }) }),
+    sms: Object.freeze({ envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte }) }),
+    fichier: Object.freeze({ lire: (table, id, colonne) => demander('fichier', { table, id, colonne }) }),
     journal,
   });
   try {

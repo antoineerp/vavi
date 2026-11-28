@@ -2,13 +2,34 @@
  * LES BRIQUES D'UN AGENT, branchées sur le réel : la base de l'app COMME un compte (`voie_neuve_pour` : la RLS de l'app
  * décide, exactement comme pour le navigateur de ce compte), et l'IA sur la clé Anthropic du PROPRIÉTAIRE, dans le
  * plafond quotidien que l'agent déclare (`ia_par_jour`, compté en base), et les connecteurs de l'app par la même porte que
- * ses pages (`appelerUnConnecteur` : clé ou compte relié renouvelé, hôte déclaré seul). Aucune autre porte.
+ * ses pages (`appelerUnConnecteur` : clé ou compte relié renouvelé, hôte déclaré seul) ; le courriel et le SMS par le
+ * fournisseur du propriétaire, à sa clé, dans un plafond par jour ; le fichier joint à une ligne, ouvert sous la RLS du
+ * compte (`ouvrirUnePiece`), lu en texte (`lireUnFichier`) ou montré à l'IA s'il est une image (28/11). Aucune autre porte.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
 import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_IA, type Appel } from '@/lib/capacites/l-ia';
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
+import { envoyer, leFournisseur, EXPEDITEUR, type Appel as AppelDuCourriel } from '@/lib/capacites/le-courriel';
+import { envoyerLeSms, lOperateur, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
+import { ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
+import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import type { Briques, Issue } from './le-protocole';
+
+/** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
+const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
+const natureDeLImage = (type: string | null, octets: Uint8Array): string | null => {
+  if (type && IMAGE.test(type)) return type;
+  const o = octets;
+  if (o[0] === 0x89 && o[1] === 0x50 && o[2] === 0x4e && o[3] === 0x47) return 'image/png';
+  if (o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff) return 'image/jpeg';
+  if (o[0] === 0x47 && o[1] === 0x49 && o[2] === 0x46) return 'image/gif';
+  if (o[0] === 0x52 && o[1] === 0x49 && o[2] === 0x46 && o[3] === 0x46 && o[8] === 0x57 && o[9] === 0x45) return 'image/webp';
+  return null;
+};
+/** Une image au-delà de cette taille, le modèle la refuse : l'agent la reçoit dite, pas envoyée. */
+const OCTETS_D_UNE_IMAGE = 5 * 1024 * 1024;
+const cibleDite = (c: CibleDUnePiece): string => `${c.table} ${c.id} ${c.colonne}`;
 
 const refus = (pourquoi: string): Issue<never> => ({ lu: false, pourquoi });
 
@@ -31,7 +52,25 @@ export function lesBriquesReelles(o: {
   readonly connecteurs: DependancesDeLAppel;
   /** Un essai (`try_agent`) : seules les lectures (GET) sortent ; une écriture est dite, jamais envoyée. */
   readonly essai: boolean;
+  /** Un secret du projet, ouvert ; `null` : le propriétaire ne l'a pas posé. */
+  readonly secret: (nom: string) => Promise<Issue<string | null>>;
+  /** Compte un envoi de ce canal ; `false` : le plafond du jour est atteint. */
+  readonly plafondDEnvoi: (canal: 'courriel' | 'sms') => Promise<Issue<boolean>>;
+  /** Les pièces jointes de l'app, le schéma étant celui où l'agent agit (une copie pendant un essai). */
+  readonly pieces: DependancesDesPieces;
+  readonly projet: string;
+  readonly envoi?: AppelDuCourriel;
 }): Briques {
+  const ouvrir = async (c: CibleDUnePiece) => {
+    const r = await ouvrirUnePiece(o.projet, o.compte, c, o.pieces);
+    return r.lu ? r : refus(`fichier ${cibleDite(c)}: ${r.pourquoi}`);
+  };
+  const plafond = async (canal: 'courriel' | 'sms'): Promise<string | null> => {
+    const p = await o.plafondDEnvoi(canal);
+    if (!p.lu) return `the database did not answer (${p.pourquoi})`;
+    return p.valeur ? null : `the daily cap of ${canal === 'courriel' ? 'emails' : 'SMS'} of this agent is reached: it sends again tomorrow`;
+  };
+  const sortie: AppelDuCourriel = o.envoi ?? ((u, i) => fetch(u, i));
   // Le relais COMME ce compte (`voie_neuve_pour`), marqué « par un agent » : ce qu'il crée ne réveille aucun agent
   // (`le-sql-des-agents.ts`).
   const relais = async (fonction: FonctionDuRelais, args: Record<string, unknown>): Promise<Issue<unknown>> => {
@@ -44,8 +83,17 @@ export function lesBriquesReelles(o: {
       const p = await o.plafondIA();
       if (!p.lu) return refus(`the database did not answer (${p.pourquoi})`);
       if (!p.valeur) return refus('the daily AI cap of this agent is reached (`ia_par_jour` in app.json): it runs again tomorrow');
+      const images: { type: string; donnees: string }[] = [];
+      for (const c of d.images) {
+        const f = await ouvrir(c);
+        if (!f.lu) return f;
+        const type = natureDeLImage(f.valeur.type, f.valeur.octets);
+        if (!type) return refus(`ia.images: the file of ${cibleDite(c)} is not a PNG, JPEG, GIF or WebP image; read a document with ctx.fichier.lire and give its text`);
+        if (f.valeur.octets.byteLength > OCTETS_D_UNE_IMAGE) return refus(`ia.images: the image of ${cibleDite(c)} weighs more than 5 MB`);
+        images.push({ type, donnees: Buffer.from(f.valeur.octets).toString('base64') });
+      }
       const outil = d.schema ? { name: NOM_DE_L_OUTIL, description: 'La réponse, dans la forme demandée.', input_schema: d.schema as Record<string, unknown> } : null;
-      const r = await appelerLeModele(o.appel ?? ((u, i) => fetch(u, i)), o.cleIA, laRequete({ prompt: d.prompt, system: d.system, maxTokens: d.maxTokens, outil, images: [], proposer: null }, o.modele));
+      const r = await appelerLeModele(o.appel ?? ((u, i) => fetch(u, i)), o.cleIA, laRequete({ prompt: d.prompt, system: d.system, maxTokens: d.maxTokens, outil, images, proposer: null }, o.modele));
       if (!r.lu) return refus(`AI: ${r.pourquoi}`);
       const v = lireLaReponse(r.valeur, outil !== null);
       if (v.etat === 'texte') return { lu: true, valeur: v.texte };
@@ -58,6 +106,38 @@ export function lesBriquesReelles(o: {
       const r = await appelerUnConnecteur(nom, d, o.connecteurs);
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
+    },
+    async courriel(e) {
+      const f = await leFournisseur(o.secret);
+      if (!f.lu) return refus(`courriel: the secret keys of the project could not be read (${f.pourquoi})`);
+      const manque = f.valeur ? null : `sending emails is not set up; the owner stores, in the vavi console (Secret keys), the key of their provider (BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY or SENDGRID_API_KEY) and ${EXPEDITEUR}, the verified sending address`;
+      // Un essai n'envoie rien, même branché : il dit seulement ce qui manquerait pour de vrai.
+      if (o.essai) return { lu: true, valeur: { envoye: false, id: null, simule: true, ...(manque ? { aRegler: manque } : {}) } };
+      if (!f.valeur) return refus(`courriel: ${manque}`);
+      const p = await plafond('courriel');
+      if (p) return refus(`courriel: ${p}`);
+      const r = await envoyer(sortie, f.valeur, e);
+      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.id } } : refus(`courriel: ${r.pourquoi}`);
+    },
+    async sms(s) {
+      const op = await lOperateur(o.secret);
+      if (!op.lu) return refus(`sms: ${op.pourquoi}`);
+      const manque = op.valeur ? null : `SMS are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys)`;
+      if (o.essai) return { lu: true, valeur: { envoye: false, id: null, simule: true, ...(manque ? { aRegler: manque } : {}) } };
+      if (!op.valeur) return refus(`sms: ${manque}`);
+      const p = await plafond('sms');
+      if (p) return refus(`sms: ${p}`);
+      const r = await envoyerLeSms(sortie, op.valeur, s);
+      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`sms: ${r.pourquoi}`);
+    },
+    async fichier(c) {
+      const f = await ouvrir(c);
+      if (!f.lu) return f;
+      const image = natureDeLImage(f.valeur.type, f.valeur.octets);
+      if (image) return { lu: true, valeur: { nom: f.valeur.nom, type: image, nature: 'image', texte: null, image: true } };
+      const t = await lireUnFichier(f.valeur.octets, f.valeur.nom);
+      if (!t.lu) return refus(`fichier ${cibleDite(c)}: ${t.pourquoi}`);
+      return { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, nature: t.valeur.nature, texte: t.valeur.texte, image: false } };
     },
     async lire(table, egal, limite) {
       const r = await relais('voie_neuve_lire', { p_table: table, p_egal: egal, p_limite: limite });

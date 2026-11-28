@@ -25,6 +25,10 @@ function desBriques(): Briques & { ecrits: unknown[] } {
       return nom === 'gmail' ? { lu: true, valeur: { ok: true, statut: 200, corps: '{"messages":[{"id":"m1"}]}', donnees: { messages: [{ id: 'm1' }] } } }
         : { lu: false, pourquoi: `connecteur ${nom}: connecteur inconnu` };
     },
+    courriel: async (e) => { ecrits.push({ courriel: e }); return { lu: true, valeur: { envoye: true, id: 'c1' } }; },
+    sms: async (s) => { ecrits.push({ sms: s }); return { lu: true, valeur: { envoye: false, id: null, simule: true } }; },
+    fichier: async (c) => (c.table === 'factures' ? { lu: true, valeur: { nom: 'f.pdf', type: 'application/pdf', nature: 'pdf', texte: 'Total 120 €', image: false } }
+      : { lu: false, pourquoi: `fichier ${c.table} ${c.id} ${c.colonne}: Aucune pièce jointe ici` }),
   };
 }
 

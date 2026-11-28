@@ -125,7 +125,8 @@ describe('un agent et ses connecteurs', () => {
       noms: async () => ({ ok: true as const, valeur: ['gmail'] }), lire: async () => ({ ok: true as const, valeur: c }),
       sortir: (url: string, o: OptionsSortie) => { sorties.push(`${o.methode} ${url}`); return fetchSortant(url, { ...o, resolveur: PUBLIC, transport: (async () => Response.json({ a: 1 })) as unknown as typeof fetch }); },
     };
-    const b = (essai: boolean) => lesBriquesReelles({ base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }), connecteurs, essai });
+    const b = (essai: boolean) => lesBriquesReelles({ base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }), connecteurs, essai,
+      secret: async () => ({ lu: true, valeur: null }), plafondDEnvoi: async () => ({ lu: true, valeur: true }), pieces: {} as never, projet: 'p' });
     expect(await b(true).connecteur('gmail', { chemin: '/messages/1/modify', methode: 'POST', requete: {} })).toEqual({ lu: true, valeur: { ok: true, statut: 0, corps: '', simule: true } });
     expect(await b(true).connecteur('gmail', { chemin: '/messages', methode: 'GET', requete: null })).toMatchObject({ lu: true, valeur: { ok: true, statut: 200, donnees: { a: 1 } } });
     expect(await b(false).connecteur('gmail', { chemin: '/messages/1/modify', methode: 'POST', requete: {} })).toMatchObject({ lu: true, valeur: { statut: 200 } });

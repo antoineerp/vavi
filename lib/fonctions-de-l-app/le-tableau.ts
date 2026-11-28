@@ -3,7 +3,7 @@
  *
  * Remplace dans vavi la liste des fonctions du tableau de bord de constructor-v13 (`app/projects/[projectId]/manage`).
  * Chaque ligne dit son état réel : `actif` (vavi le sert), `a_regler` (déclaré, attend un geste du propriétaire, nommé),
- * `pas_encore` (déclaré dans app.json, mais vavi ne le fait pas encore : les automatisations et les agents, lot 7). Jamais
+ * `pas_encore` (déclaré dans app.json, mais vavi ne le fait pas encore : les automatisations, lot 7). Jamais
  * « actif » pour ce que vavi ne fait pas.
  */
 import type { Manifeste } from '@/lib/backend/app/manifeste';
@@ -56,7 +56,7 @@ export function leTableauDesFonctions(m: Manifeste, langue: Langue, secrets: Rea
       libelle: t.noms[k] ?? k, ...(AVEC_UNE_CLE.has(k) && secrets.size === 0 ? { detail: t.secret, etat: 'a_regler' as const, ou: 'secrets' as const } : { detail: t.declare, etat: 'actif' as const }) })) },
     { titre: t.auto, fonctions: [
       ...m.automatisations.map((a) => ({ libelle: a.dit, detail: t.pasEncore, etat: 'pas_encore' as const })),
-      ...m.agents.map((a) => ({ libelle: a.libelle, detail: t.pasEncore, etat: 'pas_encore' as const })),
+      ...m.agents.map((a) => ({ libelle: a.libelle, detail: a.dit, etat: 'actif' as const })),
     ] },
   ];
   return sections.filter((s) => s.fonctions.length > 0);

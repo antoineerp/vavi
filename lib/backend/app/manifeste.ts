@@ -193,7 +193,7 @@ const Capacite = (sens: string) => z.boolean().default(false).describe(`${sens} 
 export const Fonctions = z.object({
   panier: z.boolean().default(false),
   ia: z.boolean().default(false),
-  courriel: Capacite('une page envoie un courriel à une adresse, par l’expéditeur du propriétaire (une automatisation qui prévient n’en a pas besoin)'),
+  courriel: Capacite('une page envoie un courriel à une adresse, par l’expéditeur du propriétaire (un agent qui prévient n’en a pas besoin : il envoie par `ctx.courriel`)'),
   pdf: Capacite('une page compose un document PDF que la personne télécharge'),
   lecture: Capacite('une page lit le texte d’un fichier que la personne choisit (PDF, Word .docx, PowerPoint .pptx, CSV, texte) pour s’en servir, `capacites.lecture.lire` ; un tableur Excel se lit dans la page (`read-excel-file/browser`) ; un fichier à garder est un champ `fichier`'),
   lieu: Capacite('une page trouve une adresse : ses coordonnées et son fuseau horaire'),
@@ -205,7 +205,7 @@ export const Fonctions = z.object({
   ephemeride: Capacite('une page calcule le ciel réel d’une date, d’une heure et d’un lieu : positions des astres, ascendant, maisons'),
   phototheque: Capacite('une page fait choisir des photos sur le téléphone ou l’ordinateur, et lit leur date, leur heure et leur position sans les envoyer ; une photo à garder est un champ `image`'),
   film: Capacite('une page monte des photos en vidéo légendée, sur l’appareil de la personne, qu’elle enregistre ou partage'),
-  prospects: Capacite('une page ou un agent cherche des entreprises dans le registre public français (activité, lieu, effectif), chacune avec sa source ; leurs contacts viennent d’un fournisseur que le propriétaire branche (`connecteur`)'),
+  prospects: Capacite('une page cherche des entreprises dans le registre public français (activité, lieu, effectif), chacune avec sa source ; leurs contacts viennent d’un fournisseur que le propriétaire branche (`connecteur`)'),
   coffre: Capacite('chaque organisation a son coffre de documents, où ses membres déposent, ouvrent et retirent des fichiers ; le fichier qui appartient à une ligne est un champ `fichier`'),
 });
 export type Fonctions = z.infer<typeof Fonctions>;
