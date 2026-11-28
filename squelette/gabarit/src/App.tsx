@@ -4,11 +4,12 @@
  */
 import { BandeauDEssai } from './briques/EssaiDeRole';
 import { BandeauDuClient } from './briques/EspacesClients';
-import { Component, useLayoutEffect, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useLayoutEffect, useSyncExternalStore, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { clientDesLectures } from './lib/donnees';
 import { FournisseurDeSession, useSession } from './lib/session';
+import { generationDeLEssai, surLEssai } from './lib/supabase';
 import { menuPour, PAGES } from './lib/navigation';
 import { poserLaTete } from './lib/referencement';
 import { useMesureDAudience } from './lib/mesure';
@@ -46,6 +47,8 @@ function AvecLeChrome({ C, children }: { C: ComponentType<ChromeProps>; children
 
 export default function App() {
   const { pathname, search, hash } = useLocation();
+  // Un autre rôle essayé remonte la session et la page, relues sous ce rôle, sans recharger (`lib/supabase.ts`).
+  const essai = useSyncExternalStore(surLEssai, generationDeLEssai, generationDeLEssai);
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-adresse-rendue', pathname);
     poserLaTete(pathname);
@@ -54,7 +57,7 @@ export default function App() {
   }, [pathname, hash]);
   return (
     <QueryClientProvider client={clientDesLectures}>
-      <FournisseurDeSession>
+      <FournisseurDeSession key={essai}>
         <BandeauDEssai />
         <AvecLeChrome C={Chrome}>
           <Filet key={`${pathname}${search}`}><Outlet /></Filet>

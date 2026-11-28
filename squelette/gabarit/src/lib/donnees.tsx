@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import { supabase } from './supabase';
+import { supabase, surLEssai } from './supabase';
 import {
   relaisBranche, lireAuRelais, creerAuRelais, modifierAuRelais, supprimerAuRelais, appelerAuRelais, refusDit,
   type ErreurDuRelais,
@@ -215,8 +215,10 @@ export function useTransitionsPossibles<T extends TableAvecCycle>(table: T, id: 
   return q.data ?? { forme: 'attente' };
 }
 
-/** Le client des lectures, vidé quand la session change : les lignes d'une personne ne restent pas à l'écran de la suivante. */
+/** Le client des lectures, vidé quand la session ou le rôle essayé change : les lignes d'une personne ne restent pas à l'écran de la suivante. */
 export const clientDesLectures = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },
 });
 surLeCompte(() => { clientDesLectures.clear(); });
+// Un autre rôle essayé : les lignes lues sous le précédent ne restent pas à l'écran (`supabase.ts`).
+surLEssai(() => { clientDesLectures.clear(); });
