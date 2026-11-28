@@ -54,7 +54,8 @@ async function lancer() {
       modifier: (table, id, valeurs) => demander('modifier', { table, id, valeurs }).then(() => undefined),
     }),
     connecteur: Object.freeze({
-      appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete }),
+      appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete, pour: o && o.pour }),
+      comptes: (nom) => demander('comptes', { nom }),
     }),
     courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte }) }),
     sms: Object.freeze({ envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte }) }),

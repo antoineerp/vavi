@@ -31,6 +31,8 @@ export interface Briques {
   sms(s: Sms): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
+  /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
+  comptes(nom: string): Promise<Issue<readonly string[]>>;
 }
 
 export interface EnvoiFait {
@@ -40,7 +42,12 @@ export interface EnvoiFait {
 }
 export interface FichierLu { readonly nom: string; readonly type: string | null; readonly nature: string; readonly texte: string | null; readonly image: boolean }
 
-export interface DemandeAUnConnecteur { readonly chemin: string; readonly methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly requete: unknown }
+export interface DemandeAUnConnecteur {
+  readonly chemin: string; readonly methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly requete: unknown;
+  /** Le compte de l'app pour qui l'agent appelle (le compte qu'il a relié) ; absent : celui pour qui l'agent tourne. */
+  readonly pour: string | null;
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export interface ReponseDUnConnecteur { readonly ok: boolean; readonly statut: number; readonly donnees?: unknown; readonly corps: string; readonly simule?: true }
 const METHODES = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -116,9 +123,11 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const chemin = typeof a.chemin === 'string' ? a.chemin : '';
       const methode = (typeof a.methode === 'string' ? a.methode.toUpperCase() : 'GET') as DemandeAUnConnecteur['methode'];
       if (!METHODES.has(methode)) return refus(`connecteur.appeler: the method is one of ${[...METHODES].join(', ')}`);
-      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null });
+      const pour = a.pour === undefined || a.pour === null ? null : typeof a.pour === 'string' && UUID.test(a.pour) ? a.pour : '';
+      if (pour === '') return refus('connecteur.appeler: `pour` is the id of an account of the app (from ctx.connecteur.comptes)');
+      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null, pour });
       // Chaque appel au journal : le propriétaire voit ce que son agent a demandé à ses logiciels.
-      inscrire(c, `connecteur ${nom} ${methode} ${chemin.slice(0, 120)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
+      inscrire(c, `connecteur ${nom}${pour ? ` (for ${pour.slice(0, 8)})` : ''} ${methode} ${chemin.slice(0, 120)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
       return r;
     }
     case 'courriel':
@@ -136,6 +145,11 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const cible = lireLaCible(a);
       if (!cible.lu) return refus(`fichier.lire: ${cible.pourquoi}`);
       return b.fichier(cible.valeur);
+    }
+    case 'comptes': {
+      const nom = typeof a.nom === 'string' ? a.nom.toLowerCase().trim() : '';
+      if (!IDENTIFIANT.test(nom)) return refus('connecteur.comptes: name a connector of the app (« gmail »…)');
+      return b.comptes(nom);
     }
     default:
       return refus(`unknown request ${String(op)}`);

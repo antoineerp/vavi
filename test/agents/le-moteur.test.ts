@@ -29,6 +29,7 @@ function desBriques(): Briques & { ecrits: unknown[] } {
     sms: async (s) => { ecrits.push({ sms: s }); return { lu: true, valeur: { envoye: false, id: null, simule: true } }; },
     fichier: async (c) => (c.table === 'factures' ? { lu: true, valeur: { nom: 'f.pdf', type: 'application/pdf', nature: 'pdf', texte: 'Total 120 €', image: false } }
       : { lu: false, pourquoi: `fichier ${c.table} ${c.id} ${c.colonne}: Aucune pièce jointe ici` }),
+    comptes: async () => ({ lu: true, valeur: ['00000000-0000-4000-8000-000000000001'] }),
   };
 }
 
@@ -59,8 +60,8 @@ describe('le moteur d’un agent', () => {
       return l.donnees.messages.length + ' message(s)';`) });
     expect(r).toMatchObject({ ok: true, resultat: '1 message(s)' });
     expect(b.ecrits).toEqual([
-      { nom: 'gmail', chemin: '/messages?q=is:unread', methode: 'GET', requete: null },
-      { nom: 'gmail', chemin: '/messages/m1/modify', methode: 'POST', requete: { addLabelIds: ['L1'] } },
+      { nom: 'gmail', chemin: '/messages?q=is:unread', methode: 'GET', requete: null, pour: null },
+      { nom: 'gmail', chemin: '/messages/m1/modify', methode: 'POST', requete: { addLabelIds: ['L1'] }, pour: null },
     ]);
     expect(r.journal).toEqual(expect.arrayContaining(['connecteur gmail GET /messages?q=is:unread → 200']));
     const refus = await lancerUnAgent({ lanceur: direct, briques: desBriques(), declencheur: { type: 'essai', entree: '' }, code: code(`await ctx.connecteur.appeler('crm');`) });

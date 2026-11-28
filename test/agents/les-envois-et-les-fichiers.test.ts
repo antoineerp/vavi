@@ -38,7 +38,7 @@ function lesBriques(o: { cles?: Record<string, string>; plafond?: boolean; appel
   return lesBriquesReelles({
     base: {} as never, schema: 's', compte: 'c', cleIA: 'sk', modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
     appel: async (_u, i) => { o.modele?.push(JSON.parse(i.body)); return { ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: 'text', text: 'lu' }], stop_reason: 'end_turn' }) }; },
-    connecteurs: {} as never, projet: PROJET, pieces: desPieces(),
+    connecteurs: () => ({}) as never, proprietaire: 'c', comptesQuiOntRelie: async () => ({ lu: true, valeur: [] }), projet: PROJET, pieces: desPieces(),
     secret: async (nom) => ({ lu: true, valeur: cles[nom] ?? null }),
     plafondDEnvoi: async () => ({ lu: true, valeur: o.plafond ?? true }),
     envoi: async (url) => { o.appels?.push(url); return { ok: true, status: 200, text: async () => '{"id":"e1","sid":"SM1"}', headers: { get: () => null } }; },

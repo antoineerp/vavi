@@ -11,7 +11,7 @@ import { DOSSIER_DES_AGENTS } from '@/lib/publication/servir';
 import { leSecretScelle } from '@/lib/projets/les-projets';
 import { MODELE_PAR_DEFAUT, SECRET_DE_L_IA } from '@/lib/capacites/l-ia';
 import { IA_PAR_JOUR, type Agent } from '@/lib/backend/app/les-agents';
-import { lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
+import { lesComptesQuiOntRelie, lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lancerUnAgent, type Course } from './le-moteur';
@@ -53,12 +53,16 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
   if (!s.lu) return { raison: `the secret keys of the project could not be read (${s.pourquoi})` };
   const ouverte = s.valeur === null ? null : o.ouvrir(o.projet, SECRET_DE_L_IA, s.valeur);
   const max = o.agent.ia_par_jour ?? IA_PAR_JOUR.defaut;
+  const p = await o.base.from('vavi_projets').select('proprietaire').eq('id', o.projet).maybeSingle<{ proprietaire: string }>();
+  const proprietaire = p.error ? null : p.data?.proprietaire ?? null;
   return lancerUnAgent({
     code: code.octets, declencheur: o.declencheur,
     briques: lesBriquesReelles({
       base: o.base, schema: o.schema, compte: o.compte, cleIA: ouverte?.lu ? ouverte.valeur : null,
       modele: process.env.VAVI_MODELE_DES_APPS || MODELE_PAR_DEFAUT,
-      connecteurs: lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }),
+      connecteurs: (qui) => lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }, qui),
+      proprietaire,
+      comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       projet: o.projet,
       pieces: lesPiecesDeLAgent(o.base, o.schema),
       async secret(nom) {
