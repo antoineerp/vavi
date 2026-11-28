@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -19,6 +19,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   recette: { fr: 'Recette (tests)', en: 'Acceptance tests', sert: 'the journeys of src/recette.json, replayed after each build' },
   referencement: { fr: 'Référencement (SEO)', en: 'Search (SEO)', sert: 'page titles and descriptions, Google verification' },
   versions: { fr: 'Versions', en: 'Versions', sert: 'every saved version; going back to one' },
+  planning: { fr: 'Planning', en: 'Schedule', sert: 'the periods a table holds (bookings, appointments) on a calendar; a free slot opens a dated row' },
   donnees: { fr: 'Données', en: 'Data', sert: 'the rows of each table: search, add, change, delete, CSV import and export, planning' },
   utilisateurs: { fr: 'Utilisateurs', en: 'Users', sert: 'the accounts of the app, their roles, invitations' },
   messages: { fr: 'Messages', en: 'Messages', sert: 'what the forms of the site received' },
