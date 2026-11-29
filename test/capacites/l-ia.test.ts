@@ -66,3 +66,15 @@ describe('l’IA d’une app', () => {
       .toMatchObject({ lu: false, pourquoi: expect.stringContaining('ne peut pas ajouter') });
   });
 });
+
+describe('le refus d’Anthropic dit son motif (INCIDENT 29/11)', () => {
+  it('un 400 porte le message du fournisseur, sans clé', async () => {
+    const { enMotsDuFournisseur } = await import('@/lib/capacites/l-ia');
+    const corps = JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'model: claude-x not allowed for key sk-ant-api03-abcdefghijkl' } });
+    const dit = enMotsDuFournisseur(400, corps);
+    expect(dit).toContain('model: claude-x not allowed');
+    expect(dit).not.toContain('sk-ant-api03-abcdefghijkl');
+    expect(enMotsDuFournisseur(400, 'pas du json')).toBe('Anthropic a répondu 400');
+    expect(enMotsDuFournisseur(400, JSON.stringify({ error: { message: 'Your credit balance is too low' } }))).toMatch(/plus de crédit/);
+  });
+});

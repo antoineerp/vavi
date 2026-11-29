@@ -122,7 +122,17 @@ export function enMotsDuFournisseur(statut: number, corps: string): string {
   if (statut === 404) return 'ce modèle n’est pas ouvert à ce compte Anthropic';
   if (statut === 429) return 'le compte Anthropic du propriétaire est à sa limite : réessayez dans un instant';
   if (statut === 400 && /credit|billing/i.test(corps)) return 'le compte Anthropic du propriétaire n’a plus de crédit';
-  return `Anthropic a répondu ${statut}`;
+  // INCIDENT 29/11 : « Anthropic a répondu 400 » seul ne disait pas quoi lever ; le motif du fournisseur le dit.
+  const motif = leMotifDuFournisseur(corps);
+  return motif ? `Anthropic a répondu ${statut} : ${motif}` : `Anthropic a répondu ${statut}`;
+}
+
+/** Le message d'erreur d'Anthropic (`error.message`), court, sans rien qui ressemble à une clé. PUR. */
+export function leMotifDuFournisseur(corps: string): string | null {
+  let message: unknown;
+  try { message = (JSON.parse(corps) as { error?: { message?: unknown } })?.error?.message; } catch { return null; }
+  if (typeof message !== 'string' || !message.trim()) return null;
+  return message.replace(/sk-[A-Za-z0-9_-]{8,}/g, '[clé masquée]').replace(/\s+/g, ' ').trim().slice(0, 240);
 }
 
 export type Appel = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
