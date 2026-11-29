@@ -80,10 +80,11 @@ const colonnesDeLaLigne = (t: TableLue, base: ColonnesDeLaBase): Set<string> => 
 export function lireLesAutomatisations(m: {
   readonly tables: readonly TableLue[]; readonly automatisations: readonly Automatisation[];
   readonly fonctions: { readonly sms?: boolean; readonly telephone?: boolean }; readonly organisations: string;
+  readonly agents?: readonly { readonly reveil: { readonly type: string } }[];
 }, ctx: z.RefinementCtx, base: ColonnesDeLaBase): void {
   const dire = (message: string) => ctx.addIssue({ code: 'custom', message });
   const parAppel = m.automatisations.filter((a) => a.declencheur.type === 'appel');
-  if (m.fonctions.telephone && parAppel.length === 0) dire('la fonction telephone répond aux appels : une automatisation au déclencheur `appel` dit ce que devient chaque message');
+  if (m.fonctions.telephone && parAppel.length === 0 && !(m.agents ?? []).some((a) => a.reveil.type === 'appel')) dire('la fonction telephone répond aux appels : un agent au réveil `appel` (app.json `agents`) dit ce que devient chaque message');
   const noms = m.automatisations.map((a) => a.nom);
   for (const a of m.automatisations) {
     const ici = `l’automatisation ${a.nom}`;

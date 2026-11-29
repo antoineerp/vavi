@@ -148,6 +148,17 @@ describe.runIf(POSTGRES_PRESENT)('le réveil des agents, sur un PostgreSQL réel
     expect(enAttente()).toBe('');
   });
 
+  // 29/11 : un agent qui répond au téléphone est inscrit (sans heure ni table) ; le message reçu (la route du téléphone) se prend.
+  it('7. un agent au réveil `appel` est inscrit ; l’appel reçu se prend comme une course, avec son message', () => {
+    const REPONDEUR = { nom: 'repondeur', libelle: 'Répondeur', dit: 'Range chaque message laissé au téléphone.', reveil: { type: 'appel', accueil: 'Bonjour, laissez votre message après le bip.' } };
+    ecrire(appJson([MATIN, REPONDEUR]));
+    expect(publier('e4').ok).toBe(true);
+    expect(n(`select agent || ':' || (reveil ->> 'type') || ':' || coalesce(prochain::text, 'aucun') from public.vavi_agents_reveils where agent = 'repondeur';`)).toBe('repondeur:appel:aucun');
+    n(`insert into public.vavi_agents_courses (projet, agent, declencheur) values ('${P}', 'repondeur', ${j({ type: 'appel', numero: '+33612345678', transcription: 'Rappelez-moi demain.' })});`);
+    expect(JSON.parse(n(`select public.vavi_prendre_une_course();`))).toMatchObject({ agent: 'repondeur', declencheur: { type: 'appel', transcription: 'Rappelez-moi demain.' }, reveil: { accueil: 'Bonjour, laissez votre message après le bip.' } });
+    expect(n(`select public.vavi_le_tic(null);`)).toBe('f');
+  });
+
   it('le navigateur ne lit ni n’écrit la file', () => {
     expect(pg.comme(MOI, `select count(*) from public.vavi_agents_courses;`).ok).toBe(false);
     expect(pg.comme(MOI, `select public.vavi_prendre_une_course();`).ok).toBe(false);

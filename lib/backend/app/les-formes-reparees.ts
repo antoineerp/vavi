@@ -160,6 +160,9 @@ function lAgentRepare(a: Brut, dire: (m: string) => void): Brut {
     if (y.type === undefined && y.horaire !== undefined) { y.heure ??= y.horaire; delete y.horaire; y.type = 'horaire'; }
     if (y.type === undefined && (y.heure !== undefined || y.cadence !== undefined)) y.type = 'horaire';
     if (typeof y.type === 'string' && CADENCE[enIdentifiant(y.type) ?? ''] && y.type !== 'horaire') { y.cadence ??= CADENCE[enIdentifiant(y.type)!]; y.type = 'horaire'; }
+    // 29/11 : le réveil d'un agent qui répond au téléphone, nommé autrement.
+    if (typeof y.type === 'string' && ['telephone', 'phone', 'call', 'appel_entrant', 'appel_recu'].includes(enIdentifiant(y.type) ?? '')) y.type = 'appel';
+    if (y.type === 'appel' && y.accueil === undefined && typeof y.message === 'string') { y.accueil = y.message; delete y.message; }
     if (y.type === 'horaire') {
       if (typeof y.cadence === 'string' && CADENCE[enIdentifiant(y.cadence) ?? '']) y.cadence = CADENCE[enIdentifiant(y.cadence)!];
       if (y.heure !== undefined && typeof y.heure !== 'number' && uneHeure(y.heure) !== null) y.heure = uneHeure(y.heure);

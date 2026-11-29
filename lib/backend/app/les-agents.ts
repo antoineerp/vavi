@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import { Identifiant } from './identifiant';
-import { CADENCES } from './les-automatisations';
+import { CADENCES, PAROLE } from './les-automatisations';
 
 export const IA_PAR_JOUR = { defaut: 30, max: 500 } as const;
 
@@ -45,6 +45,12 @@ export const Reveil = z.union([
     .describe('à l’arrivée d’une ligne'),
   z.object({ type: z.literal('bouton'), par: z.array(Identifiant).min(1).describe('les rôles qui le lancent depuis une page (`<Agent nom>`)') })
     .describe('quand une personne le lance'),
+  z.object({ type: z.literal('appel'),
+    accueil: z.string().min(PAROLE.min).max(PAROLE.max).describe('ce que vavi dit en décrochant, avant d’écouter le message (« Bonjour, vous êtes bien chez … : laissez votre message »)'),
+    conclusion: z.string().min(PAROLE.min).max(PAROLE.max).optional().describe('ce que vavi dit après le message, avant de raccrocher ; absente : il raccroche'),
+    langue: z.preprocess((x) => (typeof x === 'string' ? x.replace('_', '-').replace(/^([a-z]{2})-([a-z]{2})$/i, (_, a: string, b: string) => `${a.toLowerCase()}-${b.toUpperCase()}`) : x),
+      z.string().regex(/^[a-z]{2}-[A-Z]{2}$/, 'une langue parlée : fr-FR, en-GB, es-ES…')).optional().describe('la langue de l’accueil et du message ; absente : fr-FR') })
+    .describe('quand on appelle le numéro Twilio du propriétaire (TWILIO_NUMERO) : vavi décroche, dit l’accueil, écoute et transcrit le message ; l’agent reçoit le numéro et le texte (`ctx.declencheur`)'),
 ]);
 export type Reveil = z.infer<typeof Reveil>;
 
@@ -78,6 +84,8 @@ export function lireLesAgents(m: {
     if (r.type === 'bouton') for (const x of r.par.filter((y) => !m.roles.some((z) => z.nom === y))) dire(`${ici} : le rôle ${x} n’est pas déclaré`);
     if (r.type === 'horaire' && r.jour !== undefined && r.cadence !== 'hebdomadaire') dire(`${ici} : \`jour\` ne vaut que pour une cadence hebdomadaire`);
   }
+  const auTelephone = m.agents.filter((a) => a.reveil.type === 'appel').map((a) => a.nom);
+  if (auTelephone.length > 1) dire(`un seul agent répond au téléphone (le numéro est un) : ${auTelephone.join(', ')}`);
   for (const au of m.automatisations) for (const e of au.etapes) {
     if (e.type === 'agent' && e.agent && !noms.includes(e.agent)) dire(`l’automatisation ${au.nom} : l’agent ${e.agent} n’est pas déclaré dans \`agents\``);
   }

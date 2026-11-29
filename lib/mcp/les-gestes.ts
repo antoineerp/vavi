@@ -94,6 +94,8 @@ export interface Contexte {
   readonly sortie?: typeof fetch;
   /** Fait tourner un agent du build vert d'empreinte donnée sur une copie de la base (`lib/agents`) ; absent : la raison. */
   readonly essayerUnAgent?: (projet: string, empreinte: string, manifeste: Manifeste, agent: string, entree: string) => Promise<Course | { readonly raison: string }>;
+  /** Branche le numéro Twilio du propriétaire sur l'app (un agent au réveil `appel`) ; rend ce qui s'est passé. Absent : rien. */
+  readonly brancherLeTelephone?: (projet: string) => Promise<string>;
   readonly resolveur?: Resolveur;
   /** Le nom lisible du site (`lib/domaines/les-noms`), posé s'il manque, tiré du nom du projet ; absent ou en panne : `null`. */
   readonly nommerLeSite?: (projet: string, nomDuProjet: string) => Promise<string | null>;
@@ -723,8 +725,16 @@ export async function poserUnSecret(c: Contexte, a: { project: string; name: str
     return refuser('confirmation_requise', `An outside calendar (Airbnb, Booking…) is plugged in by the person in the vavi console: ${c.adresse}/projets/${a.project}/calendriers. vavi reads it every 15 minutes and before each payment; nothing to write in the app.`);
   }
   const r = await c.projets.poserUnSecret(c.compte, a.project, a.name, c.scellerUnSecret(a.project, a.name, a.value));
+  if (!r.lu) return panne(r.pourquoi);
+  // Une clé Twilio posée dans une app dont un agent répond au téléphone : le numéro se branche dès que les trois y sont.
+  let telephone: string | null = null;
+  if (c.brancherLeTelephone && a.name.startsWith('TWILIO_')) {
+    const f = await c.projets.fichiers(c.compte, a.project);
+    const agents = (() => { try { return (JSON.parse(f.lu ? f.valeur.get('app.json') ?? '{}' : '{}') as { agents?: { reveil?: { type?: string } }[] }).agents ?? []; } catch { return []; } })();
+    if (Array.isArray(agents) && agents.some((x) => x?.reveil?.type === 'appel')) telephone = await c.brancherLeTelephone(a.project);
+  }
   // La valeur n'est jamais répétée : ni ici, ni au journal.
-  return r.lu ? fait({ stored: a.name, note: 'The value is stored encrypted and is never shown again. The app reaches it only through its capabilities, on the server.' }) : panne(r.pourquoi);
+  return fait({ stored: a.name, note: 'The value is stored encrypted and is never shown again. The app reaches it only through its capabilities, on the server.', ...(telephone ? { phone: telephone } : {}) });
 }
 
 const ligneDe = (fait: string): number | undefined => { const m = /ligne (\d+)/.exec(fait); return m ? Number(m[1]) : undefined; };
@@ -987,6 +997,7 @@ export async function essayerUnAgent(c: Contexte, a: { project: string; name: st
     ran: 'on a temporary copy of the database (its example rows, nothing of the real data), as the owner, deleted after the run; AI calls were real, on the owner\'s key, counted in the agent\'s daily cap' };
   const reveil = arbre.manifeste.agents.find((x) => x.nom === a.name)!.reveil;
   const quand = { wakes_up: reveil.type === 'bouton' ? 'from the button `<Agent nom>` of a page, for the roles of `reveil.par`'
+    : reveil.type === 'appel' ? 'on each call to the owner\'s Twilio number (TWILIO_NUMERO): vavi picks up, says `accueil`, transcribes the message and gives it to the agent (ctx.declencheur: numero, transcription); this try passed `input` as the transcription. Once published with `publish`, vavi connects the number to it by itself'
     : `${reveil.type === 'horaire' ? 'by itself at its time (Paris)' : `by itself on each new row of ${reveil.table} (never on a row an agent creates)`}, for the owner, once this version is published with \`publish\``};
   if (r.ok) return fait({ project: a.project, agent: a.name, passed: true, result: r.resultat, ...quand, ...commun, next: 'Check the log and the result. Tell the person what the agent does and when it wakes up.' });
   if (r.etape === 'bac_a_sable') return refuser('plateforme_en_panne', `${r.erreur}. This is not caused by your files.`);
@@ -1009,8 +1020,10 @@ export async function publierLApercu(c: Contexte, a: { project: string; work_ses
   if (!pub.lu) return panne(pub.pourquoi);
   const ferme = await c.projets.fermerChantier(c.compte, a.project, a.work_session, 'publie');
   if (!ferme.lu) return panne(ferme.pourquoi);
+  // Un agent qui répond au téléphone : le numéro du propriétaire est branché sur l'app, sans rien à faire de sa part.
+  const telephone = c.brancherLeTelephone && arbre.manifeste.agents.some((x) => x.reveil.type === 'appel') ? await c.brancherLeTelephone(a.project) : null;
   return fait({
-    project: a.project, preview_url: urlDeLApercu(c, a.project), work_session: 'closed',
+    project: a.project, preview_url: urlDeLApercu(c, a.project), work_session: 'closed', ...(telephone ? { phone: telephone } : {}),
     note: 'The work session is closed; the preview shows this version. It is not online for the public: only the person puts it online, with the Publish button.',
   });
 }
