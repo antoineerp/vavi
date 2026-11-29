@@ -42,10 +42,13 @@ export interface Briques {
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
   comptes(nom: string): Promise<Issue<readonly string[]>>;
   /** Le XML Factur-X d'une facture que l'agent décrit, le vendeur lu d'app.json ; ou le refus qui nomme ce qui manque (29/11). */
-  facture(f: FactureDUneApp): Promise<Issue<{ readonly numero: string; readonly xml: string }>>;
+  facture(f: FactureDUneApp, pdf: Uint8Array | null): Promise<Issue<FactureFaite>>;
   /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
   web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
 }
+
+/** Le XML Factur-X ; avec le PDF de l'agent, la facture hybride (PDF/A-3 qui porte ce XML), en base64 (29/11). */
+export interface FactureFaite { readonly numero: string; readonly xml: string; readonly pdf?: string }
 
 export interface DemandeAuWeb {
   readonly url: string; readonly methode: DemandeAUnConnecteur['methode'];
@@ -253,8 +256,15 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
     case 'facture': {
       const f = lireLaFactureDUneApp(a.facture);
       if (!f.lu) return refus(`facture.electronique: ${f.pourquoi}`);
-      const r = await b.facture(f.valeur);
-      inscrire(c, `facture ${f.valeur.numero} → ${r.lu ? 'Factur-X XML ready' : r.pourquoi}`);
+      let pdf: Uint8Array | null = null;
+      if (a.pdf !== undefined && a.pdf !== null) {
+        const p = lireUnFichierFait(objet(a.pdf) ? { nom: 'facture.pdf', ...a.pdf } : a.pdf, OCTETS_D_UNE_PIECE);
+        if (!p.lu) return refus(`facture.electronique: pdf: ${p.pourquoi}`);
+        pdf = new Uint8Array(Buffer.from(p.valeur.contenu, 'base64'));
+      }
+      const r = await b.facture(f.valeur, pdf);
+      const fait = r.lu ? (r.valeur.pdf ? `Factur-X PDF/A-3 ready (${Math.round((r.valeur.pdf.length * 0.75) / 1024)} KB, XML inside)` : 'Factur-X XML ready') : r.pourquoi;
+      inscrire(c, `facture ${f.valeur.numero} → ${fait}`);
       return r;
     }
     case 'comptes': {

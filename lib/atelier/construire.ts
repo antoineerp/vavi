@@ -95,7 +95,7 @@ export async function construireLApp(arbre: ReadonlyMap<string, string>, base?: 
     const agents = lesAgentsDeLArbre(arbre);
     if (agents.length) {
       const e = await atelier.lancerIsole('node_modules/esbuild/bin/esbuild', [...agents, '--bundle', '--platform=node', '--format=cjs', '--target=node20',
-        '--sourcemap=inline', '--outdir=dist/_agents', '--entry-names=[name]', '--out-extension:.js=.cjs', '--log-level=error']);
+        '--sourcemap=inline', '--loader:.ttf=base64', '--loader:.otf=base64', '--outdir=dist/_agents', '--entry-names=[name]', '--out-extension:.js=.cjs', '--log-level=error']);
       if (!e.ok) return { construite: false, etape: 'build', ecarts: ecartsDuBuild(e.sortie), duree: duree() };
       writeFileSync(join(atelier.dossier, 'dist', '_agents', INTERNET_DES_AGENTS), JSON.stringify(lInternetDesAgents(arbre.get('app.json'))));
     }
