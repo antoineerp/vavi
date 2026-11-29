@@ -17,6 +17,7 @@ const TRACES = {
   fleche: 'M5 12h14M13 6l6 6-6 6',
   retour: 'M19 12H5M11 6l-6 6 6 6',
   facture: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 } as const;
 export type NomDIcone = keyof typeof TRACES;
 
