@@ -34,6 +34,11 @@ function desBriques(): Briques & { ecrits: unknown[] } {
     joindre: async (c, f) => { ecrits.push({ joindre: c, nom: f.nom, taille: f.octets.byteLength }); return { lu: true, valeur: { nom: f.nom, type: f.type, taille: f.octets.byteLength } }; },
     facture: async (f) => ({ lu: true, valeur: { numero: f.numero, xml: '<xml/>' } }),
     web: async (d) => { ecrits.push({ web: d }); return { lu: true, valeur: { ok: true, statut: 200, corps: '{"t":12}', donnees: { t: 12 } } }; },
+    voix: async (d) => { ecrits.push({ voix: d }); return { lu: true, valeur: { nom: `voix-${d.langue}.mp3`, type: 'audio/mpeg', contenu: Buffer.from('ID3voix').toString('base64'), secondes: 2.5 } }; },
+    video: async (d) => {
+      ecrits.push({ video: { ...d, plans: d.plans.map((p) => ({ ...p, image: p.image instanceof Uint8Array ? `octets:${p.image.byteLength}` : p.image })), voix: d.voix instanceof Uint8Array ? `octets:${Buffer.from(d.voix).toString()}` : d.voix } });
+      return { lu: true, valeur: { nom: d.nom, type: 'video/mp4', contenu: Buffer.from('mp4!').toString('base64'), secondes: 8 } };
+    },
   };
 }
 
@@ -77,6 +82,25 @@ describe('le moteur d’un agent', () => {
     expect(e.ecrits).toEqual([]);
     expect(refus).toMatchObject({ ok: false, etape: 'agent', erreur: 'connecteur crm: connecteur inconnu' });
   }, 20_000);
+  it('fait dire un texte et monter une vidéo, puis range et joint ce qu’il a fait (29/11)', async () => {
+    const b = desBriques();
+    const r = await lancerUnAgent({ lanceur: direct, briques: b, declencheur: { type: 'bouton', entree: '' }, code: code(`
+      const v = await ctx.voix.dire({ texte: 'Bienvenue chez nous', langue: 'fr-FR', voix: 'homme' });
+      const film = await ctx.video.monter({ format: 'reel', nom: 'promo', voix: v, plans: [
+        { image: { table: 'produits', id: '00000000-0000-4000-8000-000000000009', colonne: 'photo' }, texte: 'Nouveau' },
+        { image: new Uint8Array([0xff, 0xd8, 0xff, 1]), secondes: 3 } ] });
+      await ctx.fichier.joindre('produits', '00000000-0000-4000-8000-000000000009', 'film', film);
+      return [v.type, v.contenu instanceof Uint8Array, v.secondes, film.nom, film.contenu.byteLength].join(' ');`) });
+    expect(r).toMatchObject({ ok: true, resultat: 'audio/mpeg true 2.5 promo.mp4 4' });
+    expect(b.ecrits).toEqual([
+      { voix: { texte: 'Bienvenue chez nous', langue: 'fr', timbre: 'homme', vitesse: 1 } },
+      { video: { format: 'vertical', nom: 'promo.mp4', voix: 'octets:ID3voix', plans: [
+        { image: { table: 'produits', id: '00000000-0000-4000-8000-000000000009', colonne: 'photo' }, texte: 'Nouveau', secondes: null },
+        { image: 'octets:4', texte: null, secondes: 3 }] } },
+      { joindre: { table: 'produits', id: '00000000-0000-4000-8000-000000000009', colonne: 'film' }, nom: 'promo.mp4', taille: 4 },
+    ]);
+    expect(r.journal).toEqual(expect.arrayContaining([expect.stringMatching(/^voix fr homme \(19 characters\) → voix-fr.mp3, 2.5 s$/), expect.stringMatching(/^video vertical, 2 images, with a voice → promo.mp4, 8 s/)]));
+  }, 20_000);
   it('arrête un agent qui dépasse son délai', async () => {
     const r = await lancerUnAgent({ lanceur: direct, briques: desBriques(), delaiMs: 800, declencheur: { type: 'essai', entree: '' }, code: code('await new Promise(() => {});') });
     expect(r).toMatchObject({ ok: false, etape: 'delai' });
@@ -96,6 +120,19 @@ describe('le protocole', () => {
     expect(await executer('effacer', {}, desBriques(), c)).toMatchObject({ lu: false, pourquoi: 'unknown request effacer' });
     c.operations = BORNES.operations;
     expect(await executer('journal', { texte: 'x' }, desBriques(), c)).toMatchObject({ lu: false });
+  });
+  it('relit une voix et une vidéo : répare ce dont le sens est sûr, refuse le reste en disant quoi donner (29/11)', async () => {
+    const c = nouveauxCompteurs();
+    expect(await executer('voix', { texte: '  ' }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/texte/) });
+    expect(await executer('voix', { texte: 'Hallo', langue: 'de' }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/fr, en, es, it, pt/) });
+    expect(await executer('video', { plans: [] }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/1 to 30/) });
+    expect(await executer('video', { format: 'cinemascope', plans: [{}] }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/vertical/) });
+    expect(await executer('video', { plans: [{ image: { table: 'Drop table', id: '1', colonne: 'photo' } }] }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/^video\.plans\[0\]\.image/) });
+    expect(await executer('video', { plans: [{ image: { contenu: '/9j/' }, texte: 'x'.repeat(200) }] }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/160 characters/) });
+    expect(await executer('video', { plans: [{ image: { contenu: '/9j/' } }], voix: { texte: 'Hola', langue: 'es', voix: 'robot' } }, desBriques(), c)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/^video\.voix: `voix`/) });
+    const b = desBriques();
+    expect(await executer('video', { format: 'Square', plans: [{ image: { contenu: '/9j/' }, secondes: 99 }], voix: { texte: 'Hola', langue: 'Español', voix: 'female' } }, b, c)).toMatchObject({ lu: true });
+    expect(b.ecrits).toEqual([{ video: { format: 'carre', nom: 'video.mp4', plans: [{ image: 'octets:3', texte: null, secondes: 20 }], voix: { texte: 'Hola', langue: 'es', timbre: 'femme', vitesse: 1 } } }]);
   });
   it('rend la pile lisible : la ligne du fichier de l’agent, sans le dossier du bac à sable', () => {
     expect(pileLisible('Error: non\n    at f (/tmp/vavi-agent-x/src/agents/tri.ts:12:5)\n    at node:internal/x')).toBe('Error: non\n    at f src/agents/tri.ts:12:5');

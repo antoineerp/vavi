@@ -74,7 +74,10 @@ export async function lancerUnAgent(o: {
       p.on('error', (e) => terminer({ ok: false, etape: 'bac_a_sable', erreur: `the agent sandbox could not start: ${e.message}`, pile: null }));
       p.stderr?.on('data', (d: Buffer) => { erreurs = (erreurs + d.toString('utf8')).slice(-4000); });
       p.stdout?.on('data', (d: Buffer) => {
-        tampon += d.toString('utf8');
+        const morceau = d.toString('utf8');
+        tampon += morceau;
+        // Un fichier fait (une vidéo) arrive en centaines de morceaux : on ne cherche la fin de ligne que là où elle peut être.
+        if (!morceau.includes('\n')) return;
         let i: number;
         while ((i = tampon.indexOf('\n')) >= 0) {
           const m = lireUneLigne(tampon.slice(0, i));

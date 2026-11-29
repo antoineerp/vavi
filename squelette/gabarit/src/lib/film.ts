@@ -2,7 +2,8 @@
  * Des photos montées en vidéo, avec leurs légendes, dans le navigateur : rien ne part. Les photos sont réduites, montées
  * (un plan par photo, un lent rapprochement, un fondu entre deux, la légende dans un bandeau) et enregistrées en vidéo
  * sur l'appareil. Le montage dure le temps du film : l'écran montre l'avancement (`enCours`), l'onglet reste ouvert
- * (caché, l'enregistrement se met en pause). Sans son. Un navigateur qui ne sait pas enregistrer une vidéo rend un refus
+ * (caché, l'enregistrement se met en pause). Avec `son` (la voix que `capacites.voix.dire` rend, 29/11), le son est mêlé au
+ * film et les photos se partagent sa durée. Un navigateur qui ne sait pas enregistrer une vidéo rend un refus
  * qui le dit ; une photo qu'il ne sait pas ouvrir est écartée et nommée. Servi par `capacites.film`.
  *
  *   const r = await capacites.film.monter({ diapos: retenues.map((p) => ({ image: p.fichier, legende: p.nom })),
@@ -28,23 +29,28 @@ const DIMENSIONS: Readonly<Record<FormatDuFilm, { l: number; h: number }>> = {
 const RAPPROCHEMENT = 0.06;
 const FONDU = 0.8;
 const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+/** Avec un son, le format nomme aussi le codec audio : un enregistreur à codec vidéo seul refuserait la piste. */
+const TYPES_AVEC_SON = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'];
 
 const extensionDe = (type: string): 'mp4' | 'webm' => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
 
 export const film = {
   /** Le format de vidéo que CE navigateur sait enregistrer — `null` : il n'en sait aucun. */
-  format(): { type: string; extension: 'mp4' | 'webm' } | null {
+  format(avecSon = false): { type: string; extension: 'mp4' | 'webm' } | null {
     if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement === 'undefined' || !('captureStream' in HTMLCanvasElement.prototype)) return null;
-    const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    if (avecSon && typeof AudioContext === 'undefined') return null;
+    const type = (avecSon ? TYPES_AVEC_SON : TYPES).find((t) => MediaRecorder.isTypeSupported(t));
     return type ? { type, extension: extensionDe(type) } : null;
   },
 
   /** MONTE le film et rend la vidéo — rien n'est envoyé. `signal` : un bouton « Arrêter ». */
   async monter(opts: {
     diapos: readonly DiapoDuFilm[]; format?: FormatDuFilm; secondesParDiapo?: number;
+    /** Le son du film (la voix de `capacites.voix.dire`, une musique) : sans `secondesParDiapo`, les photos se partagent sa durée. */
+    son?: Blob;
     enCours?: (a: AvanceeDuFilm) => void; signal?: AbortSignal;
   }): Promise<Resultat<{ video: Blob; extension: 'mp4' | 'webm'; secondes: number; ecartees: string[] }>> {
-    const format = film.format();
+    const format = film.format(Boolean(opts.son));
     if (!format) return refusDesPhotos('videoImpossible');
     if (opts.diapos.length === 0) return refusDesPhotos('aucunePhoto');
     if (opts.diapos.length > DIAPOS_AU_PLUS) return refusDesPhotos('tropDePhotos', { n: opts.diapos.length, max: DIAPOS_AU_PLUS });
@@ -62,7 +68,16 @@ export const film = {
       opts.enCours?.({ etape: 'preparation', fait: i + 1, total: opts.diapos.length });
     }
     if (prets.length === 0) return refusDesPhotos('aucuneOuverte');
-    const c = chronologie(prets, { secondesParDiapo: opts.secondesParDiapo ?? 3, fondu: FONDU });
+    // Le son, décodé avant d'enregistrer : illisible, il est dit, jamais un film muet à la place.
+    let son: { readonly ctx: AudioContext; readonly tampon: AudioBuffer } | null = null;
+    if (opts.son) {
+      const ctx = new AudioContext();
+      const tampon = await opts.son.arrayBuffer().then((b) => ctx.decodeAudioData(b)).catch(() => null);
+      if (!tampon) { void ctx.close(); return refusDesPhotos('sonIllisible'); }
+      son = { ctx, tampon };
+    }
+    const parDiapo = opts.secondesParDiapo ?? (son ? Math.max(2, (son.tampon.duration + 0.6 + FONDU * (prets.length - 1)) / prets.length) : 3);
+    const c = chronologie(prets, { secondesParDiapo: parDiapo, fondu: FONDU });
 
     // 2. L'ENREGISTREMENT, au rythme du film.
     const toile = document.createElement('canvas');
@@ -121,7 +136,15 @@ export const film = {
     await decoder(1);
     dessiner(0);
     const flux = toile.captureStream(30);
-    const enregistreur = new MediaRecorder(flux, { mimeType: format.type, videoBitsPerSecond: 5_000_000 });
+    let lecture: AudioBufferSourceNode | null = null;
+    if (son) {
+      const sortie = son.ctx.createMediaStreamDestination();
+      lecture = son.ctx.createBufferSource();
+      lecture.buffer = son.tampon;
+      lecture.connect(sortie);
+      sortie.stream.getAudioTracks().forEach((t) => flux.addTrack(t));
+    }
+    const enregistreur = new MediaRecorder(flux, { mimeType: format.type, videoBitsPerSecond: 5_000_000, ...(son ? { audioBitsPerSecond: 128_000 } : {}) });
     const morceaux: Blob[] = [];
     enregistreur.ondataavailable = (e) => { if (e.data.size > 0) morceaux.push(e.data); };
     const arreteLEnregistreur = new Promise<void>((ok) => { enregistreur.onstop = () => ok(); });
@@ -129,11 +152,12 @@ export const film = {
     let dernier = performance.now();
     let enPause = false;
     const quandCache = () => {
-      if (document.hidden && enregistreur.state === 'recording') { enregistreur.pause(); enPause = true; }
-      else if (!document.hidden && enregistreur.state === 'paused') { dernier = performance.now(); enPause = false; enregistreur.resume(); }
+      if (document.hidden && enregistreur.state === 'recording') { enregistreur.pause(); void son?.ctx.suspend(); enPause = true; }
+      else if (!document.hidden && enregistreur.state === 'paused') { dernier = performance.now(); enPause = false; void son?.ctx.resume(); enregistreur.resume(); }
     };
     document.addEventListener('visibilitychange', quandCache);
     enregistreur.start(1000);
+    if (son && lecture) { await son.ctx.resume(); lecture.start(); }
     try {
       await new Promise<void>((ok) => {
         const image = () => {
@@ -153,6 +177,7 @@ export const film = {
       if (enregistreur.state !== 'inactive') enregistreur.stop();
       await arreteLEnregistreur;
       flux.getTracks().forEach((t) => t.stop());
+      if (son) { try { lecture?.stop(); } catch { /* déjà fini */ } void son.ctx.close(); }
       for (const b of decodees.values()) b.close();
     }
     if (opts.signal?.aborted) return arrete();

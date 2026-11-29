@@ -161,8 +161,16 @@ const TOUTES = {
   coffre: COFFRE,
   /** Les photos du téléphone ou de l'ordinateur, lues sur l'appareil : date, heure, position, lieu ; rien ne part. */
   phototheque: photos,
-  /** Des photos montées en vidéo légendée, sur l'appareil, à enregistrer ou partager. */
+  /** Des photos montées en vidéo légendée, sur l'appareil, à enregistrer ou partager ; avec `son`, un film parlé. */
   film,
+  voix: {
+    /**
+     * Le texte dit à voix haute par une voix du serveur de vavi (fr, en, es, it, pt ; « femme » ou « homme »), 1 500
+     * caractères au plus : un MP3, à écouter (`URL.createObjectURL(audio)`), à enregistrer, ou le `son` d'un film.
+     */
+    dire: async (o: { readonly texte: string; readonly langue?: string; readonly voix?: 'femme' | 'homme'; readonly vitesse?: number }) =>
+      lu(await recevoirDeLaPlateforme('voix/<projet>/dire', o), (d) => ({ audio: d.fichier, nom: d.nom })),
+  },
 };
 
 /** Les fonctions qu'app.json déclare, et elles seules. */

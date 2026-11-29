@@ -14,6 +14,8 @@ import { lireLAppel, lireLeSms, type AppelVocal, type Sms } from '@/lib/capacite
 import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
+import { lireLaDemandeDeVoix, type DemandeDeVoix } from '@/lib/capacites/la-voix';
+import { leFormat, PLANS_AU_PLUS, TEXTE_PAR_PLAN, type FormatDeVideo } from '@/lib/capacites/le-montage';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -45,6 +47,20 @@ export interface Briques {
   facture(f: FactureDUneApp, pdf: Uint8Array | null): Promise<Issue<FactureFaite>>;
   /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
   web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
+  /** Un texte dit par une voix libre qui tourne sur le serveur de vavi (`la-voix.ts`) : un MP3 (29/11). */
+  voix(d: DemandeDeVoix): Promise<Issue<FichierFait>>;
+  /** Des photos, un texte par photo et une voix, montés sur le serveur en MP4 (`le-montage.ts`, 29/11). */
+  video(d: DemandeDeVideo): Promise<Issue<FichierFait>>;
+}
+
+/** Un fichier que la plateforme a fait pour l'agent (une voix, une vidéo), en base64 : il se range, se joint, s'envoie. */
+export interface FichierFait { readonly nom: string; readonly type: string; readonly contenu: string; readonly secondes: number }
+export interface DemandeDeVideo {
+  readonly format: FormatDeVideo; readonly nom: string;
+  /** Chaque plan : une image d'une ligne (son champ `image` ou `fichier`), ou les octets d'une image que l'agent a. */
+  readonly plans: readonly { readonly image: CibleDUnePiece | Uint8Array; readonly texte: string | null; readonly secondes: number | null }[];
+  /** La voix : un texte à dire, un fichier audio que l'agent a (un MP3 de `ctx.voix.dire`), ou aucune. */
+  readonly voix: DemandeDeVoix | Uint8Array | null;
 }
 
 /** Le XML Factur-X ; avec le PDF de l'agent, la facture hybride (PDF/A-3 qui porte ce XML), en base64 (29/11). */
@@ -267,6 +283,20 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       inscrire(c, `facture ${f.valeur.numero} → ${fait}`);
       return r;
     }
+    case 'voix': {
+      const d = lireLaDemandeDeVoix(a);
+      if (!d.lu) return d;
+      const r = await b.voix(d.valeur);
+      inscrire(c, `voix ${d.valeur.langue} ${d.valeur.timbre} (${d.valeur.texte.length} characters) → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s` : r.pourquoi}`);
+      return r;
+    }
+    case 'video': {
+      const d = lireLaDemandeDeVideo(a);
+      if (!d.lu) return d;
+      const r = await b.video(d.valeur);
+      inscrire(c, `video ${d.valeur.format}, ${d.valeur.plans.length} image${d.valeur.plans.length > 1 ? 's' : ''}${d.valeur.voix ? ', with a voice' : ''} → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s, ${Math.ceil((r.valeur.contenu.length * 0.75) / 1024)} KB` : r.pourquoi}`);
+      return r;
+    }
     case 'comptes': {
       const nom = typeof a.nom === 'string' ? a.nom.toLowerCase().trim() : '';
       if (!IDENTIFIANT.test(nom)) return refus('connecteur.comptes: name a connector of the app (« gmail »…)');
@@ -275,4 +305,46 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
     default:
       return refus(`unknown request ${String(op)}`);
   }
+}
+
+/** PURE — la demande d'une vidéo, relue : le format réparé (« reel », « square »), chaque plan, la voix. */
+export function lireLaDemandeDeVideo(a: Record<string, unknown>): Issue<DemandeDeVideo> {
+  const format = leFormat(a.format);
+  if (!format) return refus('video.monter: `format` is « vertical » (Reels, Stories), « carre » or « paysage »');
+  const brutes = Array.isArray(a.plans) ? a.plans : null;
+  if (!brutes || brutes.length === 0 || brutes.length > PLANS_AU_PLUS) return refus(`video.monter: \`plans\` is a list of 1 to ${PLANS_AU_PLUS} shots { image, texte, secondes }`);
+  const plans: DemandeDeVideo['plans'][number][] = [];
+  for (const [i, x] of brutes.entries()) {
+    const p = objet(x) ? x : {};
+    const ou = `video.plans[${i}]`;
+    let image: CibleDUnePiece | Uint8Array;
+    if (objet(p.image) && 'table' in p.image) {
+      const cible = lireLaCible(p.image);
+      if (!cible.lu) return refus(`${ou}.image: ${cible.pourquoi}`);
+      image = cible.valeur;
+    } else {
+      const f = lireUnFichierFait(objet(p.image) ? { ...p.image, nom: 'image' } : p.image, OCTETS_D_UNE_PIECE);
+      if (!f.lu) return refus(`${ou}.image: the image of a row { table, id, colonne }, or its bytes (${f.pourquoi})`);
+      image = new Uint8Array(Buffer.from(f.valeur.contenu, 'base64'));
+    }
+    if (p.texte !== undefined && p.texte !== null && typeof p.texte !== 'string') return refus(`${ou}.texte: a text shown on the image`);
+    const texte = typeof p.texte === 'string' && p.texte.trim() ? p.texte.replace(/\s+/g, ' ').trim() : null;
+    if (texte && texte.length > TEXTE_PAR_PLAN) return refus(`${ou}.texte: ${TEXTE_PAR_PLAN} characters at most on one image; split it over two shots`);
+    const s = p.secondes === undefined || p.secondes === null ? null : Number(p.secondes);
+    plans.push({ image, texte, secondes: s !== null && Number.isFinite(s) ? Math.min(Math.max(s, 1), 20) : null });
+  }
+  let voix: DemandeDeVideo['voix'] = null;
+  if (a.voix !== undefined && a.voix !== null) {
+    if (objet(a.voix) && typeof a.voix.texte === 'string') {
+      const v = lireLaDemandeDeVoix(a.voix);
+      if (!v.lu) return refus(`video.voix: ${v.pourquoi.replace(/^voix\.dire: /, '')}`);
+      voix = v.valeur;
+    } else {
+      const f = lireUnFichierFait(objet(a.voix) ? { ...a.voix, nom: 'voix.mp3' } : a.voix, OCTETS_D_UNE_PIECE);
+      if (!f.lu) return refus(`video.voix: { texte, langue, voix } to say, or the audio file ctx.voix.dire returned (${f.pourquoi})`);
+      voix = new Uint8Array(Buffer.from(f.valeur.contenu, 'base64'));
+    }
+  }
+  const nom = typeof a.nom === 'string' && NOM_DE_FICHIER.test(a.nom.trim()) ? a.nom.trim().replace(/(\.mp4)?$/i, '.mp4') : 'video.mp4';
+  return { lu: true, valeur: { format, plans, voix, nom } };
 }

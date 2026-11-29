@@ -113,6 +113,8 @@ export const REGLES: readonly Regle[] = [
     texte: 'Les photos de la personne se choisissent par `capacites.phototheque.choisir()`, dans le clic même, et se lisent sur son appareil : l’écran dit ce que chaque photo ne porte pas (`manques`), nomme les lieux par `capacites.phototheque.lieux`, et libère les aperçus en quittant.' }),
   regle({ id: 'le-film-monte', sujet: 'capacites', porte: 'film', tenuePar: { controle: 'couverture' },
     texte: 'Un film se monte par `capacites.film.monter({ diapos, format, enCours, signal })` sur l’appareil : l’écran montre l’avancement, offre d’arrêter, nomme les photos écartées, puis propose `enregistrer` ou `partager`.' }),
+  regle({ id: 'la-voix-lue', sujet: 'capacites', porte: 'voix', tenuePar: { controle: 'couverture' },
+    texte: 'Un texte se dit par `capacites.voix.dire({ texte, langue, voix })` (fr, en, es, it, pt ; « femme » ou « homme ») sur un geste de la personne : l’écran montre qu’il prépare la voix, puis la fait écouter (`<audio controls>`), et la passe en `son` à `capacites.film.monter` pour un film parlé.' }),
   regle({ id: 'le-coffre-de-l-organisation', sujet: 'capacites', porte: 'coffre', tenuePar: { controle: 'couverture' },
     texte: 'Le coffre de l’organisation se monte par `<Coffre titre="…" />` de `@/briques/Coffre`, sur un écran derrière un compte : chacun y dépose et y ouvre les documents de son organisation, la base décide qui retire et qui vide. Un fichier qui appartient à une ligne reste un champ `fichier` de sa table.' }),
   regle({ id: 'chercher-des-entreprises', sujet: 'capacites', porte: 'prospects', tenuePar: { controle: 'couverture' },
