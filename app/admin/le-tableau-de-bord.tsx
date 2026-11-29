@@ -58,7 +58,9 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
       <div className="grille-deux">
         <div className="carte"><h3>De la visite au site en ligne</h3>
           <ul className="liste">
-            {a.accueil && <li><span>Visites de l’accueil ({jours} j)</span><strong>{nombre(a.accueil.periode)}</strong></li>}
+            {a.accueil && <li><span>Visites de l’accueil ({jours} j, pages vues, sans dédoublonnage)</span><strong>{nombre(a.accueil.periode)}</strong></li>}
+            {a.accueil?.appareils && <li><span>… depuis un téléphone</span><strong>{a.accueil.appareils.telephone} <span className="attenue">({part(a.accueil.appareils.telephone, a.accueil.appareils.telephone + a.accueil.appareils.ordinateur)}{a.accueil.appareils.integre ? `, dont ${a.accueil.appareils.integre} dans le navigateur d’une app comme Facebook` : ''})</span></strong></li>}
+            <li><span>Clics sur « Ajouter vavi à Claude » ({jours} j)</span><strong>{a.accueil?.clics ? nombre(a.accueil.clics.periode) : '—'}{a.accueil?.clics && <span className="attenue"> ({part(a.accueil.clics.periode, a.accueil.periode)} des visites)</span>}</strong></li>
             <li><span>Branchements lancés depuis Claude ({jours} j, page « Autoriser Claude » ouverte)</span><strong>{tentatives ? nombre(tentatives.ouvertes) : '—'}</strong></li>
             {tentatives && <li><span>… menés jusqu’à l’accord</span><strong>{tentatives.autorisees} <span className="attenue">({part(tentatives.autorisees, tentatives.ouvertes)}{tentatives.parUnNouveauCompte ? `, dont ${tentatives.parUnNouveauCompte} par un compte créé pour l’occasion` : ''})</span></strong></li>}
             {tentatives && <li><span>… abandonnés avant l’accord (sans compte, ou sans cliquer « Autoriser »)</span><strong>{tentatives.decrochees}</strong></li>}
@@ -81,7 +83,7 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
           <ul className="liste">{a.accueil.provenances.map((p) => <li key={p.referent}><span>{p.referent === 'direct' ? 'Accès direct ou lien sans provenance' : p.referent}</span><strong>{nombre(p.visites)}</strong></li>)}</ul>
         </div>
       )}
-      <p className="attenue">Sans les comptes administrateurs{masques ? ` (leurs ${masques} projet(s) ne sont comptés nulle part ici)` : ''}. L’usage du connecteur se compte depuis la pose de sa mesure, le 27/11 ; les visites de l’accueil, depuis le 27/11 au soir ; les branchements lancés depuis Claude, depuis le 29/11.</p>
+      <p className="attenue">Sans les comptes administrateurs{masques ? ` (leurs ${masques} projet(s) ne sont comptés nulle part ici)` : ''}. L’usage du connecteur se compte depuis la pose de sa mesure, le 27/11 ; les visites de l’accueil, depuis le 27/11 au soir ; les branchements lancés depuis Claude, depuis le 29/11 ; les clics et les appareils, depuis le 29/11 au soir. Le compte vavi se crée pendant le branchement : sans branchement, pas de compte.</p>
     </section>
   );
 }

@@ -63,9 +63,68 @@ export function laMigrationDesVisitesDeLAccueil(): string {
   ].join('\n');
 }
 
+/**
+ * CE QUE FONT LES VISITEURS DE L'ACCUEIL (Antoine, 29/11 : « 103 visites et aucun compte, est-ce que quelque chose ne
+ * fonctionne pas ? »). Avant, une visite était une page vue, sans plus : on ne savait ni combien cliquaient « Ajouter vavi
+ * à Claude » (le seul chemin vers un compte : il se crée pendant le branchement), ni s'ils venaient d'un téléphone ou
+ * du navigateur intégré d'une app (Facebook, Instagram…), où Claude.ai n'est souvent pas connecté. Toujours sans cookie
+ * ni identifiant : le geste, et ce que dit l'en-tête User-Agent, réduit à deux mots.
+ */
+export const SQL_DES_GESTES_DE_L_ACCUEIL = String.raw`
+ALTER TABLE public.vavi_visites_de_l_accueil ADD COLUMN IF NOT EXISTS geste TEXT NOT NULL DEFAULT 'visite' CHECK (geste IN ('visite', 'clic_claude'));
+ALTER TABLE public.vavi_visites_de_l_accueil ADD COLUMN IF NOT EXISTS appareil TEXT CHECK (appareil IN ('telephone', 'ordinateur'));
+ALTER TABLE public.vavi_visites_de_l_accueil ADD COLUMN IF NOT EXISTS integre BOOLEAN NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.vavi_admin_l_accueil(p_depuis DATE)
+RETURNS JSONB
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT jsonb_build_object(
+    'visites', (SELECT coalesce(jsonb_agg(jsonb_build_object('jour', s.jour, 'visites', s.n)), '[]'::jsonb)
+      FROM (SELECT v.jour, count(*) AS n FROM public.vavi_visites_de_l_accueil v WHERE v.jour >= p_depuis AND v.geste = 'visite' GROUP BY v.jour) s),
+    'clics', (SELECT coalesce(jsonb_agg(jsonb_build_object('jour', s.jour, 'visites', s.n)), '[]'::jsonb)
+      FROM (SELECT v.jour, count(*) AS n FROM public.vavi_visites_de_l_accueil v WHERE v.jour >= p_depuis AND v.geste = 'clic_claude' GROUP BY v.jour) s),
+    'appareils', (SELECT jsonb_build_object(
+        'telephone', count(*) FILTER (WHERE v.appareil = 'telephone'), 'ordinateur', count(*) FILTER (WHERE v.appareil = 'ordinateur'),
+        'integre', count(*) FILTER (WHERE v.integre))
+      FROM public.vavi_visites_de_l_accueil v WHERE v.jour >= p_depuis AND v.geste = 'visite'),
+    'provenances', (SELECT coalesce(jsonb_agg(jsonb_build_object('referent', s.referent, 'visites', s.n) ORDER BY s.n DESC), '[]'::jsonb)
+      FROM (SELECT coalesce(v.campagne, v.referent, 'direct') AS referent, count(*) AS n FROM public.vavi_visites_de_l_accueil v
+        WHERE v.jour >= p_depuis AND v.geste = 'visite' GROUP BY 1 ORDER BY 2 DESC LIMIT 8) s)
+  );
+$$;
+REVOKE ALL ON FUNCTION public.vavi_admin_l_accueil(DATE) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vavi_admin_l_accueil(DATE) TO service_role;
+NOTIFY pgrst, 'reload schema';
+`;
+
+export const CHEMIN_DE_LA_MIGRATION_DES_GESTES_DE_L_ACCUEIL = 'supabase/migrations/20261129180000_les_gestes_de_l_accueil.sql';
+
+/** PURE — le texte de la migration des gestes de l'accueil. */
+export function laMigrationDesGestesDeLAccueil(): string {
+  return [
+    '-- LES GESTES DE L\'ACCUEIL — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/administration/l-activite.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.',
+    SQL_DES_GESTES_DE_L_ACCUEIL.trim(), '',
+  ].join('\n');
+}
+
+export interface GesteDeLAccueil { readonly geste: 'visite' | 'clic_claude'; readonly appareil: 'telephone' | 'ordinateur' | null; readonly integre: boolean }
+
+/** PURE — le geste envoyé (une visite, sauf `geste: "clic_claude"`) et l'appareil, lu du User-Agent : rien d'autre n'en sort. */
+export function leGesteDeLAccueil(corps: string, userAgent: string | null): GesteDeLAccueil {
+  let geste: GesteDeLAccueil['geste'] = 'visite';
+  try { if ((JSON.parse(corps) as { geste?: unknown })?.geste === 'clic_claude') geste = 'clic_claude'; } catch { /* une visite */ }
+  const ua = userAgent ?? '';
+  return { geste, appareil: ua ? (/Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'telephone' : 'ordinateur') : null,
+    integre: /FBAN|FBAV|FB_IAB|FBIOS|Instagram|LinkedInApp|Line\/|Twitter|MicroMessenger|; wv\)/.test(ua) };
+}
+
 /** Ce que `vavi_admin_l_accueil` rend. */
 export interface LAccueilBrut {
   readonly visites: readonly { readonly jour: string; readonly visites: number }[];
+  /** Absents tant que la migration des gestes (29/11) n'est pas appliquée. */
+  readonly clics?: readonly { readonly jour: string; readonly visites: number }[];
+  readonly appareils?: { readonly telephone: number; readonly ordinateur: number; readonly integre: number };
   readonly provenances: readonly { readonly referent: string; readonly visites: number }[];
 }
 
@@ -143,7 +202,7 @@ export interface LActivite {
   readonly misesEnLigne: Mesure & { readonly enLigne: number };
   readonly visites: Mesure | null;
   /** Les visites de www.vavi.dev ; `null` : elles ne se lisent pas (migration à coller). */
-  readonly accueil: (Mesure & { readonly provenances: LAccueilBrut['provenances'] }) | null;
+  readonly accueil: (Mesure & { readonly provenances: LAccueilBrut['provenances']; readonly clics: Mesure | null; readonly appareils: LAccueilBrut['appareils'] | null }) | null;
   /** Des comptes à l'usage : part de ceux qui ont un projet, et un site en ligne. */
   readonly conversion: { readonly comptes: number; readonly avecUnProjet: number; readonly avecUnSiteEnLigne: number };
 }
@@ -204,7 +263,9 @@ export function lActivite(b: LActiviteBrute | null, comptes: readonly UnCompte[]
       rouges: mesure(builds.map((x) => ({ jour: leJour(x.jour), n: Number(x.rouges) }))).periode } : null,
     misesEnLigne: { ...mesure(projets.map((p) => ({ jour: leJour(p.en_ligne_le), n: 1 }))), enLigne: projets.filter((p) => p.en_ligne).length },
     visites: b ? mesure(b.visites.map((v) => ({ jour: leJour(v.jour), n: Number(v.visites) }))) : null,
-    accueil: accueil ? { ...mesure(accueil.visites.map((v) => ({ jour: leJour(v.jour), n: Number(v.visites) }))), provenances: accueil.provenances.map((p) => ({ referent: p.referent, visites: Number(p.visites) })) } : null,
+    accueil: accueil ? { ...mesure(accueil.visites.map((v) => ({ jour: leJour(v.jour), n: Number(v.visites) }))), provenances: accueil.provenances.map((p) => ({ referent: p.referent, visites: Number(p.visites) })),
+      clics: accueil.clics ? mesure(accueil.clics.map((v) => ({ jour: leJour(v.jour), n: Number(v.visites) }))) : null,
+      appareils: accueil.appareils ? { telephone: Number(accueil.appareils.telephone), ordinateur: Number(accueil.appareils.ordinateur), integre: Number(accueil.appareils.integre) } : null } : null,
     conversion: { comptes: gens.length, avecUnProjet: gens.filter((c) => proprietaires.has(c.id)).length, avecUnSiteEnLigne: gens.filter((c) => enLigne.has(c.id)).length },
   };
 }

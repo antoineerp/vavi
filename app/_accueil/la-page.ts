@@ -1045,6 +1045,7 @@ document.querySelectorAll('[data-copier]').forEach(function(b){
   });
 });
 try{navigator.sendBeacon('/api/audience/accueil',JSON.stringify({chemin:location.pathname,referent:document.referrer,utm:location.search}))}catch(e){}
+document.querySelectorAll('a[href^="https://claude.ai/"]').forEach(function(a){a.addEventListener('click',function(){try{navigator.sendBeacon('/api/audience/accueil',JSON.stringify({chemin:location.pathname,referent:document.referrer,utm:location.search,geste:'clic_claude'}))}catch(e){}})});
 </script>
 
 </body>
