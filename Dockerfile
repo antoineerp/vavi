@@ -23,6 +23,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap && r
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright VAVI_PLAYWRIGHT=/opt/playwright/node_modules/playwright
 RUN mkdir -p /opt/playwright && cd /opt/playwright && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.49.1 \
   && npx playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/* /root/.npm && chmod -R a+rX /ms-playwright
+# Les voix et le montage vidéo des apps (lib/capacites/la-voix.ts, le-montage.ts ; 29/11) : ffmpeg et la police des
+# bandeaux, sherpa-onnx et deux modèles de synthèse LIBRES, posés hors des dépendances de vavi (chargés par VAVI_VOIX) :
+# Kokoro multi-langue (Apache 2.0) et Piper fr_FR « upmc » (voix d'homme française ; données UPMC sous CC BY-SA 4.0).
+# Ce que seul le chinois lit est retiré.
+ENV VAVI_VOIX=/opt/voix
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core bzip2 curl ca-certificates \
+  && mkdir -p /opt/voix && cd /opt/voix && npm init -y >/dev/null && npm install --no-audit --no-fund sherpa-onnx-node@1.13.8 \
+  && curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2 | tar -xj \
+  && curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2 | tar -xj \
+  && rm -rf kokoro-multi-lang-v1_0/dict kokoro-multi-lang-v1_0/lexicon-zh.txt kokoro-multi-lang-v1_0/lexicon-gb-en.txt kokoro-multi-lang-v1_0/*-zh.fst \
+  && test -f kokoro-multi-lang-v1_0/model.onnx && test -f vits-piper-fr_FR-upmc-medium/fr_FR-upmc-medium.onnx \
+  && apt-get purge -y bzip2 curl && rm -rf /var/lib/apt/lists/* /root/.npm && chmod -R a+rX /opt/voix
 ARG VAVI_VERSION=inconnue
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 VAVI_VERSION=$VAVI_VERSION VAVI_DEPENDANCES_DES_APPS=/tmp/vavi-dependances-des-apps
 COPY --from=build /app/.next/standalone ./

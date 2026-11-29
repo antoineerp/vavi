@@ -62,7 +62,16 @@
  *
  * Un service à clé (une API payante, une plateforme de factures, un logiciel) est un connecteur, jamais une adresse.
  *
- * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS). Pendant un essai
+ * Une VOIX et une VIDÉO, faites sur le serveur de vavi (aucun tiers ne reçoit rien) : un texte dit en MP3 (fr, en, es, it,
+ * pt ; « femme » ou « homme »), et des photos des lignes, un texte par photo, cette voix, montés en MP4 (vertical pour
+ * Reels et Stories, carré, paysage). Ce qu'elles rendent se range, se joint à un courriel, s'envoie par un connecteur :
+ *
+ *   const voix = await ctx.voix.dire({ texte: 'Nouveau ce mois-ci : la tarte aux figues.', langue: 'fr', voix: 'femme' });
+ *   const film = await ctx.video.monter({ format: 'vertical', voix, nom: `promo-${p.id}.mp4`, plans: [
+ *     { image: { table: 'produits', id: p.id, colonne: 'photo' }, texte: p.nom }, { image: { table: 'produits', id: p.id, colonne: 'photo2' } }] });
+ *   await ctx.fichier.joindre('publications', pub.id, 'video', film);
+ *
+ * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS, 20 appels, 100 voix, 20 vidéos). Pendant un essai
  * (`try_agent`), seuls les GET partent : une écriture (connecteur ou web), un fichier rangé, un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
  * règles d'accès de l'app (pour le propriétaire, ou pour la personne qui a lancé le bouton) ; l'IA répond sur la clé du
  * propriétaire, dans le plafond de l'agent ; chaque geste est inscrit au journal que le propriétaire lit. Une erreur
@@ -178,9 +187,33 @@ export interface ContexteDAgent {
       readonly requete?: unknown;
     }): Promise<ReponseDUnConnecteur>;
   };
+  readonly voix: {
+    /**
+     * Le texte dit à voix haute (1 500 caractères au plus, environ 1 min 40), en MP3, par une voix libre du serveur de
+     * vavi : `langue` fr (défaut), en, es, it, pt ; `voix` « femme » (défaut) ou « homme » ; `vitesse` de 0.7 à 1.4.
+     * 100 voix par jour et par agent.
+     */
+    dire(o: { readonly texte: string; readonly langue?: string; readonly voix?: 'femme' | 'homme'; readonly vitesse?: number }): Promise<FichierRendu>;
+  };
+  readonly video: {
+    /**
+     * Un MP4 (H.264, AAC) monté sur le serveur : un plan par image (une image d'une ligne, ou ses octets), cadré pour
+     * remplir, un lent rapprochement, un fondu, `texte` en bandeau (160 caractères) ; `voix` : ce que `ctx.voix.dire`
+     * rend, ou `{ texte, langue, voix }` à dire. Sans `secondes`, les plans se partagent la voix (4 s sans voix).
+     * 30 plans, 2 minutes, 15 Mo au plus ; 20 vidéos par jour et par agent.
+     */
+    monter(o: {
+      readonly format?: 'vertical' | 'carre' | 'paysage'; readonly nom?: string;
+      readonly plans: readonly { readonly image: ImageDUneLigne | Uint8Array | ArrayBuffer | FichierFait; readonly texte?: string; readonly secondes?: number }[];
+      readonly voix?: FichierRendu | { readonly texte: string; readonly langue?: string; readonly voix?: 'femme' | 'homme'; readonly vitesse?: number } | null;
+    }): Promise<FichierRendu>;
+  };
   /** Une ligne du journal de l'agent, que le propriétaire lit. */
   journal(texte: string): void;
 }
+
+/** Un fichier que vavi a fait pour l'agent (une voix, une vidéo) : il se range (`ctx.fichier.joindre`) ou se joint tel quel. */
+export interface FichierRendu { readonly nom: string; readonly type: string; readonly contenu: Uint8Array; readonly secondes: number }
 
 /** Une image jointe à une ligne, montrée au modèle (6 au plus). */
 export interface ImageDUneLigne { readonly table: Table; readonly id: string; readonly colonne: string }

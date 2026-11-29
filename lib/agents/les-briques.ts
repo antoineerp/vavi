@@ -13,13 +13,15 @@ import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
 import { envoyer, leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
 import { envoyerLeSms, lOperateur, passerLAppel, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
-import { joindreUnePiece, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
+import { joindreUnePiece, OCTETS_D_UNE_PIECE, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
 import { HoteAutorise } from '@/lib/backend/app/les-agents';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
 import { leXmlDUneFacture } from '@/lib/vente/la-facture-d-une-app';
 import { lePdfFacturX } from '@/lib/vente/le-pdf-factur-x';
+import { direUnTexte } from '@/lib/capacites/la-voix';
+import { monterUneVideo } from '@/lib/capacites/le-montage';
 import type { Briques, Issue } from './le-protocole';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
@@ -38,6 +40,10 @@ const OCTETS_D_UNE_IMAGE = 5 * 1024 * 1024;
 const cibleDite = (c: CibleDUnePiece): string => `${c.table} ${c.id} ${c.colonne}`;
 
 const refus = (pourquoi: string): Issue<never> => ({ lu: false, pourquoi });
+
+/** Ce qu'un agent fait chaque jour, compté par canal : envois chez le fournisseur du propriétaire, voix et vidéos sur le serveur. */
+export type CanalCompte = 'courriel' | 'sms' | 'appel' | 'voix' | 'video';
+const NOMS_DES_CANAUX: Readonly<Record<CanalCompte, string>> = { courriel: 'emails', sms: 'SMS', appel: 'calls', voix: 'voices', video: 'videos' };
 
 /** PURE — les hôtes d'un agent, lus du build vert ; une entrée illisible n'ouvre rien. */
 export function lesHotesDeLAgent(texte: string | null, nom: string): string[] {
@@ -74,7 +80,9 @@ export function lesBriquesReelles(o: {
   /** Un secret du projet, ouvert ; `null` : le propriétaire ne l'a pas posé. */
   readonly secret: (nom: string) => Promise<Issue<string | null>>;
   /** Compte un envoi de ce canal ; `false` : le plafond du jour est atteint. */
-  readonly plafondDEnvoi: (canal: 'courriel' | 'sms' | 'appel') => Promise<Issue<boolean>>;
+  readonly plafondDEnvoi: (canal: CanalCompte) => Promise<Issue<boolean>>;
+  /** Le dossier des voix du serveur (`VAVI_VOIX`) ; absent : une voix se refuse, dite. */
+  readonly voix?: string;
   /** Les pièces jointes de l'app, le schéma étant celui où l'agent agit (une copie pendant un essai). */
   readonly pieces: DependancesDesPieces;
   readonly projet: string;
@@ -90,10 +98,14 @@ export function lesBriquesReelles(o: {
     const r = await ouvrirUnePiece(o.projet, o.compte, c, o.pieces);
     return r.lu ? r : refus(`fichier ${cibleDite(c)}: ${r.pourquoi}`);
   };
-  const plafond = async (canal: 'courriel' | 'sms' | 'appel'): Promise<string | null> => {
+  const plafond = async (canal: CanalCompte): Promise<string | null> => {
     const p = await o.plafondDEnvoi(canal);
     if (!p.lu) return `the database did not answer (${p.pourquoi})`;
-    return p.valeur ? null : `the daily cap of ${canal === 'courriel' ? 'emails' : canal === 'sms' ? 'SMS' : 'calls'} of this agent is reached: it sends again tomorrow`;
+    return p.valeur ? null : `the daily cap of ${NOMS_DES_CANAUX[canal]} of this agent is reached: it ${canal === 'voix' || canal === 'video' ? 'makes more' : 'sends again'} tomorrow`;
+  };
+  const dire = async (d: Parameters<Briques['voix']>[0]) => {
+    const r = await direUnTexte(d, { modeles: o.voix });
+    return r.lu ? r : refus(r.pourquoi.replace(/^voix\.dire: /, ''));
   };
   const sortie: AppelDuCourriel = o.envoi ?? ((u, i) => fetch(u, i));
   // Le relais COMME ce compte (`voie_neuve_pour`), marqué « par un agent » : ce qu'il crée ne réveille aucun agent
@@ -212,6 +224,40 @@ export function lesBriquesReelles(o: {
       let donnees: unknown;
       try { donnees = JSON.parse(r.corps); } catch { donnees = undefined; }
       return { lu: true, valeur: { ok: r.ok, statut: r.statut, corps: r.corps, ...(donnees !== undefined ? { donnees } : {}) } };
+    },
+    async voix(d) {
+      const p = await plafond('voix');
+      if (p) return refus(`voix.dire: ${p}`);
+      const r = await dire(d);
+      if (!r.lu) return refus(`voix.dire: ${r.pourquoi}`);
+      return { lu: true, valeur: { nom: `voix-${d.langue}.mp3`, type: 'audio/mpeg', contenu: Buffer.from(r.valeur.octets).toString('base64'), secondes: r.valeur.secondes } };
+    },
+    async video(d) {
+      const p = await plafond('video');
+      if (p) return refus(`video.monter: ${p}`);
+      // Les images d'abord : une photo illisible ne fait pas une vidéo à moitié.
+      const plans: { image: Uint8Array; texte: string | null; secondes: number | null }[] = [];
+      for (const [i, x] of d.plans.entries()) {
+        let image = x.image;
+        if (!(image instanceof Uint8Array)) {
+          const f = await ouvrir(image);
+          if (!f.lu) return refus(`video.plans[${i}]: ${f.pourquoi}`);
+          image = f.valeur.octets;
+        }
+        if (!natureDeLImage(null, image)) return refus(`video.plans[${i}]: the image is not a PNG, JPEG, GIF or WebP file`);
+        plans.push({ image, texte: x.texte, secondes: x.secondes });
+      }
+      let voix: Uint8Array | null = null;
+      if (d.voix instanceof Uint8Array) voix = d.voix;
+      else if (d.voix) {
+        const v = await dire(d.voix);
+        if (!v.lu) return refus(`video.voix: ${v.pourquoi}`);
+        voix = v.valeur.octets;
+      }
+      const r = await monterUneVideo({ format: d.format, plans, voix });
+      if (!r.lu) return r;
+      if (r.valeur.octets.byteLength > OCTETS_D_UNE_PIECE) return refus(`video.monter: the video weighs more than ${OCTETS_D_UNE_PIECE / 1024 / 1024} MB; fewer or shorter shots`);
+      return { lu: true, valeur: { nom: d.nom, type: 'video/mp4', contenu: Buffer.from(r.valeur.octets).toString('base64'), secondes: r.valeur.secondes } };
     },
     async comptes(nom) {
       if (o.compte !== o.proprietaire) {

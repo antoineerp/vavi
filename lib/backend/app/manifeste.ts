@@ -185,7 +185,7 @@ export const Table = z.object({
  * déclarée ici, et seulement elle, s'y appelle ; une fonction déclarée est appelée par une page, ou servie par une
  * automatisation (le SMS d'une étape, l'appel d'un déclencheur) (`controles/couverture.ts`).
  */
-export const CAPACITES = ['courriel', 'pdf', 'lecture', 'lieu', 'recherche', 'connecteur', 'sms', 'telephone', 'agenda', 'ephemeride', 'coffre', 'phototheque', 'film', 'prospects'] as const;
+export const CAPACITES = ['courriel', 'pdf', 'lecture', 'lieu', 'recherche', 'connecteur', 'sms', 'telephone', 'agenda', 'ephemeride', 'coffre', 'phototheque', 'film', 'voix', 'prospects'] as const;
 export type Capacite = (typeof CAPACITES)[number];
 /** Celles qu'une page n'appelle que derrière un compte : elles dépensent pour le propriétaire ou lisent ses documents. */
 export const CAPACITES_DERRIERE_UN_COMPTE: readonly Capacite[] = ['courriel', 'pdf', 'lecture', 'recherche', 'connecteur', 'sms', 'coffre', 'prospects'];
@@ -206,6 +206,7 @@ export const Fonctions = z.object({
   ephemeride: Capacite('une page calcule le ciel réel d’une date, d’une heure et d’un lieu : positions des astres, ascendant, maisons'),
   phototheque: Capacite('une page fait choisir des photos sur le téléphone ou l’ordinateur, et lit leur date, leur heure et leur position sans les envoyer ; une photo à garder est un champ `image`'),
   film: Capacite('une page monte des photos en vidéo légendée, sur l’appareil de la personne, qu’elle enregistre ou partage'),
+  voix: Capacite('une page fait dire un texte à voix haute, par une voix du serveur (français, anglais, espagnol, italien, portugais ; femme ou homme) : un fichier MP3 à écouter, enregistrer, ou mettre sous un film (`capacites.film.monter({ son })`) ; aucun tiers ne reçoit le texte'),
   prospects: Capacite('une page cherche des entreprises dans le registre public français (activité, lieu, effectif), chacune avec sa source ; leurs contacts viennent d’un fournisseur que le propriétaire branche (`connecteur`)'),
   coffre: Capacite('chaque organisation a son coffre de documents, où ses membres déposent, ouvrent et retirent des fichiers ; le fichier qui appartient à une ligne est un champ `fichier`'),
 });

@@ -40,8 +40,8 @@ async function laConso(base: SupabaseClient, projet: string): Promise<{ readonly
   return r.error ? { lu: false, pourquoi: r.error.message } : lireLaConso(r.data);
 }
 
-/** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur. */
-export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50, appel: 20 } as const;
+/** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur, ni le processeur du serveur (voix, vidéos). */
+export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50, appel: 20, voix: 100, video: 20 } as const;
 
 /** Les pièces jointes, lues et rangées, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
 function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDesPieces {
@@ -103,6 +103,7 @@ async function courir(o: AgentAFaireTourner): Promise<Course | { readonly raison
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       projet: o.projet,
+      ...(process.env.VAVI_VOIX ? { voix: process.env.VAVI_VOIX } : {}),
       internet: lesHotesDeLAgent(internet, o.agent.nom),
       async manifeste() {
         const f = await o.base.from('vavi_fichiers').select('contenu').eq('projet', o.projet).eq('chemin', 'app.json').maybeSingle<{ contenu: string }>();

@@ -17,6 +17,8 @@ const demander = (op, args) => new Promise((ok, non) => {
 });
 const enBase64 = (x) => typeof x === 'string' ? x : x instanceof ArrayBuffer ? Buffer.from(x).toString('base64') : ArrayBuffer.isView(x) ? Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64') : '';
 const unFichier = (f) => f && typeof f === 'object' && !('table' in f) ? { nom: f.nom, type: f.type, champ: f.champ, contenu: enBase64(f.contenu) } : f;
+const unMedia = (x) => typeof x === 'string' || x instanceof ArrayBuffer || ArrayBuffer.isView(x) ? { contenu: enBase64(x) } : unFichier(x);
+const unFichierRendu = (r) => r && typeof r.contenu === 'string' ? Object.assign({}, r, { contenu: new Uint8Array(Buffer.from(r.contenu, 'base64')) }) : r;
 const enTexte = (x) => { try { return typeof x === 'string' ? x : JSON.stringify(x); } catch { return String(x); } };
 const journal = (texte) => { demander('journal', { texte: String(texte) }).catch(() => {}); };
 for (const n of ['log', 'info', 'warn', 'error', 'debug']) console[n] = (...xs) => journal(xs.map(enTexte).join(' '));
@@ -26,6 +28,7 @@ const finir = (o) => { ecrire(o); setTimeout(() => process.exit(0), 20); };
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (morceau) => {
   tampon += morceau;
+  if (!morceau.includes('\n')) return;
   let i;
   while ((i = tampon.indexOf('\n')) >= 0) {
     const ligne = tampon.slice(0, i); tampon = tampon.slice(i + 1);
@@ -67,6 +70,10 @@ async function lancer() {
       joindre: (table, id, colonne, f) => demander('joindre', { table, id, colonne, fichier: unFichier(f) }),
     }),
     facture: Object.freeze({ electronique: (f, o) => demander('facture', { facture: f, pdf: o && o.pdf ? unFichier({ nom: 'facture.pdf', contenu: o.pdf }) : null }).then((r) => r && typeof r.pdf === 'string' ? { ...r, pdf: new Uint8Array(Buffer.from(r.pdf, 'base64')) } : r) }),
+    voix: Object.freeze({ dire: (o) => demander('voix', { texte: o && o.texte, langue: o && o.langue, voix: o && o.voix, vitesse: o && o.vitesse }).then(unFichierRendu) }),
+    video: Object.freeze({ monter: (o) => demander('video', { format: o && o.format, nom: o && o.nom,
+      plans: o && Array.isArray(o.plans) ? o.plans.map((p) => p && typeof p === 'object' ? { image: unMedia(p.image), texte: p.texte, secondes: p.secondes } : p) : o && o.plans,
+      voix: o && o.voix && typeof o.voix === 'object' && typeof o.voix.texte === 'string' ? { texte: o.voix.texte, langue: o.voix.langue, voix: o.voix.voix, vitesse: o.voix.vitesse } : o && o.voix ? unMedia(o.voix) : null }).then(unFichierRendu) }),
     web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }) }),
     journal,
   });
