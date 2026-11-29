@@ -1,8 +1,7 @@
 /**
- * L'EXPORT D'UN PROJET — ce que la personne emporte, tel quel, pour héberger son app ailleurs. Réservé aux offres payantes
- * (décision du 24/11) ; l'essai et le compte en pause ne l'ont pas (les données personnelles, elles, se téléchargent
- * toujours par « Mes données », `lib/conformite`).
- *   · `lePeutExporter` — l'offre du compte le permet-elle ?
+ * L'EXPORT D'UN PROJET — ce que la personne emporte, tel quel, pour héberger son app ailleurs. OUVERT À TOUS, offre ou
+ * non, compte en pause compris (Antoine, 29/11 : « aucun code n'est pris en otage » ; il était réservé aux offres payantes
+ * depuis le 24/11, et lu comme un verrou).
  *   · `lArchive` — le code construit (les fichiers de Claude et le cadre, octet pour octet, rien de réécrit), le SQL de la
  *     base dérivé d'app.json, le socle de vavi qu'elle appelle (le relais sous la RLS), les données, et un LISEZ-MOI qui
  *     dit honnêtement ce qui part et ce qui reste chez vavi ;
@@ -15,9 +14,6 @@
  * Docker Compose de l'ancien générateur (`lib/export/monorepo-generator.ts`), qui réécrivait les fichiers.
  */
 import { crc32, deflateRawSync } from 'node:zlib';
-import type { EtatDeLAbonnement } from '@/lib/abonnements/les-offres';
-
-export const lePeutExporter = (e: EtatDeLAbonnement): boolean => e.etat === 'actif' || e.etat === 'grace';
 
 export interface CeQuiSExporte {
   readonly nom: string;

@@ -265,7 +265,7 @@ export const EN: Readonly<Record<string, string>> = {
   'Claude peut-il casser mon site en ligne ?': 'Can Claude break my live site?',
   'Non. Claude travaille sur l\'aperçu. Le site en ligne ne change que lorsque vous cliquez sur Publier, et une version avec une erreur ne se publie pas. Vous pouvez toujours revenir à la version précédente.': 'No. Claude works on the preview. The live site only changes when you click Publish, and a version with an error is not published. You can always go back to the previous version.',
   'À qui appartiennent mon site et mes données ?': 'Who owns my site and my data?',
-  "À vous. Sur toutes les offres payantes, vous exportez le code de votre site et vos données (un Postgres standard) pour partir chez un autre hébergeur si vous le souhaitez. L'essai gratuit sert à voir l'aperçu : il ne publie ni n'exporte rien.": 'You do. On every paid plan, you export your site’s code and your data (a standard Postgres) to move to another host if you wish. The free trial is for seeing the preview: it neither publishes nor exports anything.',
+  "À vous. À tout moment, avec ou sans offre, vous exportez le code de votre site et vos données (un Postgres standard) pour partir chez un autre hébergeur. Rien n'est pris en otage.": 'You do. At any time, with or without a plan, you export your site’s code and your data (a standard Postgres) to move to another host. Nothing is held hostage.',
   'Où sont hébergées les données de mes clients ?': 'Where is my customers’ data hosted?',
   'En Europe : la base de données, les fichiers et le site.': 'In Europe: the database, the files and the site.',
   'Est-ce que vavi prend une commission sur mes ventes ?': 'Does vavi take a commission on my sales?',
@@ -330,6 +330,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Comparer honnêtement": "An honest comparison",
   "Un hébergement seul coûte quelques euros par mois. Il faut ensuite quelqu'un pour installer l'app, la base, les sauvegardes, les comptes, les courriels et les paiements, puis la réparer quand une mise à jour casse. Chez vavi, tout cela est dans le prix affiché.": "Hosting alone costs a few euros a month. Then you need someone to install the app, the database, backups, accounts, emails and payments, and to fix it when an update breaks something. With vavi, all of that is in the price shown.",
   'Mentions légales': 'Legal notice',
+  'Conditions générales': 'Terms',
+  'Sous-traitance (RGPD)': 'Data processing (GDPR)',
 };
 
 /** Les textes de la page qui se lisent pareil dans les deux langues (noms, adresses, code). */

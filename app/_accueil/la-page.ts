@@ -1001,7 +1001,7 @@ details p{margin-top:10px;color:var(--encre-douce)}
       <details><summary>Faut-il savoir coder ?</summary><p>Non. Vous parlez à Claude comme à quelqu'un qui construit pour vous. Le code existe, il vous appartient, mais vous n'avez pas à le lire.</p></details>
       <details><summary>Quel abonnement Claude me faut-il ?</summary><p>Un compte Claude suffit pour commencer : l'offre gratuite permet un connecteur personnalisé, et vavi peut être celui-là. Une offre Claude payante vous laisse plus de messages et plusieurs connecteurs. vavi, lui, est gratuit à essayer : vous voyez tout de suite si ça marche chez vous.</p></details>
       <details><summary>Claude peut-il casser mon site en ligne ?</summary><p>Non. Claude travaille sur l'aperçu. Le site en ligne ne change que lorsque vous cliquez sur Publier, et une version avec une erreur ne se publie pas. Vous pouvez toujours revenir à la version précédente.</p></details>
-      <details><summary>À qui appartiennent mon site et mes données ?</summary><p>À vous. Sur toutes les offres payantes, vous exportez le code de votre site et vos données (un Postgres standard) pour partir chez un autre hébergeur si vous le souhaitez. L'essai gratuit sert à voir l'aperçu : il ne publie ni n'exporte rien.</p></details>
+      <details><summary>À qui appartiennent mon site et mes données ?</summary><p>À vous. À tout moment, avec ou sans offre, vous exportez le code de votre site et vos données (un Postgres standard) pour partir chez un autre hébergeur. Rien n'est pris en otage.</p></details>
       <details><summary>Où sont hébergées les données de mes clients ?</summary><p>En Europe : la base de données, les fichiers et le site.</p></details>
       <details><summary>Est-ce que vavi prend une commission sur mes ventes ?</summary><p>Non. Vous payez votre abonnement vavi. Les frais de paiement sont ceux de Stripe, prélevés directement par Stripe.</p></details>
       <details><summary>Mon site sera-t-il conforme au RGPD ?</summary><p>vavi pose ce que le RGPD demande à un site : mentions légales et politique de confidentialité avec vos informations, audience mesurée sans cookie, consentement sur les formulaires, données hébergées en Europe, et un moyen pour chaque client de récupérer ou d'effacer ses données. Vous restez responsable de l'usage que vous faites de ces données.</p></details>
@@ -1030,7 +1030,7 @@ details p{margin-top:10px;color:var(--encre-douce)}
 <footer class="pied">
   <div class="enveloppe">
     <span>vavi · hébergé en Europe</span>
-    <nav aria-label="Pied de page"><a href="#prix">Prix</a><a href="#questions">Questions</a><a href="__CONSOLE__/commencer">Commencer</a><a href="__CONSOLE__/projets">Console</a><a href="__CONSOLE__/confidentialite">Confidentialité</a><a href="__CONSOLE__/mentions-legales">Mentions légales</a><a href="mailto:info@vavi.dev">Contact</a></nav>
+    <nav aria-label="Pied de page"><a href="#prix">Prix</a><a href="#questions">Questions</a><a href="__CONSOLE__/commencer">Commencer</a><a href="__CONSOLE__/projets">Console</a><a href="__CONSOLE__/confidentialite">Confidentialité</a><a href="__CONSOLE__/mentions-legales">Mentions légales</a><a href="__CONSOLE__/cgv">Conditions générales</a><a href="__CONSOLE__/sous-traitance">Sous-traitance (RGPD)</a><a href="mailto:info@vavi.dev">Contact</a></nav>
   </div>
 </footer>
 

@@ -29,7 +29,6 @@ export const ERREURS: Record<string, { fr: string; en: string }> = {
   aucune_offre: { fr: 'l’essai gratuit n’a que l’aperçu : choisissez une offre pour publier.', en: 'the free trial has the preview only: choose an offer to publish.' },
   suspendu: { fr: 'un paiement de votre abonnement manque : réglez-le pour publier.', en: 'a payment of your subscription is missing: settle it to publish.' },
   nature: { fr: 'votre offre publie des sites vitrines ; une boutique ou une app demande l’offre Boutique ou app.', en: 'your offer publishes showcase sites; a shop or an app needs the Shop or app offer.' },
-  export_reserve: { fr: 'l’export est réservé aux offres payantes.', en: 'export is for paid offers only.' },
   quota: { fr: 'votre offre a déjà tous ses projets en ligne : ajoutez-lui un projet.', en: 'your offer already has all its projects online: add a project to it.' },
   google_mal_forme: { fr: 'ce n’est pas une balise de vérification Google : collez la balise <meta> que Search Console affiche.', en: 'this is not a Google verification tag: paste the <meta> tag that Search Console shows.' },
   liaison_indisponible: { fr: 'collez d’abord votre client Google ci-dessous.', en: 'paste your Google client below first.' },
