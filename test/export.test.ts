@@ -1,27 +1,15 @@
-/** L'export : réservé aux offres payantes, le code tel quel, la base, les données, un zip que tout outil ouvre. */
+/** L'export : ouvert à tous (29/11), le code tel quel, la base, les données, un zip que tout outil ouvre. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lEtat, lEtatAvecLOffert } from '@/lib/abonnements/les-offres';
-import { CHEMIN_DE_LA_MIGRATION_DE_L_EXPORT, laMigrationDeLExport, lArchive, leZip, lePeutExporter } from '@/lib/export/l-export';
+import { CHEMIN_DE_LA_MIGRATION_DE_L_EXPORT, laMigrationDeLExport, lArchive, leZip } from '@/lib/export/l-export';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from './aides/un-postgres';
 
-const T = Date.parse('2026-11-24T12:00:00Z');
-const JOUR = 24 * 3600 * 1000;
-const ab = { offre: 'site' as const, projetsEnPlus: 0, statut: 'active', finDePeriode: new Date(T + 10 * JOUR).toISOString(), impayeDepuis: null, resilieALaFin: false };
 
 it('la migration de l’export est celle que sa source écrit', () => {
   expect(readFileSync(join(process.cwd(), CHEMIN_DE_LA_MIGRATION_DE_L_EXPORT), 'utf8')).toBe(laMigrationDeLExport());
-});
-
-it('réservé aux offres payantes : l’essai et la pause ne l’ont pas, l’offert si', () => {
-  expect(lePeutExporter(lEtat(null, T))).toBe(false);
-  expect(lePeutExporter(lEtat(ab, T))).toBe(true);
-  expect(lePeutExporter(lEtat({ ...ab, statut: 'past_due', impayeDepuis: new Date(T - 2 * JOUR).toISOString() }, T))).toBe(true);
-  expect(lePeutExporter(lEtat({ ...ab, statut: 'past_due', impayeDepuis: new Date(T - 20 * JOUR).toISOString() }, T))).toBe(false);
-  expect(lePeutExporter(lEtatAvecLOffert(lEtat(null, T), { offre: 'pro', projetsEnPlus: 0, jusquAu: new Date(T + JOUR).toISOString() }, T))).toBe(true);
 });
 
 describe('l’archive', () => {

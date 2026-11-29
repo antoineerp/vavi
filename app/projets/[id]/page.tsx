@@ -64,7 +64,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <br />{fr ? 'Vous pouvez le garder à cette adresse vavi, ou le mettre sur votre propre nom de domaine (www.votre-nom.fr).' : 'You can keep it at this vavi address, or put it on your own domain name (www.your-name.com).'}{' '}
           <Link href={`/projets/${id}/domaine`}>{fr ? 'Brancher mon nom de domaine' : 'Plug in my domain name'}</Link>
         </div>
-      ) : message && <div className="carte" role="status">{message}{q.erreur && ['aucune_offre', 'suspendu', 'nature', 'quota', 'export_reserve'].includes(q.erreur) && <> <Link href="/abonnement">{t.abonnement.titre}</Link></>}</div>}
+      ) : message && <div className="carte" role="status">{message}{q.erreur && ['aucune_offre', 'suspendu', 'nature', 'quota'].includes(q.erreur) && <> <Link href="/abonnement">{t.abonnement.titre}</Link></>}</div>}
 
       <section className="indicateurs">
         <div className={`indicateur ${etat === 'en_ligne' ? 'vert' : ''}`}><span className="indicateur-icone"><Icone nom="globe" /></span><span className="indicateur-nom">{fr ? 'Site' : 'Site'}</span>

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { laMigrationDesProjets } from '@/lib/projets/le-sql-des-projets';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from './aides/un-postgres';
 import { laCibleDns, lEtatDuCertificat, lePlanDns } from '@/lib/domaines/le-domaine';
-import { ajouterLeCertificat, flyDeLEnvironnement, lEtatChezFly } from '@/lib/domaines/les-certificats';
+import { ajouterLeCertificat, essayerFly, flyDeLEnvironnement, lEtatChezFly } from '@/lib/domaines/les-certificats';
 import { laCarte, laCarteDesDomaines } from '@/lib/domaines/les-domaines';
 import { laDecision } from '@/lib/publication/les-adresses-des-apps';
 import { laMigrationDesDomaines, laMigrationDesNoms, SQL_DES_DOMAINES } from '@/lib/domaines/le-sql-des-domaines';
@@ -49,6 +49,11 @@ describe('les certificats chez Fly', () => {
     expect(await lEtatChezFly(fly({ data: { app: { certificate: { clientStatus: 'Ready', configured: true, issued: { nodes: [{ type: 'rsa' }] } } } } }), 'h.fr')).toEqual({ lu: true, valeur: 'actif' });
     expect(await lEtatChezFly(fly({ data: { app: { certificate: null } } }), 'h.fr')).toEqual({ lu: true, valeur: 'inconnu' });
     expect(flyDeLEnvironnement({})).toBeNull();
+  });
+  it('essaie le jeton : l’app lue l’accepte, un refus ou une app absente le disent', async () => {
+    expect(await essayerFly(fly({ data: { app: { name: 'vavi' } } }))).toEqual({ lu: true, valeur: true });
+    expect((await essayerFly(fly({ data: { app: null } }))).lu).toBe(false);
+    expect((await essayerFly(fly({ errors: [{ message: 'Unauthorized' }] }))).lu).toBe(false);
   });
 });
 

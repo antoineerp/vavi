@@ -44,3 +44,10 @@ export function flyDeLEnvironnement(env: Readonly<Record<string, string | undefi
   const jeton = env.FLY_API_TOKEN?.trim();
   return jeton ? { jeton, app: env.FLY_APP_NAME?.trim() || 'vavi' } : null;
 }
+
+/** Fly accepte-t-il le jeton pour l'app ? (`/api/sante?fly=oui`, 29/11 : le domaine à soi était dit « non actif » sans
+ * qu'aucun écran ne prouve le contraire.) Lit le nom de l'app, ne change rien. */
+export async function essayerFly(f: Fly): Promise<Issue<true>> {
+  const r = await gql<{ app: { name: string } | null }>(f, 'query($app: String!) { app(name: $app) { name } }', { app: f.app });
+  return !r.lu ? r : r.valeur.app ? { lu: true, valeur: true } : { lu: false, pourquoi: `app ${f.app} introuvable chez Fly` };
+}

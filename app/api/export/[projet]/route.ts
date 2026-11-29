@@ -1,4 +1,4 @@
-/** GET /api/export/<projet> — l'archive du projet (code, base, données, fichiers déposés), pour son propriétaire, sur une offre payante. */
+/** GET /api/export/<projet> — l'archive du projet (code, base, données, fichiers déposés), pour son propriétaire, avec ou sans offre (29/11). */
 import { NextResponse, type NextRequest } from 'next/server';
 import { compteConnecte } from '@/lib/supabase/serveur';
 import { clientDeService } from '@/lib/supabase/service';
@@ -8,9 +8,7 @@ import { magasinS3 } from '@/lib/publication/le-magasin';
 import { sqlDeLaBase } from '@/lib/backend/pipeline/la-base';
 import { laMigrationDuSocle } from '@/lib/relais/le-socle-de-la-base';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
-import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
-import { abonnementsSurSupabase } from '@/lib/abonnements/sur-supabase';
-import { lArchive, leZip, lePeutExporter, OCTETS_DES_FICHIERS_EXPORTES } from '@/lib/export/l-export';
+import { lArchive, leZip, OCTETS_DES_FICHIERS_EXPORTES } from '@/lib/export/l-export';
 import { lesFichiersDeposes } from '@/app/_partage/les-fichiers-reels';
 
 export const dynamic = 'force-dynamic';
@@ -27,9 +25,6 @@ export async function GET(requete: NextRequest, { params }: { params: Promise<{ 
   const p = await projets.lire(c.utilisateur.id, id);
   if (!p.lu) return console_('erreur=panne');
   if (!p.valeur) return new NextResponse('not found', { status: 404 });
-  const e = await lEtatDuCompte({ ...abonnementsSurSupabase(base), maintenant: Date.now() }, c.utilisateur.id);
-  if (!e.lu) return console_('erreur=panne');
-  if (!lePeutExporter(e.valeur)) return console_('erreur=export_reserve');
   const f = await projets.fichiers(c.utilisateur.id, id);
   if (!f.lu) return console_('erreur=panne');
   const m = magasinS3();
