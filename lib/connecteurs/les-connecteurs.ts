@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { ACCES_PAR_DEFAUT, entetesDeLAcces, lireLAcces, type AccesDeConnecteur } from './l-acces';
-import { lireLAutorisation, type AutorisationOAuth } from './l-autorisation';
+import { FOURNISSEURS, lireLAutorisation, type AutorisationOAuth } from './l-autorisation';
 import type { OptionsSortie, ReponseSortante, SortieRefusee } from './la-sortie';
 
 type Issue<T> = { readonly ok: true; readonly valeur: T } | { readonly ok: false; readonly raison: string };
@@ -199,7 +199,7 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   // La question part ; jamais l'identité de qui la pose (ni cookie, ni jeton de l'app).
   const sortir = () => d.sortir(u.valeur, {
     hotesAutorises: [new URL(conn.baseUrl).hostname], methode,
-    entetes: { 'content-type': lu.valeur?.type ?? 'application/json', accept: 'application/json', ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
+    entetes: { 'content-type': lu.valeur?.type ?? 'application/json', accept: 'application/json', ...(conn.oauth ? FOURNISSEURS[conn.oauth.fournisseur].entetes : {}), ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
     ...(methode !== 'GET' && corps !== undefined ? { corps } : {}),
   }).catch((x: unknown) => ({ ok: false as const, raison: 'injoignable' as const, detail: String((x as Error)?.message ?? x).slice(0, 160) }));
   let r = await sortir();

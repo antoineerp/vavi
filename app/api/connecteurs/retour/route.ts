@@ -68,7 +68,7 @@ async function lAccordDUnUtilisateur(requete: Request, l: Liaison, m: ModeleOAut
   const p = await service.from('vavi_projets').select('nom').eq('id', l.projet).maybeSingle<{ nom: string | null }>();
   return laPageDeLAccord({
     langue: /^fr\b/i.test(requete.headers.get('accept-language') ?? '') ? 'fr' : 'en',
-    app: p.data?.nom ?? '', service: m.nom, boite: a.valeur.compte, courriel: l.courriel ?? null,
+    app: p.data?.nom ?? '', service: m.nom, fournisseur: FOURNISSEURS[m.fournisseur].libelle, boite: a.valeur.compte, courriel: l.courriel ?? null,
     accord: ecrireUnAccord({ liaison: l, connecteur: enSecret(connecteur.valeur) }), annuler: retourDansLApp(retour, { vavi_relie: 'annule', nom: m.nomDansLApp }),
   });
 }

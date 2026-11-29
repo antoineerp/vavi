@@ -28,12 +28,20 @@ const MOTS = {
     formes: { bearer: 'Authorization: Bearer', entete: 'En-tête nommé', basique: 'Authorization: Basic (identifiant:secret)', 'entete-et-bearer': 'En-tête nommé + Bearer' } as Record<string, string>,
     demander: (nom: string) => `Ensuite, demandez à Claude, par exemple : « Envoie chaque demande de devis à ${nom} ». Il appellera le connecteur « ${nom} ».`,
     fait: (nom: string) => `« ${nom} » est branché.`, retire: (nom: string) => `« ${nom} » est retiré.`, illisible: 'déclaration illisible : rebranchez-le',
-    comptes: 'Relier un compte', comptesAide: 'Ces logiciels ne donnent pas de clé : vous reliez votre compte sur leur page, une fois. L’accès se renouvelle tout seul ; vous pouvez le retirer ici ou dans votre compte chez eux.',
+    comptes: 'Relier un compte', comptesAide: 'Ces logiciels ne donnent pas de clé : vous reliez votre compte sur leur page, une fois. L’accès à Google se renouvelle tout seul ; Facebook, Instagram et LinkedIn le donnent pour 60 jours, puis vous cliquez « Reconnecter ». Vous pouvez le retirer ici ou dans votre compte chez eux.',
     relier: (nom: string) => `Relier ${nom}`, reconnecter: 'Reconnecter', relie: (compte: string | null) => (compte ? `relié à ${compte}` : 'compte relié'),
     aReconnecter: 'à reconnecter : l’accès a été retiré ou a expiré', bientot: (f: string) => `Collez d’abord votre client ${f} ci-dessous.`,
     client: (f: string) => `Votre client ${f}`, clientPose: 'Client posé : la page d’accord porte le nom de votre application.', clientRetirer: 'Retirer le client',
-    clientAide: (f: string) => `${f} demande que chaque application ait son propre client OAuth : c’est le nom de votre application qui s’affiche sur la page d’accord, et c’est vous qui faites vérifier l’accès par ${f} (obligatoire pour Gmail au-delà de 100 personnes ; en mode test, l’accès expire après 7 jours).`,
-    clientEtapes: 'Dans la console Google Cloud : créez un projet, activez l’API voulue (Gmail, Calendar, Sheets), réglez l’écran de consentement, puis Identifiants → Créer → ID client OAuth → Application Web, avec cette URI de redirection autorisée :',
+    clientAide: {
+      google: 'Google demande que chaque application ait son propre client OAuth : c’est le nom de votre application qui s’affiche sur la page d’accord, et c’est vous qui faites vérifier l’accès par Google (obligatoire pour Gmail au-delà de 100 personnes ; en mode test, l’accès expire après 7 jours).',
+      meta: 'Meta demande votre propre app Meta : son nom s’affiche sur la page d’accord. En mode développement, vous seul (et les personnes qui ont un rôle dans l’app) pouvez la relier : cela suffit pour publier sur votre page. Pour d’autres pages, Meta demande l’examen de l’app.',
+      linkedin: 'LinkedIn demande votre propre app LinkedIn, rattachée à la page de votre entreprise. Elle publie en votre nom ; publier au nom de la page de l’entreprise demande l’accord de LinkedIn.',
+    },
+    clientEtapes: {
+      google: 'Dans la console Google Cloud : créez un projet, activez l’API voulue (Gmail, Calendar, Sheets), réglez l’écran de consentement, puis Identifiants → Créer → ID client OAuth → Application Web, avec cette URI de redirection autorisée :',
+      meta: 'Sur developers.facebook.com : créez une app de type Entreprise, ajoutez le produit « Facebook Login for Business », et dans ses réglages ajoutez cette URI de redirection OAuth valide ; l’identifiant et la clé secrète de l’app (Paramètres → Général) sont le Client ID et le Client secret. URI :',
+      linkedin: 'Sur linkedin.com/developers : créez une app, ajoutez les produits « Sign In with LinkedIn using OpenID Connect » et « Share on LinkedIn », puis dans Auth ajoutez cette URL de redirection autorisée :',
+    },
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Garder le client', faitClient: 'Le client est gardé, chiffré.', faitClientRetire: 'Le client est retiré.',
     faitRelie: (nom: string) => `Le compte est relié : l’app et ses agents appellent « ${nom} ».`,
     parSesUtilisateurs: (n: number) => `${n} utilisateur${n > 1 ? 's' : ''} de l’app ${n > 1 ? 'ont' : 'a'} relié ${n > 1 ? 'leur' : 'son'} compte`,
@@ -52,12 +60,20 @@ const MOTS = {
     formes: { bearer: 'Authorization: Bearer', entete: 'Named header', basique: 'Authorization: Basic (id:secret)', 'entete-et-bearer': 'Named header + Bearer' } as Record<string, string>,
     demander: (nom: string) => `Then ask Claude, for instance: “Send every quote request to ${nom}”. It will call the “${nom}” connector.`,
     fait: (nom: string) => `“${nom}” is plugged in.`, retire: (nom: string) => `“${nom}” is removed.`, illisible: 'unreadable declaration: plug it in again',
-    comptes: 'Connect an account', comptesAide: 'These services give no key: you connect your account on their page, once. Access renews by itself; you can remove it here or in your account with them.',
+    comptes: 'Connect an account', comptesAide: 'These services give no key: you connect your account on their page, once. Google access renews by itself; Facebook, Instagram and LinkedIn give it for 60 days, then you click “Reconnect”. You can remove it here or in your account with them.',
     relier: (nom: string) => `Connect ${nom}`, reconnecter: 'Reconnect', relie: (compte: string | null) => (compte ? `connected to ${compte}` : 'account connected'),
     aReconnecter: 'to reconnect: access was removed or expired', bientot: (f: string) => `Paste your ${f} client below first.`,
     client: (f: string) => `Your ${f} client`, clientPose: 'Client saved: the consent page shows the name of your application.', clientRetirer: 'Remove the client',
-    clientAide: (f: string) => `${f} requires each application to have its own OAuth client: the consent page shows your application's name, and you get the access verified by ${f} (required for Gmail beyond 100 people; in test mode, access expires after 7 days).`,
-    clientEtapes: 'In the Google Cloud console: create a project, enable the API you need (Gmail, Calendar, Sheets), set up the consent screen, then Credentials → Create → OAuth client ID → Web application, with this authorised redirect URI:',
+    clientAide: {
+      google: 'Google requires each application to have its own OAuth client: the consent page shows your application\'s name, and you get the access verified by Google (required for Gmail beyond 100 people; in test mode, access expires after 7 days).',
+      meta: 'Meta requires your own Meta app: its name shows on the consent page. In development mode, only you (and people with a role on the app) can connect: enough to post on your own page. For other pages, Meta requires an app review.',
+      linkedin: 'LinkedIn requires your own LinkedIn app, attached to your company page. It posts in your name; posting as the company page needs LinkedIn’s approval.',
+    },
+    clientEtapes: {
+      google: 'In the Google Cloud console: create a project, enable the API you need (Gmail, Calendar, Sheets), set up the consent screen, then Credentials → Create → OAuth client ID → Web application, with this authorised redirect URI:',
+      meta: 'On developers.facebook.com: create a Business app, add the product “Facebook Login for Business”, and in its settings add this valid OAuth redirect URI; the App ID and App Secret (Settings → Basic) are the Client ID and Client secret. URI:',
+      linkedin: 'On linkedin.com/developers: create an app, add the products “Sign In with LinkedIn using OpenID Connect” and “Share on LinkedIn”, then in Auth add this authorised redirect URL:',
+    },
     clientId: 'Client ID', clientSecret: 'Client secret', poser: 'Save the client', faitClient: 'The client is saved, encrypted.', faitClientRetire: 'The client is removed.',
     faitRelie: (nom: string) => `The account is connected: the app and its agents call “${nom}”.`,
     parSesUtilisateurs: (n: number) => `${n} user${n > 1 ? 's' : ''} of the app connected their own account`,
@@ -143,8 +159,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {FOURNISSEURS_CONNUS.map((f) => (
           <details key={f} open={!clients.has(f)} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
             <summary style={{ cursor: 'pointer' }}><strong>{m.client(FOURNISSEURS[f].libelle)}</strong>{clients.has(f) && <span className="attenue"> · {m.clientPose}</span>}</summary>
-            <p className="attenue">{m.clientAide(FOURNISSEURS[f].libelle)}</p>
-            <p className="attenue">{m.clientEtapes} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
+            <p className="attenue">{m.clientAide[f]}</p>
+            <p className="attenue">{m.clientEtapes[f]} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
             {lesClients.get(f) && <p className="attenue">{m.redirectionUtilisee(laRedirection(lesClients.get(f)!, plateforme))}</p>}
             <form action={poserLeClient.bind(null, id, f)} autoComplete="off">
               {domaine && (

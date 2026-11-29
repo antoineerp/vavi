@@ -1,5 +1,6 @@
 /**
- * La confirmation qu'un UTILISATEUR de l'app donne avant que sa boîte soit reliée (28/11) : la page dit quelle boîte, à
+ * La confirmation qu'un UTILISATEUR de l'app donne avant que son compte soit relié (28/11) : la page dit quel compte (une
+ * boîte Gmail, une page Facebook, un profil LinkedIn : le fournisseur nommé, 29/11), à
  * quel compte, dans quelle app ; un seul bouton la garde (`/api/connecteurs/confirmer`). C'est ce qui empêche une liaison
  * commencée par quelqu'un d'autre, envoyée en lien, de relier la boîte de celui qui clique au compte d'un autre.
  */
@@ -18,23 +19,23 @@ const MOTS = {
   fr: {
     titre: (s: string) => `Relier votre ${s}`,
     question: (s: string, boite: string, courriel: string | null, app: string) =>
-      `Relier la boîte ${s} <strong>${boite}</strong> ${courriel ? `à votre compte <strong>${courriel}</strong> ` : ''}dans l’app <strong>${app}</strong> ?`,
-    explication: 'L’app pourra lire et classer vos messages, comme vous l’avez accepté chez Google. Vous pourrez retirer cet accès dans l’app, ou dans votre compte Google.',
+      `Relier le compte ${s} <strong>${boite}</strong> ${courriel ? `à votre compte <strong>${courriel}</strong> ` : ''}dans l’app <strong>${app}</strong> ?`,
+    explication: (f: string) => `L’app pourra s’en servir comme vous l’avez accepté sur la page de ${f}. Vous pourrez retirer cet accès dans l’app, ou dans votre compte ${f}.`,
     autre: 'Si ce n’est pas votre compte, ou si vous n’avez rien demandé, annulez.',
     oui: 'Relier', non: 'Annuler',
   },
   en: {
     titre: (s: string) => `Connect your ${s}`,
     question: (s: string, boite: string, courriel: string | null, app: string) =>
-      `Connect the ${s} mailbox <strong>${boite}</strong> ${courriel ? `to your account <strong>${courriel}</strong> ` : ''}in the app <strong>${app}</strong>?`,
-    explication: 'The app will be able to read and sort your messages, as you accepted with Google. You can remove this access in the app, or in your Google account.',
+      `Connect the ${s} account <strong>${boite}</strong> ${courriel ? `to your account <strong>${courriel}</strong> ` : ''}in the app <strong>${app}</strong>?`,
+    explication: (f: string) => `The app will be able to use it as you accepted on the ${f} page. You can remove this access in the app, or in your ${f} account.`,
     autre: 'If this is not your account, or you did not ask for this, cancel.',
     oui: 'Connect', non: 'Cancel',
   },
 } as const;
 
 export function laPageDeLAccord(o: {
-  readonly langue: 'fr' | 'en'; readonly app: string; readonly service: string; readonly boite: string | null; readonly courriel: string | null;
+  readonly langue: 'fr' | 'en'; readonly app: string; readonly service: string; readonly fournisseur: string; readonly boite: string | null; readonly courriel: string | null;
   readonly accord: string; readonly annuler: string;
 }): Response {
   const m = MOTS[o.langue];
@@ -46,7 +47,7 @@ button,a{font:inherit;padding:.6rem 1.2rem;border-radius:.5rem;border:1px solid 
 button{background:#111;color:#fff}a{color:#111;background:#fff}</style></head><body><main>
 <h1>${echapper(m.titre(o.service))}</h1>
 <p>${m.question(echapper(o.service), echapper(o.boite ?? '—'), o.courriel ? echapper(o.courriel) : null, echapper(o.app || 'vavi'))}</p>
-<p class="attenue">${echapper(m.explication)}</p><p class="attenue">${echapper(m.autre)}</p>
+<p class="attenue">${echapper(m.explication(o.fournisseur))}</p><p class="attenue">${echapper(m.autre)}</p>
 <form method="post" action="/api/connecteurs/confirmer"><input type="hidden" name="accord" value="${echapper(o.accord)}">
 <button type="submit">${echapper(m.oui)}</button><a href="${echapper(o.annuler)}">${echapper(m.non)}</a></form>
 </main></body></html>`;

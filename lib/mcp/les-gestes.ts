@@ -329,6 +329,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string }): Promis
       oauth_clients: secrets.lu ? FOURNISSEURS_CONNUS.filter((x) => secrets.valeur.includes(secretDuClient(x))) : 'unknown',
       how_to: {
         google_client: unReglage('client_google', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
+        meta_client: unReglage('client_meta', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
+        linkedin_client: unReglage('client_linkedin', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
         // Sortir du mode test et faire valider par Google (28/11) : le propriétaire clique, Claude prépare les textes.
         google_verification: laValidationGoogle(null, RETOUR_DE_LA_LIAISON),
       },
