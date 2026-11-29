@@ -27,6 +27,7 @@ function desBriques(): Briques & { ecrits: unknown[] } {
     },
     courriel: async (e) => { ecrits.push({ courriel: e }); return { lu: true, valeur: { envoye: true, id: 'c1' } }; },
     sms: async (s) => { ecrits.push({ sms: s }); return { lu: true, valeur: { envoye: false, id: null, simule: true } }; },
+    appel: async (v) => { ecrits.push({ appel: v }); return { lu: true, valeur: { envoye: true, id: 'CA1' } }; },
     fichier: async (c) => (c.table === 'factures' ? { lu: true, valeur: { nom: 'f.pdf', type: 'application/pdf', nature: 'pdf', texte: 'Total 120 €', image: false } }
       : { lu: false, pourquoi: `fichier ${c.table} ${c.id} ${c.colonne}: Aucune pièce jointe ici` }),
     comptes: async () => ({ lu: true, valeur: ['00000000-0000-4000-8000-000000000001'] }),

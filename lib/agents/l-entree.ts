@@ -61,6 +61,7 @@ async function lancer() {
     }),
     courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, pieces: e && Array.isArray(e.pieces) ? e.pieces.map(unFichier) : e && e.pieces }) }),
     sms: Object.freeze({ envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte }) }),
+    telephone: Object.freeze({ appeler: (e) => demander('appel', { a: e && e.a, texte: e && e.texte, langue: e && e.langue }) }),
     fichier: Object.freeze({
       lire: (table, id, colonne) => demander('fichier', { table, id, colonne }),
       joindre: (table, id, colonne, f) => demander('joindre', { table, id, colonne, fichier: unFichier(f) }),

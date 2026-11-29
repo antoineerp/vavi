@@ -54,3 +54,43 @@ export async function envoyerLeSms(appel: Appel, o: Operateur, s: Sms): Promise<
     return { lu: false, pourquoi: `twilio injoignable (${String((x as Error)?.message ?? x).slice(0, 120)})` };
   }
 }
+
+/**
+ * L'APPEL D'UNE APP (29/11) — par le même compte Twilio du propriétaire, depuis son numéro : Twilio compose le numéro et
+ * LIT le texte (voix de synthèse, `<Say>`), dans la langue dite (BCP 47, `fr-FR` par défaut). 1 000 caractères au plus.
+ */
+export const APPEL_AU_PLUS = 1000;
+export interface AppelVocal { readonly a: string; readonly texte: string; readonly langue: string }
+
+/** Ce que l'agent demande, relu ; le numéro réparé (espaces, points, tirets ôtés). PUR. */
+export function lireLAppel(corps: Record<string, unknown>): Issue<AppelVocal> {
+  const s = lireLeSms({ to: corps.to, body: corps.body });
+  if (!s.lu) return s.pourquoi.startsWith('un SMS') ? { lu: false, pourquoi: `un texte de ${APPEL_AU_PLUS} caractères au plus` } : s;
+  if (s.valeur.texte.length > APPEL_AU_PLUS) return { lu: false, pourquoi: `un texte de ${APPEL_AU_PLUS} caractères au plus` };
+  const l = typeof corps.langue === 'string' && corps.langue.trim() ? corps.langue.trim() : 'fr-FR';
+  const m = /^([a-z]{2})[-_]?([a-z]{2})?$/i.exec(l);
+  if (!m) return { lu: false, pourquoi: `« ${l.slice(0, 20)} » n’est pas une langue (fr-FR, en-GB…)` };
+  const langue = `${m[1]!.toLowerCase()}-${(m[2] ?? m[1]!).toUpperCase()}`;
+  return { lu: true, valeur: { a: s.valeur.a, texte: s.valeur.texte, langue } };
+}
+
+const enXml = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Ce que Twilio dit au décroché. PUR. */
+export const leTwiml = (v: AppelVocal): string => `<Response><Say language="${enXml(v.langue)}">${enXml(v.texte)}</Say></Response>`;
+
+export async function passerLAppel(appel: Appel, o: Operateur, v: AppelVocal): Promise<Issue<{ readonly sid: string | null }>> {
+  try {
+    const r = await appel(`https://api.twilio.com/2010-04-01/Accounts/${o.sid}/Calls.json`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${Buffer.from(`${o.sid}:${o.jeton}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ To: v.a, From: o.de, Twiml: leTwiml(v) }).toString(),
+    });
+    const corps = await r.text().catch(() => '');
+    if (!r.ok) return { lu: false, pourquoi: `twilio ${r.status} : ${corps.slice(0, 300)}` };
+    let sid: string | null = null;
+    try { sid = (JSON.parse(corps) as { sid?: string }).sid ?? null; } catch { /* corps non JSON */ }
+    return { lu: true, valeur: { sid } };
+  } catch (x) {
+    return { lu: false, pourquoi: `twilio injoignable (${String((x as Error)?.message ?? x).slice(0, 120)})` };
+  }
+}
