@@ -267,6 +267,12 @@ button.icone-seule:hover { color: var(--texte); }
 .tuile-claude strong { color: var(--accent); font-weight: 600; white-space: nowrap; }
 .tuile-claude .pouls { align-self: center; }
 .tuile-actions { display: flex; gap: 0.45rem; margin-top: auto; }
+.tuile-supprimer { margin-left: auto; position: relative; }
+.tuile-supprimer > summary { list-style: none; cursor: pointer; color: var(--gris); }
+.tuile-supprimer > summary::-webkit-details-marker { display: none; }
+.tuile-supprimer > summary:hover, .tuile-supprimer[open] > summary { color: var(--alerte); }
+.tuile-supprimer > form { position: absolute; right: 0; bottom: calc(100% + 0.4rem); z-index: 5; width: min(16rem, 80vw); display: grid; gap: 0.6rem; padding: 0.8rem; border: 1px solid var(--bord-fort); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(15, 26, 46, 0.12); }
+.tuile-supprimer > form p { margin: 0; font-size: 0.82rem; color: var(--attenue); line-height: 1.4; }
 
 /* La courbe d'une cellule. */
 .courbe { display: block; overflow: visible; }

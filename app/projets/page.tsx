@@ -17,7 +17,7 @@ import { lesVisites } from '@/lib/formulaires/sur-supabase';
 import { resumerLAudience } from '@/lib/formulaires/l-audience';
 import { retirerClaude } from './retirer-claude';
 import { deplacerLeProjet } from './[id]/gestes';
-import { laCorbeille, lesJoursRestants } from '@/lib/projets/la-corbeille';
+import { JOURS_DE_CORBEILLE, laCorbeille, lesJoursRestants } from '@/lib/projets/la-corbeille';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +29,7 @@ const MOTS = {
     traficIllisible: 'Les visites n’ont pas pu être lues ; réessayez dans un moment.',
     parc: 'État des projets', etats: { en_ligne: 'En ligne', a_publier: 'À publier', apercu: 'Aperçu seul', vide: 'Sans aperçu' } as Record<EtatDuProjet, string>,
     vosProjets: 'Vos projets', version: 'Version', semaine: 'Visites 7 j', modifie: 'Modifié', ouvrir: 'Ouvrir', voirLeSite: 'Voir le site', voirLApercu: 'Aperçu',
+    supprimer: 'Supprimer', mettreALaCorbeille: 'Mettre à la corbeille', supprimerQuoi: (n: string) => `${n} part à la corbeille et son site s’arrête. Vous pourrez le restaurer pendant ${JOURS_DE_CORBEILLE} jours, en bas de cette page.`,
     claudeTravaille: 'Claude travaille', activite: 'Activité récente', aucuneActivite: 'Rien encore.',
     evenements: { claude: 'Claude a travaillé sur', en_ligne: 'Mis en ligne :', version: 'Nouvelle version de' },
     claudeTitre: 'Claude et vavi', claudeConnecte: 'Claude se sert de vavi depuis vos conversations. Si vous le déconnectez, il perd tout accès à vos projets et devra redemander votre accord.' },
@@ -39,6 +40,7 @@ const MOTS = {
     traficIllisible: 'Visits could not be read; try again in a moment.',
     parc: 'Projects by status', etats: { en_ligne: 'Online', a_publier: 'To publish', apercu: 'Preview only', vide: 'No preview' } as Record<EtatDuProjet, string>,
     vosProjets: 'Your projects', version: 'Version', semaine: 'Visits 7 d', modifie: 'Changed', ouvrir: 'Open', voirLeSite: 'View the site', voirLApercu: 'Preview',
+    supprimer: 'Delete', mettreALaCorbeille: 'Move to the bin', supprimerQuoi: (n: string) => `${n} goes to the bin and its site stops. You can restore it for ${JOURS_DE_CORBEILLE} days, at the bottom of this page.`,
     claudeTravaille: 'Claude is working', activite: 'Recent activity', aucuneActivite: 'Nothing yet.',
     evenements: { claude: 'Claude worked on', en_ligne: 'Published:', version: 'New version of' },
     claudeTitre: 'Claude and vavi', claudeConnecte: 'Claude uses vavi from your conversations. If you disconnect it, it loses all access to your projects and will have to ask for your consent again.' },
@@ -133,6 +135,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                         <Link className="bouton petit" href={`/projets/${p.id}`}>{m.ouvrir}<Icone nom="fleche" taille={16} /></Link>
                         {p.enLigneEmpreinte ? <a className="bouton discret petit" href={adresseDeLApp(p.id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voirLeSite}</a>
                           : p.apercuEmpreinte ? <a className="bouton discret petit" href={`/projets/${p.id}/entrer`} target="_blank" rel="noreferrer"><Icone nom="oeil" taille={16} />{m.voirLApercu}</a> : null}
+                        {/* Supprimer d'ici (Antoine, 29/11) : la même corbeille de 30 jours que la page du projet, confirmée d'un second clic. */}
+                        <details className="tuile-supprimer">
+                          <summary className="bouton discret petit" title={m.supprimer} aria-label={`${m.supprimer} : ${p.nom}`}><Icone nom="corbeille" taille={16} /></summary>
+                          <form action={deplacerLeProjet.bind(null, p.id, 'corbeille')}>
+                            <p>{m.supprimerQuoi(p.nom)}</p>
+                            <button type="submit" className="danger">{m.mettreALaCorbeille}</button>
+                          </form>
+                        </details>
                       </div>
                     </div>
                   </li>
