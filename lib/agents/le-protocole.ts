@@ -10,7 +10,7 @@
  * Neuf dans vavi (Antoine, 26/11, « Quatre briques, Claude écrit l'agent »).
  */
 import { lireLEnvoi, PIECES_D_UN_COURRIEL, type Envoi, type FichierJoint } from '@/lib/capacites/le-courriel';
-import { lireLeSms, type Sms } from '@/lib/capacites/le-sms';
+import { lireLAppel, lireLeSms, type AppelVocal, type Sms } from '@/lib/capacites/le-sms';
 import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
@@ -35,6 +35,8 @@ export interface Briques {
   /** Range un fichier fait par l'agent (un PDF) dans le champ `fichier` d'une ligne, sous les règles d'accès (29/11). */
   joindre(c: CibleDUnePiece, f: { readonly nom: string; readonly type: string; readonly octets: Uint8Array }): Promise<Issue<FichierJoindu>>;
   sms(s: Sms): Promise<Issue<EnvoiFait>>;
+  /** Un appel téléphonique depuis le numéro Twilio du propriétaire, qui lit le texte au décroché (29/11). */
+  appel(v: AppelVocal): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
@@ -182,7 +184,7 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
     }
     case 'courriel':
     case 'sms': {
-      if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails or SMS per run`);
+      if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails, SMS or calls per run`);
       const lu = op === 'courriel' ? lireLEnvoi({ to: a.a, subject: a.sujet, text: a.texte }) : lireLeSms({ to: a.a, body: a.texte });
       if (!lu.lu) return refus(`${op}.envoyer: ${lu.pourquoi}`);
       const brutes = op === 'sms' || a.pieces === undefined || a.pieces === null ? [] : Array.isArray(a.pieces) ? a.pieces : null;
@@ -200,6 +202,14 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const qui = op === 'courriel' ? (lu.valeur as Envoi).a.join(', ') : (lu.valeur as Sms).a;
       // Chaque envoi au journal : le propriétaire voit à qui son agent a écrit.
       inscrire(c, `${op} → ${qui.slice(0, 200)}${pieces.length ? ` (${pieces.length} file${pieces.length > 1 ? 's' : ''})` : ''} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
+      return r;
+    }
+    case 'appel': {
+      if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails, SMS or calls per run`);
+      const lu = lireLAppel({ to: a.a, body: a.texte, langue: a.langue });
+      if (!lu.lu) return refus(`telephone.appeler: ${lu.pourquoi}`);
+      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : await b.appel(lu.valeur);
+      inscrire(c, `appel → ${lu.valeur.a} (${lu.valeur.langue}, ${lu.valeur.texte.length} characters read) : ${r.lu ? (r.valeur.simule ? 'not called (try)' : 'called') : r.pourquoi}`);
       return r;
     }
     case 'fichier': {

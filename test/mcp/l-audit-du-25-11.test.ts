@@ -60,12 +60,15 @@ describe('l’audit du 25/11', () => {
     const r = await creer({ ...NOTES, fonctions: { pdf: true, connecteur: true } });
     expect(r.not_available_yet).toMatch(/pdf: .*build it yourself.*jspdf/);
     expect(r.not_available_yet).not.toMatch(/pdf[^.]*not available yet/);
-    expect(ceQueClaudeEnFait(['telephone'])).toMatch(/telephone: needs a secret key/);
+    // 29/11 : le téléphone n'attend plus vavi pour appeler (un agent, ctx.telephone.appeler) ; une fonction inconnue attend encore.
+    expect(ceQueClaudeEnFait(['telephone'])).toMatch(/telephone: .*build it yourself.*ctx\.telephone\.appeler/);
+    expect(ceQueClaudeEnFait(['inconnue'])).toMatch(/inconnue: needs a secret key/);
     // Le connecteur est servi depuis le 25/11 (Connecteurs de la console, `/api/external/<projet>/call`).
     expect(r.not_available_yet).not.toMatch(/connecteur/);
     const ressource = laRessourceDesCapacites([], lesFonctionsAFaireDansLaPage(FONCTIONS_PAS_ENCORE_SERVIES));
     expect(ressource).not.toMatch(/Do not promise them/);
-    expect(ressource).toMatch(/Waiting for vavi.*telephone/);
+    expect(ressource).toMatch(/- telephone: .*ctx\.telephone\.appeler/);
+    expect(laRessourceDesCapacites([], lesFonctionsAFaireDansLaPage(['inconnue']))).toMatch(/Waiting for vavi.*inconnue/);
   });
 
   it('chaque paquet nommé pour le faire dans la page est dans le gabarit', () => {

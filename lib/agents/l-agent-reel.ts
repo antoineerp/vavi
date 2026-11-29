@@ -31,7 +31,7 @@ export interface AgentAFaireTourner {
 }
 
 /** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur. */
-export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50 } as const;
+export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50, appel: 20 } as const;
 
 /** Les pièces jointes, lues et rangées, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
 function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDesPieces {

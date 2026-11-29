@@ -12,7 +12,7 @@ import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
 import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_IA, type Appel } from '@/lib/capacites/l-ia';
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
 import { envoyer, leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
-import { envoyerLeSms, lOperateur, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
+import { envoyerLeSms, lOperateur, passerLAppel, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
 import { joindreUnePiece, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
@@ -71,7 +71,7 @@ export function lesBriquesReelles(o: {
   /** Un secret du projet, ouvert ; `null` : le propriétaire ne l'a pas posé. */
   readonly secret: (nom: string) => Promise<Issue<string | null>>;
   /** Compte un envoi de ce canal ; `false` : le plafond du jour est atteint. */
-  readonly plafondDEnvoi: (canal: 'courriel' | 'sms') => Promise<Issue<boolean>>;
+  readonly plafondDEnvoi: (canal: 'courriel' | 'sms' | 'appel') => Promise<Issue<boolean>>;
   /** Les pièces jointes de l'app, le schéma étant celui où l'agent agit (une copie pendant un essai). */
   readonly pieces: DependancesDesPieces;
   readonly projet: string;
@@ -87,10 +87,10 @@ export function lesBriquesReelles(o: {
     const r = await ouvrirUnePiece(o.projet, o.compte, c, o.pieces);
     return r.lu ? r : refus(`fichier ${cibleDite(c)}: ${r.pourquoi}`);
   };
-  const plafond = async (canal: 'courriel' | 'sms'): Promise<string | null> => {
+  const plafond = async (canal: 'courriel' | 'sms' | 'appel'): Promise<string | null> => {
     const p = await o.plafondDEnvoi(canal);
     if (!p.lu) return `the database did not answer (${p.pourquoi})`;
-    return p.valeur ? null : `the daily cap of ${canal === 'courriel' ? 'emails' : 'SMS'} of this agent is reached: it sends again tomorrow`;
+    return p.valeur ? null : `the daily cap of ${canal === 'courriel' ? 'emails' : canal === 'sms' ? 'SMS' : 'calls'} of this agent is reached: it sends again tomorrow`;
   };
   const sortie: AppelDuCourriel = o.envoi ?? ((u, i) => fetch(u, i));
   // Le relais COMME ce compte (`voie_neuve_pour`), marqué « par un agent » : ce qu'il crée ne réveille aucun agent
@@ -158,6 +158,15 @@ export function lesBriquesReelles(o: {
       if (p) return refus(`sms: ${p}`);
       const r = await envoyerLeSms(sortie, op.valeur, s);
       return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`sms: ${r.pourquoi}`);
+    },
+    async appel(v) {
+      const op = await lOperateur(o.secret);
+      if (!op.lu) return refus(`telephone: ${op.pourquoi}`);
+      if (!op.valeur) return refus(`telephone: calls are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys), the number being one of their Twilio account able to call`);
+      const p = await plafond('appel');
+      if (p) return refus(`telephone: ${p}`);
+      const r = await passerLAppel(sortie, op.valeur, v);
+      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`telephone: ${r.pourquoi}`);
     },
     async joindre(c, f) {
       const r = await joindreUnePiece(o.projet, o.compte, c, f, o.pieces);

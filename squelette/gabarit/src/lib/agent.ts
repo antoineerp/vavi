@@ -96,6 +96,14 @@ export interface ContexteDAgent {
     /** Par le compte Twilio du propriétaire ; numéro international (+33…), 1 600 caractères au plus. */
     envoyer(e: { readonly a: string; readonly texte: string }): Promise<EnvoiFait>;
   };
+  readonly telephone: {
+    /**
+     * Appelle un numéro (+33…) depuis le numéro Twilio du propriétaire et LIT le texte au décroché (voix de synthèse),
+     * 1 000 caractères au plus ; `langue` : fr-FR par défaut (en-GB, es-ES…). 20 appels par jour et par agent. Pendant un
+     * essai, personne n'est appelé (`simule`).
+     */
+    appeler(e: { readonly a: string; readonly texte: string; readonly langue?: string }): Promise<EnvoiFait>;
+  };
   readonly fichier: {
     /** Le fichier joint à une ligne (un champ `fichier` ou `image`) que ce compte voit. */
     lire(table: Table, id: string, colonne: string): Promise<FichierLu>;
