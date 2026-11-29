@@ -3,6 +3,7 @@
  * POST : un message JSON-RPC ou un lot (`lib/mcp/le-serveur.ts`). La porte : un jeton d'accès de vavi (`lib/mcp/la-porte.ts`).
  */
 import { passerLaPorte } from '@/lib/mcp/la-porte';
+import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { servirLeMcp } from '@/lib/mcp/le-serveur';
 import { etatDeLAccesReel, leContexteReel } from '@/lib/mcp/le-contexte-reel';
 import { estRevoque } from '@/lib/mcp/l-etat-de-l-acces';
@@ -41,6 +42,14 @@ export async function POST(requete: Request) {
   return Response.json(r, { headers: { 'cache-control': 'no-store' } });
 }
 
-export function GET() {
+/**
+ * GET : un client MCP n'en fait rien (405). Une PERSONNE qui clique l'adresse du connecteur (un message de forum, un
+ * courriel) tombait sur une page vide ; son navigateur demande du HTML : elle va à « Brancher vavi dans Claude ».
+ */
+export function GET(requete: Request) {
+  const accepte = requete.headers.get('accept') ?? '';
+  if (accepte.includes('text/html') && !accepte.includes('text/event-stream')) {
+    return new Response(null, { status: 303, headers: { Location: new URL('/commencer', adresseDeLaPlateforme()).toString(), 'cache-control': 'no-store' } });
+  }
   return new Response(null, { status: 405, headers: { Allow: 'POST' } });
 }

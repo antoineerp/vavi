@@ -4,6 +4,7 @@ import type { DependancesDeLAdministration } from './les-gestes';
 import type { LeTableauBrut, UnCompte } from './le-tableau';
 import type { LePremierSiteBrut } from './le-premier-site';
 import type { LAccueilBrut, LActiviteBrute } from './l-activite';
+import type { LesTentativesBrutes } from './les-tentatives-du-connecteur';
 
 type Base = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'>;
 type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
@@ -11,7 +12,7 @@ type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false
 const dit = (r: { error: { message: string } | null }): string | null => r.error?.message ?? null;
 
 export function administrationSurSupabase(base: Base, admin: string):
-  Omit<DependancesDeLAdministration, 'admin' | 'cle' | 'stripe' | 'maintenant'> & { leTableauBrut(depuis: string): Promise<Issue<LeTableauBrut>>; lePremierSiteBrut(): Promise<Issue<LePremierSiteBrut>>; lActiviteBrute(depuis: string): Promise<Issue<LActiviteBrute>>; lAccueilBrut(depuis: string): Promise<Issue<LAccueilBrut>>; lesComptes(): Promise<Issue<readonly UnCompte[]>> } {
+  Omit<DependancesDeLAdministration, 'admin' | 'cle' | 'stripe' | 'maintenant'> & { leTableauBrut(depuis: string): Promise<Issue<LeTableauBrut>>; lePremierSiteBrut(): Promise<Issue<LePremierSiteBrut>>; lActiviteBrute(depuis: string): Promise<Issue<LActiviteBrute>>; lAccueilBrut(depuis: string): Promise<Issue<LAccueilBrut>>; lesTentativesBrutes(depuis: string): Promise<Issue<LesTentativesBrutes>>; lesComptes(): Promise<Issue<readonly UnCompte[]>> } {
   return {
     async leTableauBrut(depuis) {
       const r = await base.rpc('vavi_admin_le_tableau', { p_depuis: depuis });
@@ -28,6 +29,10 @@ export function administrationSurSupabase(base: Base, admin: string):
     async lAccueilBrut(depuis) {
       const r = await base.rpc('vavi_admin_l_accueil', { p_depuis: depuis.slice(0, 10) });
       return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data as LAccueilBrut };
+    },
+    async lesTentativesBrutes(depuis) {
+      const r = await base.rpc('vavi_admin_les_tentatives', { p_depuis: depuis.slice(0, 10) });
+      return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data as LesTentativesBrutes };
     },
     async lesComptes() {
       const comptes: UnCompte[] = [];
@@ -77,4 +82,11 @@ export function administrationSurSupabase(base: Base, admin: string):
  * une visite qui ne s'écrit pas ne gêne jamais la page. */
 export async function noterUneVisiteDeLAccueil(base: Pick<SupabaseClient, 'from'>, v: { readonly chemin: string; readonly referent: string | null; readonly campagne: string | null }): Promise<void> {
   await base.from('vavi_visites_de_l_accueil').insert({ chemin: v.chemin, referent: v.referent, campagne: v.campagne });
+}
+
+/** Une tentative de brancher vavi dans Claude (`SQL_DES_TENTATIVES`) : `compte` null à l'ouverture de « Autoriser Claude »,
+ * le compte à l'accord. Jamais d'erreur rendue : une mesure qui ne s'écrit pas ne gêne jamais l'autorisation. */
+export async function noterUneTentative(base: Pick<SupabaseClient, 'rpc'>, empreinte: string, compte: string | null): Promise<void> {
+  const r = await base.rpc('vavi_noter_une_tentative', { p_empreinte: empreinte, p_compte: compte });
+  if (r.error) console.error(`[tentatives] non notée : ${r.error.message}`);
 }

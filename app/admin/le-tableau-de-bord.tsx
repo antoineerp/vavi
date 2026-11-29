@@ -5,6 +5,7 @@
  */
 import { Aire, Courbe } from '@/app/_partage/les-graphiques';
 import type { LActivite, Mesure } from '@/lib/administration/l-activite';
+import type { LesTentatives } from '@/lib/administration/les-tentatives-du-connecteur';
 
 const nombre = (n: number) => n.toLocaleString('fr-FR');
 const part = (n: number, sur: number) => (sur ? `${Math.round((n / sur) * 100)} %` : '—');
@@ -22,12 +23,14 @@ function Tuile({ titre, chiffre, detail, serie, jours }: { readonly titre: strin
 
 const enCourbe = (m: Mesure, jours: readonly string[]) => m.serie.map((visites, i) => ({ jour: jours[i]!, visites }));
 
-export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migration }: {
+export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migration, tentatives }: {
   readonly a: LActivite; readonly jours: number; readonly revenu: string; readonly abonnes: number; readonly essais: number;
   /** Les projets des comptes administrateurs, hors du tableau de bord. */
   readonly masques: number;
   /** La raison pour laquelle l'usage du connecteur ne se lit pas (migration à coller) ; `null` : il se lit. */
   readonly migration: string | null;
+  /** Les tentatives de brancher vavi dans Claude ; `null` : elles ne se lisent pas (migration du 29/11 pas encore appliquée). */
+  readonly tentatives: LesTentatives | null;
 }) {
   const j = a.jours;
   const tauxDeRefus = a.appels && a.appels.periode ? ` · ${part(a.appels.refus, a.appels.periode)} refusés` : '';
@@ -53,10 +56,14 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
       </div>
 
       <div className="grille-deux">
-        <div className="carte"><h3>Du compte au site en ligne</h3>
+        <div className="carte"><h3>De la visite au site en ligne</h3>
           <ul className="liste">
             {a.accueil && <li><span>Visites de l’accueil ({jours} j)</span><strong>{nombre(a.accueil.periode)}</strong></li>}
-            {a.accueil && <li><span>Inscrits ({jours} j)</span><strong>{a.inscrits.periode} <span className="attenue">({part(a.inscrits.periode, a.accueil.periode)} des visites)</span></strong></li>}
+            <li><span>Branchements lancés depuis Claude ({jours} j, page « Autoriser Claude » ouverte)</span><strong>{tentatives ? nombre(tentatives.ouvertes) : '—'}</strong></li>
+            {tentatives && <li><span>… menés jusqu’à l’accord</span><strong>{tentatives.autorisees} <span className="attenue">({part(tentatives.autorisees, tentatives.ouvertes)}{tentatives.parUnNouveauCompte ? `, dont ${tentatives.parUnNouveauCompte} par un compte créé pour l’occasion` : ''})</span></strong></li>}
+            {tentatives && <li><span>… abandonnés avant l’accord (sans compte, ou sans cliquer « Autoriser »)</span><strong>{tentatives.decrochees}</strong></li>}
+            <li><span>Inscrits ({jours} j)</span><strong>{a.inscrits.periode}{a.accueil && <span className="attenue"> ({part(a.inscrits.periode, a.accueil.periode)} des visites)</span>}</strong></li>
+            <li><span>Comptes qui ont appelé vavi depuis Claude ({jours} j)</span><strong>{a.actifs ? a.actifs.periode : '—'}</strong></li>
             <li><span>Comptes</span><strong>{a.conversion.comptes}</strong></li>
             <li><span>Avec au moins un projet</span><strong>{a.conversion.avecUnProjet} <span className="attenue">({part(a.conversion.avecUnProjet, a.conversion.comptes)})</span></strong></li>
             <li><span>Avec un site en ligne</span><strong>{a.conversion.avecUnSiteEnLigne} <span className="attenue">({part(a.conversion.avecUnSiteEnLigne, a.conversion.comptes)})</span></strong></li>
@@ -74,7 +81,7 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
           <ul className="liste">{a.accueil.provenances.map((p) => <li key={p.referent}><span>{p.referent === 'direct' ? 'Accès direct ou lien sans provenance' : p.referent}</span><strong>{nombre(p.visites)}</strong></li>)}</ul>
         </div>
       )}
-      <p className="attenue">Sans les comptes administrateurs{masques ? ` (leurs ${masques} projet(s) ne sont comptés nulle part ici)` : ''}. L’usage du connecteur se compte depuis la pose de sa mesure, le 27/11 ; les visites de l’accueil, depuis le 27/11 au soir.</p>
+      <p className="attenue">Sans les comptes administrateurs{masques ? ` (leurs ${masques} projet(s) ne sont comptés nulle part ici)` : ''}. L’usage du connecteur se compte depuis la pose de sa mesure, le 27/11 ; les visites de l’accueil, depuis le 27/11 au soir ; les branchements lancés depuis Claude, depuis le 29/11.</p>
     </section>
   );
 }

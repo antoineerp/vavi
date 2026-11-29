@@ -5,6 +5,9 @@
 import { autoriser } from '@/lib/mcp/l-autorisation';
 import { compteDeLaSession } from '@/lib/mcp/le-contexte-reel';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
+import { lEmpreinteDeLaTentative } from '@/lib/administration/les-tentatives-du-connecteur';
+import { noterUneTentative } from '@/lib/administration/sur-supabase';
+import { clientDeService } from '@/lib/supabase/service';
 import { lAdresseDuClient, LIMITES, tropDAppels, uneFenetre } from '@/lib/mcp/les-limites';
 
 const FENETRE = uneFenetre(LIMITES.autoriser);
@@ -19,5 +22,8 @@ export async function POST(requete: Request) {
   const r = await autoriser(corps, { compteDeLaSession });
   if (!r.lu) return Response.json({ error: r.pourquoi }, { status: 403 });
   console.log(`[MCP] Claude autorisé sur le compte ${r.valeur.compte.slice(0, 8)}`);
+  const o = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;
+  const empreinte = lEmpreinteDeLaTentative(o.client_id, o.code_challenge);
+  if (empreinte) await noterUneTentative(clientDeService(), empreinte, r.valeur.compte).catch(() => undefined);
   return Response.json({ redirection: r.valeur.redirection });
 }
