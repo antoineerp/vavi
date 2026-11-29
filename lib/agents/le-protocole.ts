@@ -16,6 +16,7 @@ import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
 import { lireLaDemandeDeVoix, type DemandeDeVoix } from '@/lib/capacites/la-voix';
 import { leFormat, PLANS_AU_PLUS, TEXTE_PAR_PLAN, type FormatDeVideo } from '@/lib/capacites/le-montage';
+import { lireLaPreparation, type Preparation } from '@/lib/demarchage/la-file-a-valider';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -33,12 +34,14 @@ export interface Briques {
    * Par le fournisseur du propriétaire (jamais appelé pendant un essai : le protocole rend `simule`), avec ses pièces : le
    * fichier d'une ligne que ce compte voit, ou un fichier fait par l'agent (un PDF), en base64.
    */
-  courriel(e: Envoi, pieces: readonly PieceDUnCourriel[]): Promise<Issue<EnvoiFait>>;
+  courriel(e: Envoi, pieces: readonly PieceDUnCourriel[], service: boolean): Promise<Issue<EnvoiFait>>;
+  /** Un message rangé dans la file « À valider » de la console : le propriétaire le relit et l'envoie (29/11). */
+  preparer(p: Preparation): Promise<Issue<string>>;
   /** Range un fichier fait par l'agent (un PDF) dans le champ `fichier` d'une ligne, sous les règles d'accès (29/11). */
   joindre(c: CibleDUnePiece, f: { readonly nom: string; readonly type: string; readonly octets: Uint8Array }): Promise<Issue<FichierJoindu>>;
-  sms(s: Sms): Promise<Issue<EnvoiFait>>;
+  sms(s: Sms, service: boolean): Promise<Issue<EnvoiFait>>;
   /** Un appel téléphonique depuis le numéro Twilio du propriétaire, qui lit le texte au décroché (29/11). */
-  appel(v: AppelVocal): Promise<Issue<EnvoiFait>>;
+  appel(v: AppelVocal, service: boolean): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
@@ -76,8 +79,13 @@ export interface DemandeAuWeb {
  */
 export const ENTETES_PERMIS = new Set(['accept', 'accept-language', 'content-type', 'if-none-match', 'if-modified-since']);
 
+/** Un message préparé : il attend le propriétaire dans la console (« À valider »). */
+export interface MessagePrepare { readonly a_valider: true; readonly id: string | null; readonly simule?: true }
+
 export interface EnvoiFait {
   readonly envoye: boolean; readonly id: string | null;
+  /** Les adresses de la liste d'opposition de l'app, à qui rien n'est parti (29/11). */
+  readonly opposees?: readonly string[];
   /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
 }
@@ -217,7 +225,9 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
         if (!f.lu) return refus(`courriel.pieces: ${f.pourquoi}`);
         pieces.push({ fichier: f.valeur });
       }
-      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : op === 'courriel' ? await b.courriel(lu.valeur as Envoi, pieces) : await b.sms(lu.valeur as Sms);
+      // Un service rendu (une facture, une confirmation) : ni lien de désinscription ni liste d'opposition (`lib/demarchage`).
+      const service = a.service === true;
+      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : op === 'courriel' ? await b.courriel(lu.valeur as Envoi, pieces, service) : await b.sms(lu.valeur as Sms, service);
       const qui = op === 'courriel' ? (lu.valeur as Envoi).a.join(', ') : (lu.valeur as Sms).a;
       // Chaque envoi au journal : le propriétaire voit à qui son agent a écrit.
       inscrire(c, `${op} → ${qui.slice(0, 200)}${pieces.length ? ` (${pieces.length} file${pieces.length > 1 ? 's' : ''})` : ''} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
@@ -227,8 +237,18 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails, SMS or calls per run`);
       const lu = lireLAppel({ to: a.a, body: a.texte, langue: a.langue });
       if (!lu.lu) return refus(`telephone.appeler: ${lu.pourquoi}`);
-      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : await b.appel(lu.valeur);
+      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : await b.appel(lu.valeur, a.service === true);
       inscrire(c, `appel → ${lu.valeur.a} (${lu.valeur.langue}, ${lu.valeur.texte.length} characters read) : ${r.lu ? (r.valeur.simule ? 'not called (try)' : 'called') : r.pourquoi}`);
+      return r;
+    }
+    case 'preparer_courriel':
+    case 'preparer_sms': {
+      if (++c.envois > BORNES.envois) return refus(`an agent prepares or sends at most ${BORNES.envois} messages per run`);
+      const canal = op === 'preparer_courriel' ? 'courriel' : 'sms';
+      const p = lireLaPreparation(canal, a);
+      if (!p.lu) return p;
+      const r: Issue<MessagePrepare> = c.essai ? { lu: true, valeur: { a_valider: true, id: null, simule: true } } : await b.preparer(p.valeur).then((x) => (x.lu ? { lu: true as const, valeur: { a_valider: true as const, id: x.valeur } } : x));
+      inscrire(c, `${canal} prepared for ${p.valeur.a.slice(0, 120)} : ${r.lu ? (r.valeur.simule ? 'not stored (try)' : 'waits in « À valider »') : r.pourquoi}`);
       return r;
     }
     case 'fichier': {

@@ -70,9 +70,13 @@ const TOUTES = {
       lu(await appelerLaPlateforme<{ readonly data: T }>('ai/<projet>/complete', o), (d) => d.data),
   },
   courriel: {
-    /** Envoie un message par l'expéditeur du propriétaire ; sans expéditeur configuré, un refus le dit. */
-    envoyer: (o: { readonly a: string; readonly sujet: string; readonly texte: string }) =>
-      appelerLaPlateforme<{ readonly id?: string }>('mail/<projet>/send', { to: o.a, subject: o.sujet, text: o.texte }),
+    /**
+     * Envoie un message par l'expéditeur du propriétaire ; sans expéditeur configuré, un refus le dit. Un message qui
+     * n'est pas un `service` rendu (une confirmation, une réponse à la personne qui écrit) est du démarchage : vavi
+     * l'envoie à chacun avec son lien « ne plus recevoir », et jamais à une adresse qui l'a demandé (`opposees`).
+     */
+    envoyer: (o: { readonly a: string | readonly string[]; readonly sujet: string; readonly texte: string; readonly service?: boolean }) =>
+      appelerLaPlateforme<{ readonly id?: string; readonly opposees?: readonly string[] }>('mail/<projet>/send', { to: o.a, subject: o.sujet, text: o.texte, service: o.service === true }),
   },
   pdf: {
     /**
@@ -137,7 +141,7 @@ const TOUTES = {
   },
   sms: {
     /** Envoie un SMS au numéro donné, au format international, par le compte d'opérateur du propriétaire. */
-    envoyer: (o: { readonly a: string; readonly texte: string }) => appelerLaPlateforme<{ readonly sid?: string }>('sms/<projet>/send', { to: o.a, body: o.texte }),
+    envoyer: (o: { readonly a: string; readonly texte: string; readonly service?: boolean }) => appelerLaPlateforme<{ readonly sid?: string }>('sms/<projet>/send', { to: o.a, body: o.texte, service: o.service === true }),
   },
   telephone: {
     /** Le numéro qui répond pour l'app, au format international, à montrer pour être appelé ; aucun branché, un refus le dit. */
