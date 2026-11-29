@@ -32,7 +32,7 @@ export function leMenu(langue: Langue, o: { readonly vend: boolean; readonly com
   const e = (xs: readonly Ecran[]) => xs.map((ecran) => ({ ecran, nom: n[ecran] }));
   return [
     { titre: langue === 'fr' ? 'Projet' : 'Project', ecrans: e(['', 'gerer', 'recette', 'referencement', 'versions']) },
-    { titre: langue === 'fr' ? 'Activité' : 'Activity', ecrans: e(['resultats', ...(o.planning ? ['planning' as const] : []), ...(o.calendriers ? ['calendriers' as const] : []), 'donnees', ...(o.agents ? ['agents' as const] : []), ...(o.demarchage ? ['a-valider' as const] : []), ...(o.comptes ? ['utilisateurs' as const] : []), 'messages', 'visites', ...(o.vend ? ['paiements' as const] : [])]) },
+    { titre: langue === 'fr' ? 'Activité' : 'Activity', ecrans: e(['resultats', 'plan', ...(o.planning ? ['planning' as const] : []), ...(o.calendriers ? ['calendriers' as const] : []), 'donnees', ...(o.agents ? ['agents' as const] : []), ...(o.demarchage ? ['a-valider' as const] : []), ...(o.comptes ? ['utilisateurs' as const] : []), 'messages', 'visites', ...(o.vend ? ['paiements' as const] : [])]) },
     { titre: langue === 'fr' ? 'Réglages' : 'Settings', ecrans: e(['domaine', 'fonctions', ...(o.donnees ? ['regles' as const] : []), 'confidentialite']) },
     { titre: langue === 'fr' ? 'Pour les développeurs' : 'For developers', ecrans: e(['connecteurs', 'secrets']) },
   ];

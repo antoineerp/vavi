@@ -10,6 +10,7 @@
  *   - on ne publie que le build vert de l'arbre courant.
  * Les dépendances (base, magasin, build) sont passées : les essais jouent les gestes sans réseau.
  */
+import { LE_PLAN_PAS_A_PAS } from '@/lib/resultats/le-plan';
 import { laConsoleDuProjet, laValidationGoogle, unReglage } from '@/lib/consignes/la-console';
 import { FOURNISSEURS_CONNUS, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
 import { lAdresseDeLApp } from '@/lib/publication/les-adresses-des-apps';
@@ -333,6 +334,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string }): Promis
         linkedin_client: unReglage('client_linkedin', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
         // Sortir du mode test et faire valider par Google (28/11) : le propriétaire clique, Claude prépare les textes.
         google_verification: laValidationGoogle(null, RETOUR_DE_LA_LIAISON),
+        // Être le directeur marketing et commercial de l'app (29/11) : l'entretien, src/plan.json, les agents qui le font.
+        marketing_plan: LE_PLAN_PAS_A_PAS,
       },
     },
     work_session: ch ? { id: ch.id, intention: ch.intention, opened_at: ch.ouvertLe, last_change_at: ch.dernierGesteLe, changes: ch.gestes, done: ch.fait, remaining: ch.reste,
