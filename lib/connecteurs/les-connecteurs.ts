@@ -8,6 +8,7 @@
  * passée par la page serait un SSRF offert avec la clé du propriétaire en prime. L'appel sort par la porte (`la-sortie`),
  * vers l'hôte déclaré seul.
  */
+import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { ACCES_PAR_DEFAUT, entetesDeLAcces, lireLAcces, type AccesDeConnecteur } from './l-acces';
 import { lireLAutorisation, type AutorisationOAuth } from './l-autorisation';
@@ -84,7 +85,47 @@ export function urlDeLAppel(c: Pick<Connecteur, 'nom' | 'baseUrl'>, chemin: stri
   return { ok: true, valeur: resolue.toString() };
 }
 
-export interface DemandeDAppel { readonly chemin?: unknown; readonly methode?: unknown; readonly requete?: unknown }
+export interface DemandeDAppel {
+  readonly chemin?: unknown; readonly methode?: unknown; readonly requete?: unknown;
+  /** Le type d'un corps donné en texte (`application/xml`…) ; absent : un objet part en JSON, un texte en text/plain. */
+  readonly type?: unknown;
+  /**
+   * Un fichier envoyé en formulaire (multipart/form-data), sous le champ `champ` (« file » par défaut) ; les champs texte de
+   * `requete` partent avec lui (29/11 : une facture déposée chez une plateforme agréée, un document chez un logiciel).
+   */
+  readonly fichier?: { readonly champ: string; readonly nom: string; readonly type: string; readonly octets: Uint8Array } | null;
+}
+
+const TYPE_DE_CORPS = /^[a-z]+\/[a-z0-9.+-]+(?:;\s*[a-z-]+=[^;\r\n]{1,60})?$/i;
+const CHAMP = /^[A-Za-z0-9_.[\]-]{1,60}$/;
+
+/** PUR — le corps d'un appel et son type : JSON, un texte typé, ou un formulaire multipart qui porte un fichier ; ou le refus. */
+export function leCorpsDeLAppel(d: Pick<DemandeDAppel, 'requete' | 'type' | 'fichier'>, frontiere: string): Issue<{ corps: string | Uint8Array; type: string } | null> {
+  if (d.fichier) {
+    const f = d.fichier;
+    if (!CHAMP.test(f.champ)) return { ok: false, raison: 'le champ du fichier est un nom simple (« file »)' };
+    const champs = d.requete === undefined || d.requete === null ? {} : d.requete;
+    if (typeof champs !== 'object' || Array.isArray(champs)) return { ok: false, raison: 'avec un fichier, `requete` est un objet { champ: texte } envoyé avec lui' };
+    const morceaux: Buffer[] = [];
+    const ligne = (t: string) => morceaux.push(Buffer.from(t, 'utf8'));
+    const propre = (t: string) => t.replace(/["\r\n]/g, '_');
+    for (const [k, v] of Object.entries(champs as Record<string, unknown>)) {
+      if (!CHAMP.test(k)) return { ok: false, raison: `le champ « ${k.slice(0, 40)} » n’est pas un nom simple` };
+      ligne(`--${frontiere}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${typeof v === 'string' ? v : JSON.stringify(v)}\r\n`);
+    }
+    ligne(`--${frontiere}\r\nContent-Disposition: form-data; name="${f.champ}"; filename="${propre(f.nom)}"\r\nContent-Type: ${TYPE_DE_CORPS.test(f.type) ? f.type : 'application/octet-stream'}\r\n\r\n`);
+    morceaux.push(Buffer.from(f.octets));
+    ligne(`\r\n--${frontiere}--\r\n`);
+    return { ok: true, valeur: { corps: new Uint8Array(Buffer.concat(morceaux)), type: `multipart/form-data; boundary=${frontiere}` } };
+  }
+  if (d.requete === undefined || d.requete === null) return { ok: true, valeur: null };
+  if (typeof d.requete === 'string') {
+    const type = d.type === undefined || d.type === null ? 'text/plain; charset=utf-8' : String(d.type);
+    if (!TYPE_DE_CORPS.test(type)) return { ok: false, raison: `« ${type.slice(0, 60)} » n’est pas un type de contenu (« application/xml »)` };
+    return { ok: true, valeur: { corps: d.requete, type } };
+  }
+  return { ok: true, valeur: { corps: JSON.stringify(d.requete), type: 'application/json' } };
+}
 export type IssueDeLAppel =
   | { readonly ok: true; readonly statut: number; readonly hote: string; readonly corps: string; readonly donnees?: unknown; readonly repondu: boolean }
   | { readonly ok: false; readonly statut: 400 | 409 | 502 | 503; readonly erreur: string; readonly detail: string; readonly connus?: readonly string[] };
@@ -113,6 +154,7 @@ const aReconnecter = (nom: string): string => `the account behind « ${nom} » m
 const METHODES = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 export const MAX_CORPS = 200_000;
 export const MAX_REQUETE = 100_000;
+export const MAX_FICHIER = 15 * 1024 * 1024;
 
 /** APPELLE le connecteur NOMMÉ, avec la clé du propriétaire, par la porte de sortie. `repondu` : le service a répondu 2xx. */
 export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDAppel, d: DependancesDeLAppel): Promise<IssueDeLAppel> {
@@ -148,12 +190,16 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   const u = urlDeLAppel(conn, typeof demande.chemin === 'string' ? demande.chemin : '');
   if (!u.ok) return { ok: false, statut: 400, erreur: 'chemin refusé', detail: u.raison };
   const methode = METHODES.has(String(demande.methode ?? '').toUpperCase()) ? String(demande.methode).toUpperCase() : 'GET';
-  const corps = demande.requete === undefined || demande.requete === null ? undefined : JSON.stringify(demande.requete);
-  if (corps !== undefined && corps.length > MAX_REQUETE) return { ok: false, statut: 400, erreur: 'requête trop grosse', detail: `au plus ${MAX_REQUETE} caractères envoyés` };
+  const lu = leCorpsDeLAppel(demande, `vavi-${randomBytes(12).toString('hex')}`);
+  if (!lu.ok) return { ok: false, statut: 400, erreur: 'requête refusée', detail: lu.raison };
+  const corps = lu.valeur?.corps;
+  // Un fichier a son propre plafond (celui d'une pièce jointe) ; un JSON ou un texte, le sien.
+  const plafond = demande.fichier ? MAX_FICHIER : MAX_REQUETE;
+  if (corps !== undefined && corps.length > plafond) return { ok: false, statut: 400, erreur: 'requête trop grosse', detail: demande.fichier ? `un fichier de ${MAX_FICHIER / 1024 / 1024} Mo au plus` : `au plus ${MAX_REQUETE} caractères envoyés` };
   // La question part ; jamais l'identité de qui la pose (ni cookie, ni jeton de l'app).
   const sortir = () => d.sortir(u.valeur, {
     hotesAutorises: [new URL(conn.baseUrl).hostname], methode,
-    entetes: { 'content-type': 'application/json', accept: 'application/json', ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
+    entetes: { 'content-type': lu.valeur?.type ?? 'application/json', accept: 'application/json', ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
     ...(methode !== 'GET' && corps !== undefined ? { corps } : {}),
   }).catch((x: unknown) => ({ ok: false as const, raison: 'injoignable' as const, detail: String((x as Error)?.message ?? x).slice(0, 160) }));
   let r = await sortir();

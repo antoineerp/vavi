@@ -204,7 +204,8 @@ export interface OptionsSortie {
   hotesAutorises: ReadonlyArray<string>;
   methode?: string;
   entetes?: Record<string, string>;
-  corps?: string;
+  /** Un texte (JSON, XML), ou des octets (un formulaire multipart qui porte un fichier). */
+  corps?: string | Uint8Array;
   /** Plafonds — un connecteur ne doit pas pouvoir immobiliser le serveur. */
   delaiMs?: number;
   tailleMaxOctets?: number;

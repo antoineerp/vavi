@@ -57,7 +57,8 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
       fichier: async () => ({ lu: false as const, pourquoi: 'aucun fichier' }),
       comptes: async () => ({ lu: true as const, valeur: [] }),
       web: async () => ({ lu: true as const, valeur: { ok: true, statut: 200, corps: '{}' } }),
-      joindre: async () => ({ lu: true as const, valeur: { nom: 'f.pdf', type: 'application/pdf', taille: 1 } }) });
+      joindre: async () => ({ lu: true as const, valeur: { nom: 'f.pdf', type: 'application/pdf', taille: 1 } }),
+      facture: async () => ({ lu: false as const, pourquoi: '' }) });
     expect(await lancerUnAgent({ code: code!, briques: briques([{ id: 'd1', texte: 'fuite' }]), declencheur: { type: 'essai', entree: '' } })).toMatchObject({ ok: true, resultat: '1 classées' });
     const r = await lancerUnAgent({ code: code!, briques: briques([]), declencheur: { type: 'essai', entree: '' } });
     expect(r).toMatchObject({ ok: false, etape: 'agent', erreur: 'rien à classer' });
@@ -98,6 +99,7 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
       ia: async () => ({ lu: false as const, pourquoi: '' }), lire: async () => ({ lu: true as const, valeur: [] }), creer: async () => ({ lu: true as const, valeur: 'x' }),
       modifier: async () => ({ lu: true as const, valeur: null }), connecteur: async () => ({ lu: false as const, pourquoi: '' }), sms: async () => ({ lu: false as const, pourquoi: '' }),
       fichier: async () => ({ lu: false as const, pourquoi: '' }), comptes: async () => ({ lu: true as const, valeur: [] }), web: async () => ({ lu: false as const, pourquoi: '' }),
+      facture: async () => ({ lu: false as const, pourquoi: '' }),
       courriel: async (_e, pieces) => { envoyes.push(pieces); return { lu: true as const, valeur: { envoye: true, id: 'e1' } }; },
       joindre: async (_c, f) => { ranges.push(f); return { lu: true as const, valeur: { nom: f.nom, type: f.type, taille: f.octets.byteLength } }; },
     } });

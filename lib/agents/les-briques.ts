@@ -17,6 +17,8 @@ import { joindreUnePiece, ouvrirUnePiece, type CibleDUnePiece, type DependancesD
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
 import { HoteAutorise } from '@/lib/backend/app/les-agents';
+import type { Manifeste } from '@/lib/backend/app/manifeste';
+import { leXmlDUneFacture } from '@/lib/vente/la-facture-d-une-app';
 import type { Briques, Issue } from './le-protocole';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
@@ -76,6 +78,8 @@ export function lesBriquesReelles(o: {
   readonly envoi?: AppelDuCourriel;
   /** Les hôtes que cet agent déclare (`agents[].internet` du build vert) ; absent ou vide : il ne sort pas. */
   readonly internet?: readonly string[];
+  /** L'app.json de l'app (le vendeur d'une facture) ; absent : une facture électronique ne se fait pas. */
+  readonly manifeste?: () => Promise<Issue<Pick<Manifeste, 'nom' | 'editeur' | 'vente'>>>;
   /** La porte de sortie (`fetchSortant`) ; injectable pour les essais. */
   readonly sortir?: (url: string, o: OptionsSortie) => Promise<ReponseSortante | SortieRefusee>;
 }): Briques {
@@ -167,6 +171,13 @@ export function lesBriquesReelles(o: {
       const t = await lireUnFichier(f.valeur.octets, f.valeur.nom);
       if (!t.lu) return refus(`fichier ${cibleDite(c)}: ${t.pourquoi}`);
       return { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, nature: t.valeur.nature, texte: t.valeur.texte, image: false } };
+    },
+    async facture(f) {
+      const m = o.manifeste ? await o.manifeste() : refus('app.json could not be read');
+      if (!m.lu) return refus(`facture.electronique: ${m.pourquoi}`);
+      const x = leXmlDUneFacture(m.valeur, f);
+      if (x.forme === 'manque') return refus(`facture.electronique: the invoice is not compliant yet, it lacks ${x.manques.join(' ; ')} (the owner gives the seller in app.json \`editeur\`)`);
+      return { lu: true, valeur: { numero: f.numero, xml: x.xml } };
     },
     async web(d) {
       // LA PORTE (29/11) : https seul, l'hôte déclaré par l'agent seul, aucune adresse interne, chaque redirection revalidée.

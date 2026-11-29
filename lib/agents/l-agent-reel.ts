@@ -15,6 +15,7 @@ import { IA_PAR_JOUR, type Agent } from '@/lib/backend/app/les-agents';
 import { lesComptesQuiOntRelie, lesConnecteursDuProjet } from '@/lib/connecteurs/les-connecteurs-du-projet';
 import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
+import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lancerUnAgent, type Course } from './le-moteur';
 import { lesBriquesReelles, lesHotesDeLAgent } from './les-briques';
 
@@ -76,6 +77,12 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       projet: o.projet,
       internet: lesHotesDeLAgent(internet, o.agent.nom),
+      async manifeste() {
+        const f = await o.base.from('vavi_fichiers').select('contenu').eq('projet', o.projet).eq('chemin', 'app.json').maybeSingle<{ contenu: string }>();
+        if (f.error) return { lu: false, pourquoi: `the database did not answer (${f.error.message})` };
+        const m = leManifesteStocke(f.data?.contenu);
+        return m.lu ? { lu: true, valeur: m.manifeste } : { lu: false, pourquoi: 'app.json could not be read' };
+      },
       pieces: lesPiecesDeLAgent(o.base, o.schema),
       async secret(nom) {
         const x = await leSecretScelle(o.base, o.projet, nom);

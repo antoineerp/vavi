@@ -40,6 +40,14 @@
  *   await ctx.fichier.joindre('devis', devis.id, 'pdf', { nom: `devis-${devis.numero}.pdf`, contenu: doc.output('arraybuffer') });
  *   await ctx.courriel.envoyer({ a: client.courriel, sujet: 'Votre devis', texte: '…', pieces: [{ table: 'devis', id: devis.id, colonne: 'pdf' }] });
  *
+ * Une facture électronique (la réforme française : Factur-X, profil EN 16931) : l'agent la décrit, vavi rend le XML (le
+ * vendeur est celui d'app.json `editeur`, jamais saisi ici), puis l'agent la dépose chez la plateforme agréée (PDP) du
+ * propriétaire, branchée comme un connecteur avec sa clé (le chemin et le champ sont ceux de la documentation de sa PDP) :
+ *
+ *   const f = await ctx.facture.electronique({ numero: '2026-014', date: '2026-11-29', acheteur: { nom: 'Atelier Rive', siren: '…',
+ *     adresse: { ligne1: '3 rue …', cp: '69000', ville: 'Lyon', pays: 'FR' } }, lignes: [{ libelle: 'Pose', quantite: 1, prix_ht: 100, taux: 20 }] });
+ *   await ctx.connecteur.appeler('pdp', { chemin: '/invoices', methode: 'POST', fichier: { nom: `${f.numero}.xml`, type: 'application/xml', contenu: f.xml } });
+ *
  * Une adresse publique SANS clé (un service ouvert, une page, un flux) : l'agent la déclare dans app.json (`internet` de
  * l'agent, le propriétaire la voit dans la console), puis l'appelle ; toute autre adresse est refusée :
  *
@@ -109,7 +117,13 @@ export interface ContexteDAgent {
      * même un 4xx (`ok: false`) ; lance une erreur si la plateforme refuse (connecteur absent, compte à reconnecter).
      */
     appeler(nom: string, o?: {
-      readonly chemin?: string; readonly methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly requete?: unknown;
+      readonly chemin?: string; readonly methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+      /** Un objet part en JSON ; un texte part tel quel, du type `type` ; avec `fichier`, les champs texte du formulaire. */
+      readonly requete?: unknown;
+      /** Le type d'un `requete` texte (« application/xml »). */
+      readonly type?: string;
+      /** Un fichier envoyé en formulaire (multipart/form-data), sous `champ` (« file » par défaut) ; 15 Mo au plus. */
+      readonly fichier?: FichierFait & { readonly champ?: string };
       /**
        * Le compte de l'app pour qui appeler : le compte (Gmail…) que CETTE personne a relié. Absent : le compte pour qui
        * l'agent tourne (le propriétaire pour un réveil horaire ou un évènement, la personne pour un bouton). Seul un agent
@@ -119,6 +133,13 @@ export interface ContexteDAgent {
     }): Promise<ReponseDUnConnecteur>;
     /** Les comptes de l'app qui ont relié ce connecteur (leurs identifiants, comme `membres.compte_id`), à traiter un à un. */
     comptes(nom: string): Promise<string[]>;
+  };
+  readonly facture: {
+    /**
+     * Le XML Factur-X (EN 16931) d'une facture : numéro et date, l'acheteur, les lignes (prix d'une unité, HT ou TTC, et
+     * taux de TVA). Le vendeur vient d'app.json (`editeur`) ; ce qui manque à la norme lance une erreur qui le nomme.
+     */
+    electronique(f: FactureADecrire): Promise<{ readonly numero: string; readonly xml: string }>;
   };
   readonly web: {
     /**
@@ -146,6 +167,25 @@ export interface EnvoiFait {
   readonly id: string | null;
   /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
+}
+
+export interface FactureADecrire {
+  /** Unique et dans l'ordre (« 2026-014 »). */
+  readonly numero: string;
+  /** « AAAA-MM-JJ ». */
+  readonly date: string;
+  readonly acheteur: {
+    readonly nom: string; readonly siren?: string; readonly tva?: string; readonly courriel?: string;
+    readonly adresse?: { readonly ligne1?: string; readonly ligne2?: string; readonly cp?: string; readonly ville?: string; readonly pays: string };
+  };
+  readonly lignes: readonly ({ readonly libelle: string; readonly quantite?: number; readonly taux: number } & ({ readonly prix_ht: number } | { readonly prix_ttc: number }))[];
+  /** « EUR » par défaut (ou la devise de la boutique). */
+  readonly devise?: string;
+  /** Ce que l'acheteur a déjà payé ; le reste est dû. */
+  readonly deja_paye?: number;
+  /** Le régime du vendeur, s'il n'est pas dans app.json (`vente.tva`, ou son n° de TVA). */
+  readonly tva?: 'assujettie' | 'franchise';
+  readonly pays_du_vendeur?: string;
 }
 
 /** Un fichier fait par l'agent : son nom (« devis-014.pdf »), ses octets ; le type se déduit d'un nom en .pdf. */

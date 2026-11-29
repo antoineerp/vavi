@@ -74,8 +74,12 @@ function lesMontants(c: CommandeFacturee, franchise: boolean, envoiLibelle: stri
 
 export type FactureElectronique = { readonly forme: 'xml'; readonly xml: string } | { readonly forme: 'manque'; readonly manques: readonly string[] };
 
-/** Le XML Factur-X (profil EN 16931) d'une commande facturée ; ou ce qui manque pour qu'il soit conforme. PURE. */
-export function leXmlFacturX(b: Boutique, v: VendeurElectronique, c: CommandeFacturee, envoiLibelle = 'Livraison'): FactureElectronique {
+/**
+ * Le XML Factur-X (profil EN 16931) d'une commande facturée ; ou ce qui manque pour qu'il soit conforme. PURE.
+ * `reglee` : la commande de la boutique est payée à l'émission (le montant payé, rien dû) ; la facture qu'un agent émet
+ * (`la-facture-d-une-app.ts`) dit ce qui a déjà été payé et le reste dû (29/11).
+ */
+export function leXmlFacturX(b: Pick<Boutique, 'tva' | 'devise'>, v: VendeurElectronique, c: CommandeFacturee, envoiLibelle = 'Livraison', reglee = true): FactureElectronique {
   const franchise = !b.tva.assujettie;
   const a = (c.vente_adresse ?? {}) as Record<string, unknown>;
   const acheteur = { nom: texte(a.societe) ?? texte(c.vente_nom), ligne1: texte(a.line1), ligne2: texte(a.line2), cp: texte(a.postal_code), ville: texte(a.city),
@@ -126,8 +130,10 @@ export function leXmlFacturX(b: Boutique, v: VendeurElectronique, c: CommandeFac
     + (franchise ? `<ram:ExemptionReasonCode>${FRANCHISE.code}</ram:ExemptionReasonCode>` : '')
     + `<ram:RateApplicablePercent>${t.taux}</ram:RateApplicablePercent></ram:ApplicableTradeTax>`).join('');
   const base = montants.taux.reduce((s, t) => s + t.base, 0), tva = montants.taux.reduce((s, t) => s + t.tva, 0);
-  const paye = typeof c.vente_montant_centimes === 'number' ? c.vente_montant_centimes : base + tva;
-  const arrondi = paye - (base + tva);
+  const montantPaye = typeof c.vente_montant_centimes === 'number' ? c.vente_montant_centimes : base + tva;
+  const paye = reglee ? montantPaye : Math.min(Math.max(montantPaye, 0), base + tva);
+  const arrondi = reglee ? paye - (base + tva) : 0;
+  const du = base + tva + arrondi - paye;
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"'
     + ' xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">'
@@ -139,13 +145,13 @@ export function leXmlFacturX(b: Boutique, v: VendeurElectronique, c: CommandeFac
     + `<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>${x(c.id)}</ram:BuyerReference>${vendeur}${leAcheteur}</ram:ApplicableHeaderTradeAgreement>`
     + `<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">${jour}</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>`
     + `<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>${x(devise)}</ram:InvoiceCurrencyCode>`
-    + '<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>48</ram:TypeCode></ram:SpecifiedTradeSettlementPaymentMeans>'
+    + `<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>${reglee ? 48 : 30}</ram:TypeCode></ram:SpecifiedTradeSettlementPaymentMeans>`
     + taxes
     + '<ram:SpecifiedTradeSettlementHeaderMonetarySummation>'
     + `<ram:LineTotalAmount>${m(base)}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${m(base)}</ram:TaxBasisTotalAmount>`
     + `<ram:TaxTotalAmount currencyID="${x(devise)}">${m(tva)}</ram:TaxTotalAmount>`
     + (arrondi !== 0 ? `<ram:RoundingAmount>${m(arrondi)}</ram:RoundingAmount>` : '')
-    + `<ram:GrandTotalAmount>${m(base + tva)}</ram:GrandTotalAmount><ram:TotalPrepaidAmount>${m(paye)}</ram:TotalPrepaidAmount><ram:DuePayableAmount>0.00</ram:DuePayableAmount>`
+    + `<ram:GrandTotalAmount>${m(base + tva)}</ram:GrandTotalAmount><ram:TotalPrepaidAmount>${m(paye)}</ram:TotalPrepaidAmount><ram:DuePayableAmount>${m(du)}</ram:DuePayableAmount>`
     + '</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>\n';
   return { forme: 'xml', xml };
 }

@@ -16,7 +16,7 @@ const demander = (op, args) => new Promise((ok, non) => {
   ecrire({ id, op, args });
 });
 const enBase64 = (x) => typeof x === 'string' ? x : x instanceof ArrayBuffer ? Buffer.from(x).toString('base64') : ArrayBuffer.isView(x) ? Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64') : '';
-const unFichier = (f) => f && typeof f === 'object' && !('table' in f) ? { nom: f.nom, type: f.type, contenu: enBase64(f.contenu) } : f;
+const unFichier = (f) => f && typeof f === 'object' && !('table' in f) ? { nom: f.nom, type: f.type, champ: f.champ, contenu: enBase64(f.contenu) } : f;
 const enTexte = (x) => { try { return typeof x === 'string' ? x : JSON.stringify(x); } catch { return String(x); } };
 const journal = (texte) => { demander('journal', { texte: String(texte) }).catch(() => {}); };
 for (const n of ['log', 'info', 'warn', 'error', 'debug']) console[n] = (...xs) => journal(xs.map(enTexte).join(' '));
@@ -56,7 +56,7 @@ async function lancer() {
       modifier: (table, id, valeurs) => demander('modifier', { table, id, valeurs }).then(() => undefined),
     }),
     connecteur: Object.freeze({
-      appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete, pour: o && o.pour }),
+      appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete, pour: o && o.pour, type: o && o.type, fichier: o && o.fichier ? unFichier(o.fichier) : null }),
       comptes: (nom) => demander('comptes', { nom }),
     }),
     courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, pieces: e && Array.isArray(e.pieces) ? e.pieces.map(unFichier) : e && e.pieces }) }),
@@ -65,6 +65,7 @@ async function lancer() {
       lire: (table, id, colonne) => demander('fichier', { table, id, colonne }),
       joindre: (table, id, colonne, f) => demander('joindre', { table, id, colonne, fichier: unFichier(f) }),
     }),
+    facture: Object.freeze({ electronique: (f) => demander('facture', { facture: f }) }),
     web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }) }),
     journal,
   });

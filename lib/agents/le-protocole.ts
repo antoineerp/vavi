@@ -13,6 +13,7 @@ import { lireLEnvoi, PIECES_D_UN_COURRIEL, type Envoi, type FichierJoint } from 
 import { lireLeSms, type Sms } from '@/lib/capacites/le-sms';
 import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
+import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -38,6 +39,8 @@ export interface Briques {
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
   comptes(nom: string): Promise<Issue<readonly string[]>>;
+  /** Le XML Factur-X d'une facture que l'agent décrit, le vendeur lu d'app.json ; ou le refus qui nomme ce qui manque (29/11). */
+  facture(f: FactureDUneApp): Promise<Issue<{ readonly numero: string; readonly xml: string }>>;
   /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
   web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
 }
@@ -79,6 +82,9 @@ export interface FichierLu { readonly nom: string; readonly type: string | null;
 
 export interface DemandeAUnConnecteur {
   readonly chemin: string; readonly methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; readonly requete: unknown;
+  /** Le type d'un corps texte (« application/xml ») ; un fichier envoyé en formulaire (29/11). */
+  readonly type?: string | null;
+  readonly fichier?: { readonly champ: string; readonly nom: string; readonly type: string; readonly octets: Uint8Array } | null;
   /** Le compte de l'app pour qui l'agent appelle (le compte qu'il a relié) ; absent : celui pour qui l'agent tourne. */
   readonly pour: string | null;
 }
@@ -160,7 +166,16 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       if (!METHODES.has(methode)) return refus(`connecteur.appeler: the method is one of ${[...METHODES].join(', ')}`);
       const pour = a.pour === undefined || a.pour === null ? null : typeof a.pour === 'string' && UUID.test(a.pour) ? a.pour : '';
       if (pour === '') return refus('connecteur.appeler: `pour` is the id of an account of the app (from ctx.connecteur.comptes)');
-      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null, pour });
+      const type = a.type === undefined || a.type === null ? null : typeof a.type === 'string' ? a.type : '';
+      if (type === '') return refus('connecteur.appeler: `type` is the content type of a text `requete` (« application/xml »)');
+      let fichier: DemandeAUnConnecteur['fichier'] = null;
+      if (a.fichier !== undefined && a.fichier !== null) {
+        const f = lireUnFichierFait(a.fichier, OCTETS_D_UNE_PIECE);
+        if (!f.lu) return refus(`connecteur.appeler: ${f.pourquoi}`);
+        const champ = objet(a.fichier) && typeof a.fichier.champ === 'string' ? a.fichier.champ : 'file';
+        fichier = { champ, nom: f.valeur.nom, type: f.valeur.type, octets: new Uint8Array(Buffer.from(f.valeur.contenu, 'base64')) };
+      }
+      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.connecteur(nom, { chemin, methode, requete: a.requete ?? null, pour, type, fichier });
       // Chaque appel au journal : le propriétaire voit ce que son agent a demandé à ses logiciels.
       inscrire(c, `connecteur ${nom}${pour ? ` (for ${pour.slice(0, 8)})` : ''} ${methode} ${chemin.slice(0, 120)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
       return r;
@@ -223,6 +238,13 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const r: Issue<FichierJoindu> = c.essai ? { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, taille, simule: true } }
         : await b.joindre(cible.valeur, { nom: f.valeur.nom, type: f.valeur.type, octets: new Uint8Array(Buffer.from(f.valeur.contenu, 'base64')) });
       inscrire(c, `fichier ${f.valeur.nom} (${Math.ceil(taille / 1024)} KB) → ${cible.valeur.table} ${cible.valeur.id.slice(0, 8)} ${cible.valeur.colonne} : ${r.lu ? (r.valeur.simule ? 'not saved (try)' : 'saved') : r.pourquoi}`);
+      return r;
+    }
+    case 'facture': {
+      const f = lireLaFactureDUneApp(a.facture);
+      if (!f.lu) return refus(`facture.electronique: ${f.pourquoi}`);
+      const r = await b.facture(f.valeur);
+      inscrire(c, `facture ${f.valeur.numero} → ${r.lu ? 'Factur-X XML ready' : r.pourquoi}`);
       return r;
     }
     case 'comptes': {
