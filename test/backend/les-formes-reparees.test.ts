@@ -49,7 +49,7 @@ describe('les formes que Claude écrit, relues au lieu d’être refusées', () 
     const agent = (reveil: unknown) => lireCeQueClaudeEnvoie({ ...base, agents: [{ nom: 'resume', libelle: 'Résumé', dit: 'Résume les messages du jour.', reveil }] });
     const a = agent({ type: 'jamais' });
     expect(a.ok).toBe(false);
-    if (!a.ok) expect(a.erreurs).toEqual(['agents.0.reveil.type : must be one of "horaire" | "evenement" | "bouton", each with its own fields']);
+    if (!a.ok) expect(a.erreurs).toEqual(['agents.0.reveil.type : must be one of "horaire" | "evenement" | "bouton" | "appel", each with its own fields']);
     const b = agent({ type: 'evenement' });
     if (!b.ok) expect(b.erreurs).toEqual(['agents.0.reveil.table : required (string)']);
     expect(b.ok).toBe(false);

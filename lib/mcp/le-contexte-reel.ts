@@ -38,6 +38,9 @@ import { lEtatDuCompte, laVueDeLAbonnement, leDroitDePublier } from '@/lib/abonn
 import { boiteSurSupabase, lesVisites } from '@/lib/formulaires/sur-supabase';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
+import { leSecretScelle } from '@/lib/projets/les-projets';
+import { lOperateur } from '@/lib/capacites/le-sms';
+import { brancherLeNumero, lAdresseDeLEntrant } from '@/lib/capacites/le-telephone';
 import { faireTournerUnAgent } from '@/lib/agents/l-agent-reel';
 import { nommerLeSite } from '@/lib/domaines/les-noms';
 import { envoyerSansCompte } from '@/lib/relais/l-envoi-sans-compte';
@@ -199,8 +202,25 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
         if (!agent) return { raison: `app.json declares no agent ${nom}` };
         // Sur une copie de la base (ses lignes d'exemple), pour le propriétaire : rien de réel n'est touché.
         const r = await avecUneCopie(base, m, compte, null, (c) => faireTournerUnAgent({ base, magasin: magasin.magasin, ouvrir: ouvrirUnSecret, sceller: scellerUnSecret, projet, empreinte,
-          agent, schema: c.schema, compte, declencheur: { type: 'essai', entree } }));
+          agent, schema: c.schema, compte,
+          // Un agent qui répond au téléphone s'essaie sur un appel feint : `entree` est la transcription du message.
+          declencheur: agent.reveil.type === 'appel'
+            ? { type: 'appel', essai: true, numero: '+33600000000', transcription: entree, confiance: null, recu_le: new Date().toISOString() }
+            : { type: 'essai', entree } }));
         return r.ok ? r.valeur : { raison: r.raison };
+      },
+      async brancherLeTelephone(projet) {
+        const o = await lOperateur(async (nom) => {
+          const s = await leSecretScelle(base, projet, nom);
+          if (!s.lu || s.valeur === null) return s;
+          const v = ouvrirUnSecret(projet, nom, s.valeur);
+          return v.lu ? { lu: true, valeur: v.valeur } : { lu: false, pourquoi: v.pourquoi };
+        });
+        if (!o.lu) return `the phone number is not connected: ${o.pourquoi}`;
+        if (!o.valeur) return 'the phone number is not connected yet: the owner stores TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_NUMERO (Secret keys, or set_secret), then vavi connects it by itself';
+        const r = await brancherLeNumero((u, i) => fetch(u, i), o.valeur, lAdresseDeLEntrant(adresseDeLaPlateforme(), projet));
+        if (!r.lu) return `the phone number is not connected: ${r.pourquoi}`;
+        return `${o.valeur.de} ${r.valeur === 'deja' ? 'was already connected' : 'is now connected'}: each call is answered by the agent of the published version`;
       },
       // Après la réponse de l'outil : le serveur de vavi est un processus qui dure (Fly), le travail va au bout.
       enArrierePlan(nom, travail) { void travail().catch((e: unknown) => console.error(`[arrière-plan] ${nom} : ${(e as Error)?.message ?? e}`)); },

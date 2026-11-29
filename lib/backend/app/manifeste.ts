@@ -201,7 +201,7 @@ export const Fonctions = z.object({
   recherche: Capacite('une page rend des textes cherchables par le sens et y cherche, chaque passage rendu avec sa source'),
   connecteur: Capacite('une page appelle un logiciel que le propriétaire a branché, sous son nom'),
   sms: Capacite('une page ou une automatisation envoie un SMS par le compte d’opérateur du propriétaire'),
-  telephone: Capacite('la plateforme répond aux appels du numéro du propriétaire, écoute et transcrit le message, qu’une automatisation au déclencheur `appel` range ; une page peut montrer ce numéro'),
+  telephone: Capacite('le numéro Twilio du propriétaire, qu’une page montre (`capacites.telephone.numero()`) ; un agent au réveil `appel` y répond : vavi décroche, transcrit le message et le lui donne'),
   agenda: Capacite('une page lit les créneaux occupés de l’agenda que le propriétaire tient déjà ailleurs'),
   ephemeride: Capacite('une page calcule le ciel réel d’une date, d’une heure et d’un lieu : positions des astres, ascendant, maisons'),
   phototheque: Capacite('une page fait choisir des photos sur le téléphone ou l’ordinateur, et lit leur date, leur heure et leur position sans les envoyer ; une photo à garder est un champ `image`'),

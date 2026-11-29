@@ -73,7 +73,7 @@ function typesDuJournal(t: Table): string {
  * compile pas s'il les appelle — et l'outil qui reçoit app.json dit à Claude comment le faire lui-même dans la page (`CE_QUE_CLAUDE_FAIT_DANS_LA_PAGE`). Une fonction sort
  * de cette liste le jour où sa route est servie.
  */
-export const FONCTIONS_PAS_ENCORE_SERVIES = ['pdf', 'recherche', 'telephone', 'agenda'] as const;
+export const FONCTIONS_PAS_ENCORE_SERVIES = ['pdf', 'recherche', 'agenda'] as const;
 
 /**
  * Ce que Claude fait LUI-MÊME dans la page quand vavi ne sert pas la fonction (Antoine, 25/11 : « il faut que Claude fasse
@@ -84,7 +84,6 @@ export const CE_QUE_CLAUDE_FAIT_DANS_LA_PAGE: Readonly<Record<(typeof FONCTIONS_
   pdf: 'generate the PDF in the page with `jspdf` (tables: `jspdf-autotable`), from the rows the page already reads; with no one in front of the screen (a quote, an order form, an invoice made by an agent), the agent imports the same packages, keeps the PDF in the file field of its row (ctx.fichier.joindre) and attaches it to an email (its option pieces), as src/lib/agent.ts shows',
   recherche: 'search in the page, over the rows it reads from the tables (filter, sort, highlight)',
   agenda: 'show the calendar with `react-day-picker` and `date-fns`, the dates kept in a declared table with a periode; to stay in step with Airbnb, Booking or Google Calendar, make the periods exclusive: vavi then serves their iCal address and reads those platforms every 15 minutes and before each payment, and the person pastes the addresses in the console screen « Synchroniser les calendriers » (nothing to code)',
-  telephone: 'to call someone (a reminder, an alert), an agent calls ctx.telephone.appeler({ a, texte }) from the Twilio number of the owner, who stores the TWILIO keys in the console, and the text is read aloud when they pick up; answering incoming calls is not served yet: show the phone number of the editeur in the page',
 };
 
 /** Une fonction non servie et ce que Claude en fait : `dansLaPage` null = elle attend vavi (clé secrète). PURE. */

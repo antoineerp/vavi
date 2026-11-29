@@ -78,6 +78,11 @@ export type Declencheur =
   | { readonly type: 'horaire'; readonly a: string }
   | { readonly type: 'evenement'; readonly table: string; readonly ligne: Readonly<Record<string, unknown>> }
   | { readonly type: 'bouton'; readonly entree: string }
+  /**
+   * Un appel au numéro du propriétaire (réveil `appel`) : qui appelle (« +33… », ou « anonymous »), le message transcrit
+   * (vide si la personne n'a rien dit), la confiance de la transcription (0 à 1) ; pendant `try_agent`, `essai` vaut true.
+   */
+  | { readonly type: 'appel'; readonly numero: string; readonly transcription: string; readonly confiance: number | null; readonly recu_le: string; readonly essai?: true }
   | { readonly type: 'essai'; readonly entree: string };
 
 export interface ContexteDAgent {
