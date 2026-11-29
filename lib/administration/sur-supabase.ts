@@ -94,3 +94,10 @@ export async function noterUneTentative(base: Pick<SupabaseClient, 'rpc'>, empre
   const r = await base.rpc('vavi_noter_une_tentative', { p_empreinte: empreinte, p_compte: compte });
   if (r.error) console.error(`[tentatives] non notée : ${r.error.message}`);
 }
+
+/** Une tentative de brancher vavi dans Claude (`SQL_DES_TENTATIVES`) : `compte` null à l'ouverture de « Autoriser Claude »,
+ * le compte à l'accord. Jamais d'erreur rendue : une mesure qui ne s'écrit pas ne gêne jamais l'autorisation. */
+export async function noterUneTentative(base: Pick<SupabaseClient, 'rpc'>, empreinte: string, compte: string | null): Promise<void> {
+  const r = await base.rpc('vavi_noter_une_tentative', { p_empreinte: empreinte, p_compte: compte });
+  if (r.error) console.error(`[tentatives] non notée : ${r.error.message}`);
+}
