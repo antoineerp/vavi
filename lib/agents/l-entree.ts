@@ -60,6 +60,7 @@ async function lancer() {
     courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte }) }),
     sms: Object.freeze({ envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte }) }),
     fichier: Object.freeze({ lire: (table, id, colonne) => demander('fichier', { table, id, colonne }) }),
+    web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }) }),
     journal,
   });
   try {

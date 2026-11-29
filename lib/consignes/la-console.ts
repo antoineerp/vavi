@@ -27,7 +27,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   visites: { fr: 'Visites', en: 'Visits', sert: 'visits of the site online, without cookies' },
   paiements: { fr: 'Paiements', en: 'Payments', sert: 'the Stripe account of the owner, orders and invoices (an app that sells)' },
   domaine: { fr: 'Domaine', en: 'Domain', sert: 'the person’s own domain name' },
-  fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing' },
+  fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing; each agent, with the internet addresses it may reach' },
   regles: { fr: 'Règles', en: 'Rules', sert: 'the business rules the database holds on rows' },
   confidentialite: { fr: 'Confidentialité', en: 'Privacy', sert: 'the record of processing (GDPR) derived from app.json' },
   connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, any API), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here; how many users of the app connected their own account' },

@@ -28,6 +28,11 @@ describe('le tableau des fonctions', () => {
     expect(leTableauDesFonctions(avecAgent, 'fr').find((s) => s.titre === 'Automatisations et agents')!.fonctions)
       .toEqual([{ libelle: 'Relances', detail: 'Relance chaque lundi les factures en retard.', etat: 'actif' }]);
   });
+  it('un agent qui va sur internet dit où, et seulement là (29/11)', () => {
+    const avecAgent = { ...app({}), automatisations: [], agents: [{ libelle: 'Météo', dit: 'Prévient la veille d’un jour de pluie.', internet: ['api.open-meteo.com'] }] } as unknown as Parameters<typeof leTableauDesFonctions>[0];
+    expect(leTableauDesFonctions(avecAgent, 'fr').find((s) => s.titre === 'Automatisations et agents')!.fonctions[0]!.detail)
+      .toBe('Prévient la veille d’un jour de pluie. · va sur internet, seulement à : api.open-meteo.com');
+  });
   it('en anglais aussi', () => {
     expect(leTableauDesFonctions(lu(NOTES), 'en')[0]).toMatchObject({ titre: 'Kind' });
   });

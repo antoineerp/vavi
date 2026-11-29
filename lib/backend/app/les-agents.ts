@@ -14,6 +14,28 @@ import { CADENCES } from './les-automatisations';
 
 export const IA_PAR_JOUR = { defaut: 30, max: 500 } as const;
 
+/** Au plus tant d'adresses par agent : une liste qu'on lit d'un coup d'œil dans la console. */
+export const ADRESSES_PAR_AGENT = 20;
+
+/**
+ * PURE — une adresse écrite comme une URL (`https://api.exemple.com/v1`) ou en majuscules est RÉPARÉE en son nom d'hôte
+ * (réparer plutôt que refuser, 25/11) ; le sens ne change pas : c'est l'hôte qui est autorisé.
+ */
+export function enNomDHote(brut: unknown): unknown {
+  if (typeof brut !== 'string') return brut;
+  const t = brut.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+  return t.split(/[/?#]/)[0]!.replace(/:\d+$/, '').replace(/\.$/, '');
+}
+
+/**
+ * Un hôte public, par son NOM (jamais une adresse IP) ; `*.domaine.tld` couvre ses sous-domaines, jamais un suffixe nu
+ * (`*.com`). Ce que l'agent lit ou appelle sur internet SANS clé : un service qui demande une clé est un connecteur.
+ */
+export const HoteAutorise = z.preprocess(enNomDHote, z.string()
+  .regex(/^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'un nom d’hôte public (« api.open-meteo.com », « *.data.gouv.fr »), jamais une adresse IP')
+  .refine((h) => !h.startsWith('*.') || h.slice(2).includes('.'), 'un joker couvre un domaine (« *.data.gouv.fr »), jamais un suffixe entier (« *.fr »)')
+  .refine((h) => !/(^|\.)(localhost|local|internal|vavi\.dev)$/.test(h), 'une adresse interne ou de vavi lui-même n’est jamais autorisée'));
+
 export const Reveil = z.union([
   z.object({ type: z.literal('horaire'), cadence: z.enum(CADENCES),
     heure: z.number().int().min(0).max(23).optional().describe('l’heure, à Paris ; absente : minuit (ou chaque heure pour `horaire`)'),
@@ -33,6 +55,8 @@ export const Agent = z.object({
   reveil: Reveil,
   ia_par_jour: z.number().int().min(0).max(IA_PAR_JOUR.max).default(IA_PAR_JOUR.defaut)
     .describe('le plafond de ses appels à l’IA par jour, sur la clé du propriétaire'),
+  internet: z.array(HoteAutorise).max(ADRESSES_PAR_AGENT).default([]).transform((hs) => [...new Set(hs)])
+    .describe('les hôtes publics que son code lit ou appelle sans clé (`ctx.web.appeler`), montrés au propriétaire dans la console ; vide : aucun'),
 }).describe('un agent : app.json dit quand il se réveille ; son code, `src/agents/<nom>.ts`, dit ce qu’il fait');
 export type Agent = z.infer<typeof Agent>;
 

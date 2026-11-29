@@ -1,8 +1,8 @@
 /**
  * LE PROTOCOLE D'UN AGENT — ce que le code d'un agent peut demander à la plateforme, ligne par ligne, depuis son bac à
  * sable (`le-moteur.ts`) : l'IA, lire, créer, modifier une ligne, appeler un logiciel branché (un connecteur de l'app, par
- * son nom : la plateforme sort, l'agent ne voit jamais ni clé ni jeton ; 28/11), envoyer un courriel ou un SMS par le
- * fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), écrire au
+ * son nom : la plateforme sort, l'agent ne voit jamais ni clé ni jeton ; 28/11), lire ou appeler une adresse publique que
+ * l'agent déclare (`agents[].internet`, sans clé ; 29/11), envoyer un courriel ou un SMS par le fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), écrire au
  * journal. Rien d'autre n'existe
  * pour lui : ni réseau, ni disque, ni secret. Chaque demande est relue ici avant d'atteindre une brique ; une forme fausse est un
  * refus dit à l'agent (son code lance alors une erreur lisible), jamais une exception du serveur. PUR.
@@ -33,7 +33,19 @@ export interface Briques {
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
   comptes(nom: string): Promise<Issue<readonly string[]>>;
+  /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
+  web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
 }
+
+export interface DemandeAuWeb {
+  readonly url: string; readonly methode: DemandeAUnConnecteur['methode'];
+  readonly entetes: Readonly<Record<string, string>>; readonly corps: string | null;
+}
+/**
+ * Les en-têtes qu'un agent pose lui-même : ceux d'une lecture ou d'un envoi ordinaire. Jamais `authorization`, `cookie`
+ * ni une clé : un service à clé est un connecteur (la clé reste chez vavi, l'agent ne la voit jamais).
+ */
+export const ENTETES_PERMIS = new Set(['accept', 'accept-language', 'content-type', 'if-none-match', 'if-modified-since']);
 
 export interface EnvoiFait {
   readonly envoye: boolean; readonly id: string | null;
@@ -145,6 +157,27 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const cible = lireLaCible(a);
       if (!cible.lu) return refus(`fichier.lire: ${cible.pourquoi}`);
       return b.fichier(cible.valeur);
+    }
+    case 'web': {
+      let url: URL | null = null;
+      try { url = typeof a.url === 'string' ? new URL(a.url) : null; } catch { url = null; }
+      if (!url || url.protocol !== 'https:') return refus('web.appeler: give a full https:// address of a host the agent declares in app.json (`agents[].internet`)');
+      const methode = (typeof a.methode === 'string' ? a.methode.toUpperCase() : 'GET') as DemandeAUnConnecteur['methode'];
+      if (!METHODES.has(methode)) return refus(`web.appeler: the method is one of ${[...METHODES].join(', ')}`);
+      if (a.entetes !== undefined && a.entetes !== null && !objet(a.entetes)) return refus('web.appeler: `entetes` is an object { nom: valeur }');
+      const entetes: Record<string, string> = {};
+      for (const [k, v] of Object.entries((a.entetes as Record<string, unknown> | null | undefined) ?? {})) {
+        if (!ENTETES_PERMIS.has(k.toLowerCase())) return refus(`web.appeler: the header « ${k} » is not allowed (only ${[...ENTETES_PERMIS].join(', ')}); a service that needs a key is a connector, plugged in by the owner in the vavi console (Connectors)`);
+        entetes[k.toLowerCase()] = String(v).slice(0, 500);
+      }
+      const requete = a.requete === undefined || a.requete === null ? null : a.requete;
+      const corps = requete === null ? null : typeof requete === 'string' ? requete : JSON.stringify(requete);
+      if (corps !== null && corps.length > BORNES.texte) return refus(`web.appeler: at most ${BORNES.texte} characters sent`);
+      if (corps !== null && typeof requete !== 'string' && !entetes['content-type']) entetes['content-type'] = 'application/json';
+      const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.web({ url: url.toString(), methode, entetes, corps: methode === 'GET' ? null : corps });
+      // Chaque appel au journal : le propriétaire voit où son agent est allé.
+      inscrire(c, `web ${methode} ${url.toString().slice(0, 160)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
+      return r;
     }
     case 'comptes': {
       const nom = typeof a.nom === 'string' ? a.nom.toLowerCase().trim() : '';
