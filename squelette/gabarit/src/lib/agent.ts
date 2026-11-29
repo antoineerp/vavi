@@ -71,6 +71,13 @@
  *     { image: { table: 'produits', id: p.id, colonne: 'photo' }, texte: p.nom }, { image: { table: 'produits', id: p.id, colonne: 'photo2' } }] });
  *   await ctx.fichier.joindre('publications', pub.id, 'video', film);
  *
+ * Prospecter (29/11) : un PREMIER contact se prépare, il ne part jamais seul ; le propriétaire l'envoie depuis la console :
+ *
+ *   await ctx.courriel.preparer({ a: p.courriel, sujet: 'Votre site', texte, apres: { table: 'prospects', id: p.id, valeurs: { etape: 'contacte' } } });
+ *
+ * Un courriel qui n'est pas un service rendu porte le lien « ne plus recevoir » de vavi ; une adresse qui l'a suivi ne
+ * reçoit plus rien de l'app (`opposees`). Une facture, une confirmation : `service: true`.
+ *
  * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS, 20 appels, 100 voix, 20 vidéos). Pendant un essai
  * (`try_agent`), seuls les GET partent : une écriture (connecteur ou web), un fichier rangé, un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
  * règles d'accès de l'app (pour le propriétaire, ou pour la personne qui a lancé le bouton) ; l'IA répond sur la clé du
@@ -105,16 +112,30 @@ export interface ContexteDAgent {
     donnee<T = Record<string, unknown>>(prompt: string, schema: Readonly<Record<string, unknown>>, o?: OptionsDeLIA): Promise<T>;
   };
   readonly courriel: {
-    /** Par le fournisseur du propriétaire ; lance une erreur s'il n'est pas branché. 50 destinataires au plus. */
+    /**
+     * Par le fournisseur du propriétaire ; lance une erreur s'il n'est pas branché. 50 destinataires au plus. Sans
+     * `service: true` (une facture, une confirmation, une réponse à la personne), c'est du démarchage : chacun reçoit SON
+     * message avec son lien « ne plus recevoir » ajouté par vavi, et une adresse qui l'a demandé ne reçoit rien (`opposees`).
+     */
     envoyer(e: {
       readonly a: string | readonly string[]; readonly sujet: string; readonly texte: string;
       /** 5 fichiers, 8 Mo en tout au plus : le fichier d'une ligne, ou un fichier fait par l'agent. */
       readonly pieces?: readonly (ImageDUneLigne | FichierFait)[];
+      readonly service?: boolean;
     }): Promise<EnvoiFait>;
+    /**
+     * UN PREMIER CONTACT (un prospect, une relance commerciale) se PRÉPARE, il ne s'envoie pas : le message attend dans la
+     * console (« À valider ») ; le propriétaire le relit, le corrige, l'envoie (avec le lien « ne plus recevoir ») ou
+     * l'écarte. `apres` : la ligne à changer quand il part (`{ table: 'prospects', id, valeurs: { etape: 'contacte' } }`).
+     * Un destinataire par message.
+     */
+    preparer(e: { readonly a: string; readonly sujet: string; readonly texte: string; readonly apres?: Apres }): Promise<MessagePrepare>;
   };
   readonly sms: {
-    /** Par le compte Twilio du propriétaire ; numéro international (+33…), 1 600 caractères au plus. */
-    envoyer(e: { readonly a: string; readonly texte: string }): Promise<EnvoiFait>;
+    /** Par le compte Twilio du propriétaire ; numéro international (+33…), 1 600 caractères au plus. Un numéro de la liste d'opposition est refusé, sauf `service: true`. */
+    envoyer(e: { readonly a: string; readonly texte: string; readonly service?: boolean }): Promise<EnvoiFait>;
+    /** Un SMS de démarchage préparé, à valider dans la console, comme `courriel.preparer`. */
+    preparer(e: { readonly a: string; readonly texte: string; readonly apres?: Apres }): Promise<MessagePrepare>;
   };
   readonly telephone: {
     /**
@@ -222,6 +243,8 @@ export interface OptionsDeLIA { readonly system?: string; readonly maxTokens?: n
 export interface EnvoiFait {
   readonly envoye: boolean;
   readonly id: string | null;
+  /** Les adresses de la liste d'opposition de l'app : rien ne leur est parti. */
+  readonly opposees?: readonly string[];
   /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
 }
@@ -269,6 +292,11 @@ export interface ReponseDUnConnecteur {
   /** Pendant un essai : l'écriture n'est pas partie. */
   readonly simule?: true;
 }
+
+/** La ligne à changer quand le propriétaire envoie un message préparé. */
+export interface Apres { readonly table: Table; readonly id: string; readonly valeurs: Readonly<Record<string, string | number | boolean | null>> }
+/** Un message préparé : il attend le propriétaire dans la console (« À valider ») ; pendant un essai, rien n'est rangé. */
+export interface MessagePrepare { readonly a_valider: true; readonly id: string | null; readonly simule?: true }
 
 /** Un agent : ce qu'il rend (une phrase) est dit à qui l'a lancé et inscrit au journal. */
 export type Agent = (ctx: ContexteDAgent) => Promise<string | void>;

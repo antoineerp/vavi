@@ -22,7 +22,11 @@ export const TEXTE_AU_PLUS = 50_000;
 
 /** Un fichier joint au courriel (un PDF fait par un agent, le fichier d'une ligne), en base64. */
 export interface FichierJoint { readonly nom: string; readonly type: string; readonly contenu: string }
-export interface Envoi { readonly a: readonly string[]; readonly sujet: string; readonly texte: string; readonly pieces?: readonly FichierJoint[] }
+export interface Envoi {
+  readonly a: readonly string[]; readonly sujet: string; readonly texte: string; readonly pieces?: readonly FichierJoint[];
+  /** Des en-têtes du message (le désabonnement en un clic, `lib/demarchage`), passés tels quels au fournisseur. */
+  readonly entetes?: Readonly<Record<string, string>>;
+}
 /** Au plus tant de fichiers, et tant d'octets en tout : la plus petite limite des quatre fournisseurs (Brevo, 10 Mo). */
 export const PIECES_D_UN_COURRIEL = { nombre: 5, octets: 8 * 1024 * 1024 } as const;
 export interface Configuration { readonly fournisseur: Fournisseur; readonly cles: readonly string[]; readonly de: string }
@@ -66,18 +70,19 @@ export async function leFournisseur(secret: (nom: string) => Promise<Issue<strin
 export function laRequete(c: Configuration, e: Envoi): { url: string; headers: Record<string, string>; body: string } {
   const json = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const p = e.pieces ?? [];
+  const h = e.entetes && Object.keys(e.entetes).length ? e.entetes : null;
   // Chaque fournisseur nomme ses pièces jointes à sa façon (leurs API documentées) ; absentes, le corps est celui d'avant.
   if (c.fournisseur === 'brevo') return { url: 'https://api.brevo.com/v3/smtp/email', headers: { ...json, 'api-key': c.cles[0]! },
     body: JSON.stringify({ sender: { email: c.de }, to: e.a.map((email) => ({ email })), subject: e.sujet, textContent: e.texte,
-      ...(p.length ? { attachment: p.map((x) => ({ name: x.nom, content: x.contenu })) } : {}) }) };
+      ...(p.length ? { attachment: p.map((x) => ({ name: x.nom, content: x.contenu })) } : {}), ...(h ? { headers: h } : {}) }) };
   if (c.fournisseur === 'mailjet') return { url: 'https://api.mailjet.com/v3.1/send', headers: { ...json, Authorization: `Basic ${Buffer.from(`${c.cles[0]}:${c.cles[1]}`).toString('base64')}` },
     body: JSON.stringify({ Messages: [{ From: { Email: c.de }, To: e.a.map((Email) => ({ Email })), Subject: e.sujet, TextPart: e.texte,
-      ...(p.length ? { Attachments: p.map((x) => ({ ContentType: x.type, Filename: x.nom, Base64Content: x.contenu })) } : {}) }] }) };
+      ...(p.length ? { Attachments: p.map((x) => ({ ContentType: x.type, Filename: x.nom, Base64Content: x.contenu })) } : {}), ...(h ? { Headers: h } : {}) }] }) };
   if (c.fournisseur === 'sendgrid') return { url: 'https://api.sendgrid.com/v3/mail/send', headers: { ...json, Authorization: `Bearer ${c.cles[0]}` },
     body: JSON.stringify({ personalizations: [{ to: e.a.map((email) => ({ email })) }], from: { email: c.de }, subject: e.sujet, content: [{ type: 'text/plain', value: e.texte }],
-      ...(p.length ? { attachments: p.map((x) => ({ content: x.contenu, filename: x.nom, type: x.type, disposition: 'attachment' })) } : {}) }) };
+      ...(p.length ? { attachments: p.map((x) => ({ content: x.contenu, filename: x.nom, type: x.type, disposition: 'attachment' })) } : {}), ...(h ? { headers: h } : {}) }) };
   return { url: 'https://api.resend.com/emails', headers: { ...json, Authorization: `Bearer ${c.cles[0]}` },
-    body: JSON.stringify({ from: c.de, to: e.a, subject: e.sujet, text: e.texte, ...(p.length ? { attachments: p.map((x) => ({ filename: x.nom, content: x.contenu })) } : {}) }) };
+    body: JSON.stringify({ from: c.de, to: e.a, subject: e.sujet, text: e.texte, ...(p.length ? { attachments: p.map((x) => ({ filename: x.nom, content: x.contenu })) } : {}), ...(h ? { headers: h } : {}) }) };
 }
 
 /** L'identifiant que le fournisseur rend, quand il en rend un. PUR. */

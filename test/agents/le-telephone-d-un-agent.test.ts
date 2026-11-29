@@ -15,6 +15,7 @@ const briques = (secrets: Record<string, string>, envoi: Appel, plafond = true) 
   base: {} as never, schema: 's', compte: 'c', cleIA: null, modele: 'm', plafondIA: async () => ({ lu: true, valeur: true }),
   connecteurs: () => ({}) as never, proprietaire: 'c', comptesQuiOntRelie: async () => ({ lu: true, valeur: [] }), projet: 'p', pieces: {} as never,
   secret: async (n) => ({ lu: true, valeur: secrets[n] ?? null }), plafondDEnvoi: async () => ({ lu: true, valeur: plafond }), envoi: envoi as never,
+  opposition: { opposees: async () => ({ lu: true, valeur: new Set<string>() }), ajouter: async () => ({ lu: true, valeur: null }), retirer: async () => ({ lu: true, valeur: null }), lister: async () => ({ lu: true, valeur: [] }) }, cleDesLiens: Buffer.alloc(32, 7),
 });
 
 describe('le téléphone d’un agent', () => {

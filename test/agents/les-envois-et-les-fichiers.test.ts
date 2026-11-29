@@ -42,6 +42,8 @@ function lesBriques(o: { cles?: Record<string, string>; plafond?: boolean; appel
     secret: async (nom) => ({ lu: true, valeur: cles[nom] ?? null }),
     plafondDEnvoi: async () => ({ lu: true, valeur: o.plafond ?? true }),
     envoi: async (url) => { o.appels?.push(url); return { ok: true, status: 200, text: async () => '{"id":"e1","sid":"SM1"}', headers: { get: () => null } }; },
+    opposition: { opposees: async () => ({ lu: true, valeur: new Set<string>() }), ajouter: async () => ({ lu: true, valeur: null }), retirer: async () => ({ lu: true, valeur: null }), lister: async () => ({ lu: true, valeur: [] }) },
+    cleDesLiens: Buffer.alloc(32, 7),
   });
 }
 const RESEND = { RESEND_API_KEY: 're_x', COURRIEL_EXPEDITEUR: 'bonjour@exemple.fr' };
@@ -77,10 +79,10 @@ describe('les briques réelles : courriel et SMS', () => {
   });
   it('pour de vrai : envoie par le fournisseur du propriétaire ; sans clé ou au plafond, refuse et dit pourquoi', async () => {
     const appels: string[] = [];
-    expect(await lesBriques({ cles: TWILIO, appels }).sms({ a: '+33612345678', texte: 'rappel' })).toEqual({ lu: true, valeur: { envoye: true, id: 'SM1' } });
+    expect(await lesBriques({ cles: TWILIO, appels }).sms({ a: '+33612345678', texte: 'rappel' }, false)).toEqual({ lu: true, valeur: { envoye: true, id: 'SM1' } });
     expect(appels[0]).toMatch(/^https:\/\/api\.twilio\.com\//);
-    expect(await lesBriques({}).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [])).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/RESEND_API_KEY/) });
-    expect(await lesBriques({ cles: RESEND, plafond: false }).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [])).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/daily cap/) });
+    expect(await lesBriques({}).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [], false)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/RESEND_API_KEY/) });
+    expect(await lesBriques({ cles: RESEND, plafond: false }).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [], false)).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/daily cap/) });
   });
 });
 

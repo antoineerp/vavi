@@ -62,9 +62,15 @@ async function lancer() {
       appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete, pour: o && o.pour, type: o && o.type, fichier: o && o.fichier ? unFichier(o.fichier) : null }),
       comptes: (nom) => demander('comptes', { nom }),
     }),
-    courriel: Object.freeze({ envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, pieces: e && Array.isArray(e.pieces) ? e.pieces.map(unFichier) : e && e.pieces }) }),
-    sms: Object.freeze({ envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte }) }),
-    telephone: Object.freeze({ appeler: (e) => demander('appel', { a: e && e.a, texte: e && e.texte, langue: e && e.langue }) }),
+    courriel: Object.freeze({
+      envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, service: e && e.service, pieces: e && Array.isArray(e.pieces) ? e.pieces.map(unFichier) : e && e.pieces }),
+      preparer: (e) => demander('preparer_courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, apres: e && e.apres }),
+    }),
+    sms: Object.freeze({
+      envoyer: (e) => demander('sms', { a: e && e.a, texte: e && e.texte, service: e && e.service }),
+      preparer: (e) => demander('preparer_sms', { a: e && e.a, texte: e && e.texte, apres: e && e.apres }),
+    }),
+    telephone: Object.freeze({ appeler: (e) => demander('appel', { a: e && e.a, texte: e && e.texte, langue: e && e.langue, service: e && e.service }) }),
     fichier: Object.freeze({
       lire: (table, id, colonne) => demander('fichier', { table, id, colonne }),
       joindre: (table, id, colonne, f) => demander('joindre', { table, id, colonne, fichier: unFichier(f) }),

@@ -39,6 +39,7 @@ function lesBriques(pieces: DependancesDesPieces, envois: string[]): Briques {
     secret: async (nom) => ({ lu: true, valeur: ({ RESEND_API_KEY: 're_x', COURRIEL_EXPEDITEUR: 'devis@exemple.fr' } as Record<string, string>)[nom] ?? null }),
     plafondDEnvoi: async () => ({ lu: true, valeur: true }),
     envoi: async (_u, i) => { envois.push(i.body); return { ok: true, status: 200, text: async () => '{"id":"e1"}', headers: { get: () => null } }; },
+    opposition: { opposees: async () => ({ lu: true, valeur: new Set<string>() }), ajouter: async () => ({ lu: true, valeur: null }), retirer: async () => ({ lu: true, valeur: null }), lister: async () => ({ lu: true, valeur: [] }) }, cleDesLiens: Buffer.alloc(32, 7),
   });
 }
 

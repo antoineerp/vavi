@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
 import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_IA, type Appel } from '@/lib/capacites/l-ia';
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
-import { envoyer, leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
+import { leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
 import { envoyerLeSms, lOperateur, passerLAppel, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
 import { joindreUnePiece, OCTETS_D_UNE_PIECE, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
@@ -22,6 +22,9 @@ import { leXmlDUneFacture } from '@/lib/vente/la-facture-d-une-app';
 import { lePdfFacturX } from '@/lib/vente/le-pdf-factur-x';
 import { direUnTexte } from '@/lib/capacites/la-voix';
 import { monterUneVideo } from '@/lib/capacites/le-montage';
+import { envoyerUnCourriel, leNumeroPeutRecevoir, lOppositionSurSupabase, type LOpposition } from '@/lib/demarchage/l-envoi-garde';
+import { laCleDesLiens, laLangueDe, laPlateforme } from '@/lib/demarchage/la-desinscription';
+import { ranger } from '@/lib/demarchage/la-file-a-valider';
 import type { Briques, Issue } from './le-protocole';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
@@ -90,7 +93,13 @@ export function lesBriquesReelles(o: {
   /** Les hôtes que cet agent déclare (`agents[].internet` du build vert) ; absent ou vide : il ne sort pas. */
   readonly internet?: readonly string[];
   /** L'app.json de l'app (le vendeur d'une facture) ; absent : une facture électronique ne se fait pas. */
-  readonly manifeste?: () => Promise<Issue<Pick<Manifeste, 'nom' | 'editeur' | 'vente'>>>;
+  readonly manifeste?: () => Promise<Issue<Pick<Manifeste, 'nom' | 'editeur' | 'vente'> & { readonly langues?: Manifeste['langues'] }>>;
+  /** Le nom de l'agent : un message qu'il prépare porte son nom dans la console (29/11). */
+  readonly agent?: string;
+  /** La liste d'opposition de l'app (`lib/demarchage`) ; absente : celle de la base. */
+  readonly opposition?: LOpposition;
+  /** La clé des liens « ne plus recevoir » ; absente : celle de vavi (`laCleDesLiens`). */
+  readonly cleDesLiens?: Buffer | null;
   /** La porte de sortie (`fetchSortant`) ; injectable pour les essais. */
   readonly sortir?: (url: string, o: OptionsSortie) => Promise<ReponseSortante | SortieRefusee>;
 }): Briques {
@@ -108,6 +117,8 @@ export function lesBriquesReelles(o: {
     return r.lu ? r : refus(r.pourquoi.replace(/^voix\.dire: /, ''));
   };
   const sortie: AppelDuCourriel = o.envoi ?? ((u, i) => fetch(u, i));
+  const opposition = o.opposition ?? lOppositionSurSupabase(o.base);
+  const cle = (): Buffer | null => (o.cleDesLiens === undefined ? laCleDesLiens() : o.cleDesLiens);
   // Le relais COMME ce compte (`voie_neuve_pour`), marqué « par un agent » : ce qu'il crée ne réveille aucun agent
   // (`le-sql-des-agents.ts`).
   const relais = async (fonction: FonctionDuRelais, args: Record<string, unknown>): Promise<Issue<unknown>> => {
@@ -149,7 +160,7 @@ export function lesBriquesReelles(o: {
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
     },
-    async courriel(e, pieces) {
+    async courriel(e, pieces, service) {
       // Les fichiers d'abord : une pièce illisible n'envoie pas un courriel à moitié.
       const joints: FichierJoint[] = [];
       for (const p of pieces) {
@@ -164,22 +175,36 @@ export function lesBriquesReelles(o: {
       if (!f.valeur) return refus(`courriel: sending emails is not set up; the owner stores, in the vavi console (Secret keys), the key of their provider (BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY or SENDGRID_API_KEY) and ${EXPEDITEUR}, the verified sending address`);
       const p = await plafond('courriel');
       if (p) return refus(`courriel: ${p}`);
-      const r = await envoyer(sortie, f.valeur, joints.length ? { ...e, pieces: joints } : e);
-      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.id } } : refus(`courriel: ${r.pourquoi}`);
+      // Le nom et la langue de l'app, dits au pied d'un message de démarchage (`lib/demarchage`).
+      const m = service || !o.manifeste ? null : await o.manifeste();
+      if (m && !m.lu) return refus(`courriel: ${m.pourquoi}`);
+      const r = await envoyerUnCourriel(sortie, f.valeur, joints.length ? { ...e, pieces: joints } : e, {
+        projet: o.projet, app: m?.lu ? m.valeur.nom : o.projet.slice(0, 8), langue: laLangueDe(m?.lu ? m.valeur.langues?.principale : undefined),
+        service, opposition, cle: cle(), plateforme: laPlateforme(),
+      });
+      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.id, ...(r.valeur.opposees.length ? { opposees: r.valeur.opposees } : {}) } } : refus(`courriel: ${r.pourquoi}`);
     },
-    async sms(s) {
+    async preparer(x) {
+      const r = await ranger(o.base, o.projet, o.agent ?? 'agent', x);
+      return r.lu ? r : refus(`${x.canal}.preparer: ${r.pourquoi}`);
+    },
+    async sms(s, service) {
       const op = await lOperateur(o.secret);
       if (!op.lu) return refus(`sms: ${op.pourquoi}`);
       if (!op.valeur) return refus(`sms: SMS are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys)`);
+      const non = await leNumeroPeutRecevoir(s.a, { projet: o.projet, service, opposition });
+      if (non) return refus(`sms: ${non}`);
       const p = await plafond('sms');
       if (p) return refus(`sms: ${p}`);
       const r = await envoyerLeSms(sortie, op.valeur, s);
       return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`sms: ${r.pourquoi}`);
     },
-    async appel(v) {
+    async appel(v, service) {
       const op = await lOperateur(o.secret);
       if (!op.lu) return refus(`telephone: ${op.pourquoi}`);
       if (!op.valeur) return refus(`telephone: calls are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys), the number being one of their Twilio account able to call`);
+      const non = await leNumeroPeutRecevoir(v.a, { projet: o.projet, service, opposition });
+      if (non) return refus(`telephone: ${non}`);
       const p = await plafond('appel');
       if (p) return refus(`telephone: ${p}`);
       const r = await passerLAppel(sortie, op.valeur, v);

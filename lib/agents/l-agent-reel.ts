@@ -102,7 +102,7 @@ async function courir(o: AgentAFaireTourner): Promise<Course | { readonly raison
       connecteurs: (qui) => lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }, qui),
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
-      projet: o.projet,
+      projet: o.projet, agent: o.agent.nom,
       ...(process.env.VAVI_VOIX ? { voix: process.env.VAVI_VOIX } : {}),
       internet: lesHotesDeLAgent(internet, o.agent.nom),
       async manifeste() {
