@@ -43,7 +43,7 @@ export const REGLAGES = {
   client_google: [
     'Why: Google shows the consent page with the name of the person’s application, and the person (not vavi) gets the access verified by Google. Gmail is a restricted scope: beyond 100 test users, Google requires its verification and a yearly third-party security assessment; in test mode, access expires after 7 days.',
     '1. console.cloud.google.com: create a project (or pick one).',
-    '2. APIs & Services → Library: enable the API the app uses (Gmail API, Google Calendar API, Google Sheets API).',
+    '2. APIs & Services → Library: enable the API the app uses (Gmail API, Google Calendar API, Google Sheets API, Google Search Console API, My Business Business Information API + Google My Business API for the business profile, which Google opens only on request).',
     '3. OAuth consent screen: app name, support email, the scopes (gmail.modify, calendar.events or spreadsheets); in test mode, add the test users’ addresses.',
     '4. Credentials → Create credentials → OAuth client ID → Web application; authorised redirect URI: {retour}.',
     '5. In the vavi console, Connectors → “Your Google client”: paste the Client ID and Client secret, then “Connect Gmail” (or Calendar, Sheets) and accept on Google’s page.',
