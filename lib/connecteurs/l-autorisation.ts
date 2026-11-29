@@ -89,6 +89,50 @@ export interface ModeleOAuth {
   readonly portees: readonly string[];
   readonly baseUrl: string;
   readonly aide: { readonly fr: string; readonly en: string };
+  /** Ce qu'un appel ne peut pas écrire (`laGardeDesEcritures`) : Meta Ads, rien ne se dépense sans le propriétaire. */
+  readonly garde?: GardeDesEcritures;
+}
+
+/**
+ * LA GARDE DES ÉCRITURES D'UN MODÈLE (29/11, Antoine : « des campagnes ciblées par des agents », oui à « créées en pause,
+ * rien de dépensé avant que le propriétaire l'active ») : une valeur INTERDITE à toute clé qui nomme `cle` (dans la
+ * requête, le corps JSON ou de formulaire, et ce qu'ils emboîtent, lots compris) ; sur les chemins de `creations`, la
+ * valeur `exigee` dite explicitement. Une écriture qui l'enfreint est REFUSÉE avant de sortir, le geste dit.
+ */
+export interface GardeDesEcritures {
+  readonly cle: RegExp;
+  readonly interdite: string;
+  readonly creations: RegExp;
+  readonly exigee: string;
+  readonly pourquoi: string;
+}
+
+/** PURE — toutes les paires (clé, valeur) d'un texte de requête, emboîtements compris (JSON, formulaire, multipart). */
+function lesPaires(texte: string, profondeur = 0): [string, string][] {
+  if (profondeur > 4 || !texte) return [];
+  const paires: [string, string][] = [];
+  const valeur = (k: string, v: unknown) => {
+    if (typeof v === 'string') { paires.push([k, v]); paires.push(...lesPaires(v, profondeur + 1)); }
+    else if (v && typeof v === 'object') for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) valeur(Array.isArray(v) ? k : k2, v2);
+    else if (v !== null && v !== undefined) paires.push([k, String(v)]);
+  };
+  const t = texte.trim();
+  if (t.startsWith('{') || t.startsWith('[')) { try { valeur('', JSON.parse(t)); return paires; } catch { /* pas du JSON */ } }
+  for (const m of t.matchAll(/name="([^"]*)"\r?\n(?:[^\r\n]+\r?\n)*\r?\n([^\r\n]*)/g)) paires.push([m[1]!, m[2]!]);
+  if (/^[^\s=&]+=/.test(t)) for (const [k, v] of new URLSearchParams(t)) valeur(k, v);
+  return paires;
+}
+
+export function laGardeDesEcritures(g: GardeDesEcritures, methode: string, chemin: string, corps: string | Uint8Array | undefined): Issue<true> {
+  if (methode === 'GET') return { ok: true, valeur: true };
+  const [route = '', requete = ''] = chemin.split('?');
+  const texte = corps === undefined ? '' : typeof corps === 'string' ? corps : Buffer.from(corps).toString('latin1');
+  const paires = [...lesPaires(requete), ...lesPaires(texte)].filter(([k]) => g.cle.test(k));
+  if (paires.some(([, v]) => v.trim().toUpperCase() === g.interdite)) return { ok: false, raison: g.pourquoi };
+  if (methode === 'POST' && g.creations.test(route) && !paires.some(([k, v]) => k === 'status' && v.trim().toUpperCase() === g.exigee)) {
+    return { ok: false, raison: `${g.pourquoi} Envoie \`status: '${g.exigee}'\` à la création.` };
+  }
+  return { ok: true, valeur: true };
 }
 
 export const MODELES_OAUTH: readonly ModeleOAuth[] = [
@@ -119,6 +163,14 @@ export const MODELES_OAUTH: readonly ModeleOAuth[] = [
     portees: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'], baseUrl: 'https://graph.facebook.com',
     aide: { fr: 'Publier une image avec sa légende sur votre compte Instagram professionnel relié à une page Facebook (« /<compte>/media » puis « /<compte>/media_publish »). Accès de 60 jours.',
       en: 'Post an image with its caption on your Instagram professional account linked to a Facebook page (“/<account>/media” then “/<account>/media_publish”). 60-day access.' },
+  },
+  {
+    id: 'meta-ads', nom: 'Publicités Meta (Facebook, Instagram)', nomDansLApp: 'meta_ads', fournisseur: 'meta',
+    portees: ['ads_management', 'ads_read', 'business_management', 'pages_show_list', 'pages_read_engagement'], baseUrl: 'https://graph.facebook.com',
+    aide: { fr: 'Préparer des campagnes ciblées (pays, ville, âge, langue, centres d’intérêt, audiences de vos clients) sur votre compte publicitaire, à vos frais : « /me/adaccounts », puis « /act_<id>/campaigns », « /adsets » (cible, budget), « /ads » ; « /<campagne>/insights » donne clics, portée et coût. Tout est créé EN PAUSE : vous l’activez vous-même dans le Gestionnaire de publicités ; vavi refuse qu’un agent active une publicité. Accès de 60 jours.',
+      en: 'Prepare targeted campaigns (country, city, age, language, interests, audiences of your customers) on your ad account, at your cost: “/me/adaccounts”, then “/act_<id>/campaigns”, “/adsets” (targeting, budget), “/ads”; “/<campaign>/insights” gives clicks, reach and cost. Everything is created PAUSED: you activate it yourself in Ads Manager; vavi refuses that an agent activates an ad. 60-day access.' },
+    garde: { cle: /status/i, interdite: 'ACTIVE', exigee: 'PAUSED', creations: /\/act_\d+\/(campaigns|adsets|ads)\/?$/,
+      pourquoi: 'Une publicité ne s’active jamais par un agent : elle se crée en pause (PAUSED), et son propriétaire l’active dans le Gestionnaire de publicités de Meta.' },
   },
   {
     id: 'linkedin', nom: 'LinkedIn', nomDansLApp: 'linkedin', fournisseur: 'linkedin',
