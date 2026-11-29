@@ -41,7 +41,7 @@ describe('relier un compte', () => {
     const r = await echangerLeCode({ modele: GMAIL, client: CLIENT, code: 'C', redirection: 'https://www.vavi.dev/api/connecteurs/retour', verificateur: 'verif', sortir: s.sortir, maintenant: 1000 });
     expect(r).toEqual({ ok: true, valeur: { fournisseur: 'google', portees: GMAIL.portees, renouvellement: 'rt1', jeton: 'at1', expire: 1000 + 3600_000, compte: 'pme@exemple.fr' } });
     expect(s.vus[0]!.o.hotesAutorises).toEqual(['oauth2.googleapis.com']);
-    expect(Object.fromEntries(new URLSearchParams(s.vus[0]!.o.corps))).toMatchObject({ grant_type: 'authorization_code', code_verifier: 'verif', client_secret: 'csecret' });
+    expect(Object.fromEntries(new URLSearchParams(s.vus[0]!.o.corps as string))).toMatchObject({ grant_type: 'authorization_code', code_verifier: 'verif', client_secret: 'csecret' });
   });
   it('sans accès durable, ou la portée décochée, rien n’est relié, et le motif est dit', async () => {
     const sansRt = sortie(() => Response.json({ access_token: 'at1', expires_in: 3600, scope: GMAIL.portees[0] }));
