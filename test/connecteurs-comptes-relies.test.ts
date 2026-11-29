@@ -213,10 +213,11 @@ describe('chaque utilisateur relie sa boîte (Antoine, 28/11)', () => {
 
   it('la page d’accord nomme la boîte, le compte et l’app, échappés', async () => {
     const { laPageDeLAccord } = await import('@/app/api/connecteurs/l-accord');
-    const r = laPageDeLAccord({ langue: 'fr', app: 'Tri <des> mails', service: 'Gmail', boite: 'anne@gmail.com', courriel: 'anne@pme.fr', accord: 'vavi.x"y', annuler: 'https://tri.sites.vavi.dev/?vavi_relie=annule' });
+    const r = laPageDeLAccord({ langue: 'fr', app: 'Tri <des> mails', service: 'Gmail', fournisseur: 'Google', boite: 'anne@gmail.com', courriel: 'anne@pme.fr', accord: 'vavi.x"y', annuler: 'https://tri.sites.vavi.dev/?vavi_relie=annule' });
     const html = await r.text();
     expect(html).toContain('anne@gmail.com');
     expect(html).toContain('anne@pme.fr');
+    expect(html).toContain('votre compte Google');
     expect(html).toContain('Tri &lt;des&gt; mails');
     expect(html).toContain('value="vavi.x&quot;y"');
     expect(r.headers.get('x-frame-options')).toBe('DENY');

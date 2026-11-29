@@ -47,6 +47,25 @@ export const REGLAGES = {
     '6. Each user of the app then connects their own mailbox from the app (the page that calls `capacites.connecteur.relier`); in test mode, only the test users added in step 3 can.',
     '7. To open it beyond the test users and remove the “unverified app” warning: `google_verification`.',
   ],
+  // 29/11 : publier sur Facebook, Instagram, LinkedIn (Antoine : des agents de promotions et de nouvelles).
+  client_meta: [
+    'Why: Meta shows the consent page with the name of the person’s own Meta app; the access lasts 60 days, then the owner clicks “Reconnect” in Connectors (Meta gives no renewal).',
+    '1. developers.facebook.com/apps: Create app → type “Business” (or “Other” then Business).',
+    '2. Add the product “Facebook Login for Business” (or “Facebook Login”); in its Settings, Valid OAuth Redirect URIs: {retour}.',
+    '3. For Instagram: the Instagram account must be a professional account linked to a Facebook page the owner manages.',
+    '4. App settings → Basic: copy the App ID and the App Secret; in the vavi console, Connectors → “Your Meta (Facebook, Instagram) client”: paste them as Client ID and Client secret, then “Connect Pages Facebook” or “Connect Instagram”.',
+    '5. In development mode, only people with a role on the Meta app (the owner) can connect: enough to post on the owner’s own page. For other people’s pages, Meta requires App Review of pages_manage_posts / instagram_content_publish and business verification.',
+    'In the agent: `ctx.connecteur.appeler(\'facebook\', { chemin: \'/me/accounts\' })` gives the pages and each page’s access_token; post with POST `/<page-id>/feed` and requete `{ message, access_token: <page token> }`. Instagram: GET `/me/accounts?fields=instagram_business_account`, then POST `/<ig-id>/media` `{ image_url, caption }` (a public image URL) and POST `/<ig-id>/media_publish` `{ creation_id }`.',
+  ],
+  client_linkedin: [
+    'Why: LinkedIn shows the consent page with the name of the person’s own LinkedIn app; the access lasts 60 days, then the owner clicks “Reconnect” in Connectors (LinkedIn renews only for approved partners).',
+    '1. linkedin.com/developers/apps: Create app (it is linked to a LinkedIn company page the owner administers).',
+    '2. Products: add “Sign In with LinkedIn using OpenID Connect” and “Share on LinkedIn”.',
+    '3. Auth: Authorized redirect URLs: {retour}; copy the Client ID and the Primary Client Secret.',
+    '4. In the vavi console, Connectors → “Your LinkedIn client”: paste them, then “Connect LinkedIn”.',
+    '5. This posts in the person’s own name. Posting as a company page needs LinkedIn’s Community Management API, granted on request: say so, never promise it.',
+    'In the agent: `ctx.connecteur.appeler(\'linkedin\', { chemin: \'/v2/userinfo\' })` gives `sub`; post with POST `/rest/posts` and requete `{ author: \'urn:li:person:<sub>\', commentary, visibility: \'PUBLIC\', distribution: { feedDistribution: \'MAIN_FEED\', targetEntities: [], thirdPartyDistributionChannels: [] }, lifecycleState: \'PUBLISHED\', isReshareDisabledByAuthor: false }` (vavi adds the LinkedIn version headers).',
+  ],
 } as const;
 
 /**

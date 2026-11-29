@@ -14,6 +14,12 @@
  * Google est gardé dans le MÊME secret scellé que tout connecteur (`CONNECTEUR_<NOM>`), et l'appel le renouvelle quand il
  * expire (`appelerUnConnecteur`). Aucun cas particulier dans l'appel : il lit la déclaration. Chaque échange HTTP sort par
  * la porte (`la-sortie.ts`), vers l'hôte déclaré du fournisseur seul.
+ *
+ * FACEBOOK, INSTAGRAM, LINKEDIN (Antoine, 29/11 : des agents qui publient promotions et nouvelles) : deux fournisseurs de
+ * plus, sans cas particulier dans l'appel. Ce qui les distingue se DÉCLARE : Meta ne donne pas de jeton de renouvellement
+ * mais échange le jeton court contre un jeton de 60 jours (`echangeLong`) ; LinkedIn n'en donne qu'aux partenaires agréés ;
+ * LinkedIn ne fait PKCE qu'activé à la demande (`pkce: false`, le secret du client suffit) et veut des en-têtes de version
+ * (`entetes`). Un accès sans renouvellement qui expire se dit « à reconnecter », jamais une panne muette.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { OptionsSortie, ReponseSortante, SortieRefusee } from './la-sortie';
@@ -23,8 +29,8 @@ type Issue<T> = { readonly ok: true; readonly valeur: T } | { readonly ok: false
 /** Le chemin où le fournisseur rend la personne après son accord : à déclarer dans le client OAuth de vavi. */
 export const RETOUR_DE_LA_LIAISON = '/api/connecteurs/retour';
 
-export type NomDeFournisseur = 'google';
-export const FOURNISSEURS_CONNUS: readonly NomDeFournisseur[] = ['google'];
+export type NomDeFournisseur = 'google' | 'meta' | 'linkedin';
+export const FOURNISSEURS_CONNUS: readonly NomDeFournisseur[] = ['google', 'meta', 'linkedin'];
 
 export interface Fournisseur {
   readonly nom: NomDeFournisseur;
@@ -37,6 +43,16 @@ export interface Fournisseur {
   readonly identite: readonly string[];
   /** Paramètres fixes de la page d'accord (Google : un jeton de renouvellement à chaque accord). */
   readonly parametres: Readonly<Record<string, string>>;
+  /** PKCE (RFC 7636) envoyé ; `false` : le fournisseur ne le fait qu'activé à la demande (LinkedIn), le secret du client suffit. */
+  readonly pkce: boolean;
+  /** `true` : sans jeton de renouvellement, l'accord est refusé (Google le donne toujours avec `access_type=offline`). */
+  readonly renouvellementExige: boolean;
+  /** Meta : le jeton court (1 à 2 h) s'échange aussitôt contre un jeton de 60 jours (`fb_exchange_token`). */
+  readonly echangeLong?: true;
+  /** Où lire le nom du compte relié quand le fournisseur ne rend pas d'`id_token` (Meta). */
+  readonly quiEstCe?: { readonly url: string; readonly champ: string };
+  /** En-têtes fixes de chaque appel à son API (LinkedIn : la version de l'API). */
+  readonly entetes?: Readonly<Record<string, string>>;
 }
 
 export const FOURNISSEURS: Readonly<Record<NomDeFournisseur, Fournisseur>> = {
@@ -46,6 +62,22 @@ export const FOURNISSEURS: Readonly<Record<NomDeFournisseur, Fournisseur>> = {
     console: 'https://console.cloud.google.com/apis/credentials',
     identite: ['openid', 'email'],
     parametres: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+    pkce: true, renouvellementExige: true,
+  },
+  meta: {
+    nom: 'meta', libelle: 'Meta (Facebook, Instagram)',
+    autoriser: 'https://www.facebook.com/dialog/oauth', jeton: 'https://graph.facebook.com/oauth/access_token',
+    console: 'https://developers.facebook.com/apps/',
+    identite: [], parametres: {}, pkce: true, renouvellementExige: false, echangeLong: true,
+    quiEstCe: { url: 'https://graph.facebook.com/me?fields=name', champ: 'name' },
+  },
+  linkedin: {
+    nom: 'linkedin', libelle: 'LinkedIn',
+    autoriser: 'https://www.linkedin.com/oauth/v2/authorization', jeton: 'https://www.linkedin.com/oauth/v2/accessToken',
+    console: 'https://www.linkedin.com/developers/apps',
+    identite: ['openid', 'email'], parametres: {}, pkce: false, renouvellementExige: false,
+    // Une version de l'API vit au moins un an (septembre 2026) : à avancer avant septembre 2027.
+    entetes: { 'LinkedIn-Version': '202609', 'X-Restli-Protocol-Version': '2.0.0' },
   },
 };
 
@@ -76,13 +108,32 @@ export const MODELES_OAUTH: readonly ModeleOAuth[] = [
     portees: ['https://www.googleapis.com/auth/spreadsheets'], baseUrl: 'https://sheets.googleapis.com/v4',
     aide: { fr: 'Lire et écrire dans vos feuilles de calcul (ex. « /spreadsheets/<id>/values/A1:D20 »).', en: 'Read and write your spreadsheets (e.g. “/spreadsheets/<id>/values/A1:D20”).' },
   },
+  {
+    id: 'facebook', nom: 'Pages Facebook', nomDansLApp: 'facebook', fournisseur: 'meta',
+    portees: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'], baseUrl: 'https://graph.facebook.com',
+    aide: { fr: 'Publier sur les pages Facebook que vous gérez (« /me/accounts » donne vos pages et leur jeton, puis « /<page>/feed »). Accès de 60 jours, à reconnecter ensuite.',
+      en: 'Post on the Facebook pages you manage (“/me/accounts” gives your pages and their token, then “/<page>/feed”). 60-day access, to reconnect afterwards.' },
+  },
+  {
+    id: 'instagram', nom: 'Instagram', nomDansLApp: 'instagram', fournisseur: 'meta',
+    portees: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'], baseUrl: 'https://graph.facebook.com',
+    aide: { fr: 'Publier une image avec sa légende sur votre compte Instagram professionnel relié à une page Facebook (« /<compte>/media » puis « /<compte>/media_publish »). Accès de 60 jours.',
+      en: 'Post an image with its caption on your Instagram professional account linked to a Facebook page (“/<account>/media” then “/<account>/media_publish”). 60-day access.' },
+  },
+  {
+    id: 'linkedin', nom: 'LinkedIn', nomDansLApp: 'linkedin', fournisseur: 'linkedin',
+    portees: ['w_member_social'], baseUrl: 'https://api.linkedin.com',
+    aide: { fr: 'Publier en votre nom sur LinkedIn (« /v2/userinfo » donne votre identifiant, puis « /rest/posts »). La page d’une entreprise demande l’accord de LinkedIn. Accès de 60 jours.',
+      en: 'Post on LinkedIn in your name (“/v2/userinfo” gives your id, then “/rest/posts”). A company page needs LinkedIn’s approval. 60-day access.' },
+  },
 ];
 
 /** Ce que le secret d'un connecteur relié garde, en plus de sa base. */
 export interface AutorisationOAuth {
   readonly fournisseur: NomDeFournisseur;
   readonly portees: readonly string[];
-  readonly renouvellement: string;
+  /** `null` : le fournisseur n'en donne pas (Meta, LinkedIn hors partenaires) ; l'accès expiré se reconnecte. */
+  readonly renouvellement: string | null;
   readonly jeton: string;
   /** Fin de validité du jeton d'accès (ms). */
   readonly expire: number;
@@ -101,7 +152,7 @@ export function lireLAutorisation(brut: unknown): Issue<AutorisationOAuth> {
   if (!FOURNISSEURS_CONNUS.includes(fournisseur)) return { ok: false, raison: 'le fournisseur du compte relié est inconnu' };
   const renouvellement = chaine(o.renouvellement, 4000), jeton = chaine(o.jeton, 8000);
   const portees = Array.isArray(o.portees) ? o.portees.filter((p): p is string => typeof p === 'string' && p.length <= 300).slice(0, 20) : [];
-  if (!renouvellement || !jeton || portees.length === 0 || typeof o.expire !== 'number') return { ok: false, raison: 'l’accord du compte relié est incomplet : reliez-le à nouveau' };
+  if ((!renouvellement && FOURNISSEURS[fournisseur].renouvellementExige) || !jeton || portees.length === 0 || typeof o.expire !== 'number') return { ok: false, raison: 'l’accord du compte relié est incomplet : reliez-le à nouveau' };
   return { ok: true, valeur: { fournisseur, portees, renouvellement, jeton, expire: o.expire, compte: chaine(o.compte, 320), ...(o.perdue === true ? { perdue: true as const } : {}) } };
 }
 
@@ -147,7 +198,7 @@ export function adresseDAccord(m: ModeleOAuth, client: ClientOAuth, redirection:
   const f = FOURNISSEURS[m.fournisseur];
   const q = new URLSearchParams({
     client_id: client.id, redirect_uri: redirection, response_type: 'code', state: etat,
-    scope: [...f.identite, ...m.portees].join(' '), code_challenge: leDefi(verificateur), code_challenge_method: 'S256', ...f.parametres,
+    scope: [...f.identite, ...m.portees].join(' '), ...(f.pkce ? { code_challenge: leDefi(verificateur), code_challenge_method: 'S256' } : {}), ...f.parametres,
   });
   return `${f.autoriser}?${q}`;
 }
@@ -183,7 +234,7 @@ async function demanderUnJeton(f: Fournisseur, corps: Record<string, string>, so
   const duree = Number(o.expires_in);
   return {
     ok: true, jeton: o.access_token, expire: maintenant + (Number.isFinite(duree) && duree > 0 ? duree : 3600) * 1000,
-    renouvellement: chaine(o.refresh_token, 4000), portees: typeof o.scope === 'string' ? o.scope.split(/\s+/).filter(Boolean) : null,
+    renouvellement: chaine(o.refresh_token, 4000), portees: typeof o.scope === 'string' ? o.scope.split(/[\s,]+/).filter(Boolean) : null,
     compte: courrielDuJetonDIdentite(o.id_token),
   };
 }
@@ -194,17 +245,35 @@ export async function echangerLeCode(o: {
   readonly sortir: Sortir; readonly maintenant?: number;
 }): Promise<Issue<AutorisationOAuth>> {
   const f = FOURNISSEURS[o.modele.fournisseur];
-  const r = await demanderUnJeton(f, { grant_type: 'authorization_code', code: o.code, redirect_uri: o.redirection, client_id: o.client.id, client_secret: o.client.secret, code_verifier: o.verificateur }, o.sortir, o.maintenant ?? Date.now());
-  if (!r.ok) return { ok: false, raison: r.raison };
-  if (!r.renouvellement) return { ok: false, raison: `${f.libelle} n’a pas donné d’accès durable : reliez à nouveau le compte` };
+  const maintenant = o.maintenant ?? Date.now();
+  const premier = await demanderUnJeton(f, { grant_type: 'authorization_code', code: o.code, redirect_uri: o.redirection, client_id: o.client.id, client_secret: o.client.secret,
+    ...(f.pkce ? { code_verifier: o.verificateur } : {}) }, o.sortir, maintenant);
+  if (!premier.ok) return { ok: false, raison: premier.raison };
+  // Meta : le jeton court s'échange aussitôt contre celui de 60 jours.
+  const long = f.echangeLong
+    ? await demanderUnJeton(f, { grant_type: 'fb_exchange_token', client_id: o.client.id, client_secret: o.client.secret, fb_exchange_token: premier.jeton }, o.sortir, maintenant)
+    : premier;
+  if (!long.ok) return { ok: false, raison: long.raison };
+  const r = { ...long, compte: premier.compte ?? (f.quiEstCe ? await quiEstCe(f, long.jeton, o.sortir) : null) };
+  if (!r.renouvellement && f.renouvellementExige) return { ok: false, raison: `${f.libelle} n’a pas donné d’accès durable : reliez à nouveau le compte` };
   const accordees = r.portees ?? o.modele.portees;
   const manquent = o.modele.portees.filter((p) => !accordees.includes(p));
   if (manquent.length > 0) return { ok: false, raison: `l’accès demandé n’a pas été coché sur la page de ${f.libelle} : reliez à nouveau et cochez-le` };
   return { ok: true, valeur: { fournisseur: f.nom, portees: o.modele.portees, renouvellement: r.renouvellement, jeton: r.jeton, expire: r.expire, compte: r.compte } };
 }
 
+/** Le nom du compte relié, lu chez le fournisseur ; `null` s'il ne répond pas (l'accord reste bon). */
+async function quiEstCe(f: Fournisseur, jeton: string, sortir: Sortir): Promise<string | null> {
+  if (!f.quiEstCe) return null;
+  const r = await sortir(f.quiEstCe.url, { hotesAutorises: [new URL(f.quiEstCe.url).hostname], methode: 'GET', entetes: { accept: 'application/json', authorization: `Bearer ${jeton}` } }).catch(() => null);
+  if (!r || 'raison' in r || !r.ok) return null;
+  try { return chaine((JSON.parse(r.corps) as Record<string, unknown>)[f.quiEstCe.champ], 320); } catch { return null; }
+}
+
 /** Le jeton d'accès renouvelé ; `perdue` : le titulaire a retiré l'accord, ou il a expiré chez le fournisseur. */
 export async function renouvelerLAutorisation(a: AutorisationOAuth, client: ClientOAuth, sortir: Sortir, maintenant = Date.now()): Promise<{ readonly ok: true; readonly valeur: AutorisationOAuth } | { readonly ok: false; readonly perdue: boolean; readonly raison: string }> {
+  // Sans jeton de renouvellement (Meta, LinkedIn), l'accès expiré se reconnecte : le propriétaire clique « Reconnecter ».
+  if (!a.renouvellement) return { ok: false, perdue: true, raison: `the ${FOURNISSEURS[a.fournisseur].libelle} access expired (about 60 days): connect the account again` };
   const r = await demanderUnJeton(FOURNISSEURS[a.fournisseur], { grant_type: 'refresh_token', refresh_token: a.renouvellement, client_id: client.id, client_secret: client.secret }, sortir, maintenant);
   if (!r.ok) return r;
   // Un fournisseur qui fait tourner le jeton de renouvellement en rend un neuf : il remplace l'ancien.
