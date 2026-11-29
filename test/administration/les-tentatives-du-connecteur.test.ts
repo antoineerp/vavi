@@ -51,3 +51,23 @@ describe('l’adresse du connecteur ouverte dans un navigateur', () => {
     expect(GET(new Request('https://www.vavi.dev/api/mcp')).status).toBe(405);
   });
 });
+
+describe('les gestes de l’accueil', async () => {
+  const { leGesteDeLAccueil, lActivite } = await import('@/lib/administration/l-activite');
+  const IPHONE_FACEBOOK = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/487.0.0.43.109;FBBV/668114416]';
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  it('un clic sur « Ajouter vavi à Claude » se distingue d’une visite ; l’appareil se lit du User-Agent, rien d’autre', () => {
+    expect(leGesteDeLAccueil('{"chemin":"/","geste":"clic_claude"}', IPHONE_FACEBOOK)).toEqual({ geste: 'clic_claude', appareil: 'telephone', integre: true });
+    expect(leGesteDeLAccueil('{"chemin":"/"}', MAC)).toEqual({ geste: 'visite', appareil: 'ordinateur', integre: false });
+    expect(leGesteDeLAccueil('pas du json', null)).toEqual({ geste: 'visite', appareil: null, integre: false });
+    expect(leGesteDeLAccueil('{"geste":"autre"}', MAC).geste).toBe('visite');
+  });
+  it('le tableau de bord lit clics et appareils, et « — » tant que la migration manque', () => {
+    const M = Date.parse('2026-11-29T18:00:00Z');
+    const avec = lActivite(null, [], [], new Set(), M, 30, { visites: [{ jour: '2026-11-29', visites: 10 }], clics: [{ jour: '2026-11-29', visites: 2 }],
+      appareils: { telephone: 7, ordinateur: 3, integre: 5 }, provenances: [] });
+    expect(avec.accueil).toMatchObject({ periode: 10, clics: { periode: 2 }, appareils: { telephone: 7, ordinateur: 3, integre: 5 } });
+    const sans = lActivite(null, [], [], new Set(), M, 30, { visites: [{ jour: '2026-11-29', visites: 10 }], provenances: [] });
+    expect(sans.accueil).toMatchObject({ periode: 10, clics: null, appareils: null });
+  });
+});

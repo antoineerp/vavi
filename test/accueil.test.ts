@@ -31,8 +31,9 @@ describe('la page d’accueil', () => {
     expect(page).toContain('Votre nom de domaine (bientôt)');
   });
 
-  it('la page compte sa visite, sans cookie : une seule balise vers /api/audience/accueil', () => {
-    expect(page.match(/sendBeacon\('\/api\/audience\/accueil'/g)).toHaveLength(1);
+  it('la page compte sa visite et le clic vers Claude, sans cookie : deux balises vers /api/audience/accueil, la seconde pour « clic_claude »', () => {
+    expect(page.match(/sendBeacon\('\/api\/audience\/accueil'/g)).toHaveLength(2);
+    expect(page).toMatch(/a\[href\^="https:\/\/claude\.ai\/"\][^\n]*geste:'clic_claude'/);
     expect(page).not.toMatch(/document\.cookie|localStorage/);
   });
   it('les prix sont ceux de la grille', () => {

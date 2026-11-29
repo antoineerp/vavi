@@ -80,8 +80,12 @@ export function administrationSurSupabase(base: Base, admin: string):
 
 /** Une visite de l'accueil de vavi (`SQL_DES_VISITES_DE_L_ACCUEIL`), déjà relue par `lireLaVisite`. Sans erreur rendue :
  * une visite qui ne s'écrit pas ne gêne jamais la page. */
-export async function noterUneVisiteDeLAccueil(base: Pick<SupabaseClient, 'from'>, v: { readonly chemin: string; readonly referent: string | null; readonly campagne: string | null }): Promise<void> {
-  await base.from('vavi_visites_de_l_accueil').insert({ chemin: v.chemin, referent: v.referent, campagne: v.campagne });
+export async function noterUneVisiteDeLAccueil(base: Pick<SupabaseClient, 'from'>, v: { readonly chemin: string; readonly referent: string | null; readonly campagne: string | null },
+  g?: { readonly geste: string; readonly appareil: string | null; readonly integre: boolean }): Promise<void> {
+  const ligne = { chemin: v.chemin, referent: v.referent, campagne: v.campagne };
+  // Avant la migration des gestes (29/11), les colonnes manquent : la visite s'écrit quand même, sans eux.
+  if (g) { const r = await base.from('vavi_visites_de_l_accueil').insert({ ...ligne, geste: g.geste, appareil: g.appareil, integre: g.integre }); if (!r.error) return; if (g.geste !== 'visite') return; }
+  await base.from('vavi_visites_de_l_accueil').insert(ligne);
 }
 
 /** Une tentative de brancher vavi dans Claude (`SQL_DES_TENTATIVES`) : `compte` null à l'ouverture de « Autoriser Claude »,
