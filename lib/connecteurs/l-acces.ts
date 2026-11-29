@@ -125,6 +125,20 @@ export const MODELES_DE_CONNECTEURS: readonly ModeleDeConnecteur[] = [
     champs: [{ id: 'ref', libelle: 'Référence du projet', exemple: 'abcdefghijklmnop' }],
     baseUrl: 'https://{ref}.supabase.co', acces: { forme: 'entete-et-bearer', entete: 'apikey' },
   },
+  {
+    id: 'brevo', nom: 'Brevo (campagnes)', nomDansLApp: 'brevo',
+    aide: 'Vos listes de contacts et vos campagnes Brevo : l’app ajoute un contact qui a donné son accord (« /contacts »), lit les statistiques d’une campagne (« /emailCampaigns/<id> »). Une campagne part depuis Brevo, par vous.',
+    ouTrouverLaCle: 'app.brevo.com → votre nom → SMTP & API → onglet API Keys → Generate a new API key.',
+    champs: [],
+    baseUrl: 'https://api.brevo.com/v3', acces: { forme: 'entete', entete: 'api-key' },
+  },
+  {
+    id: 'dropcontact', nom: 'Dropcontact', nomDansLApp: 'dropcontact',
+    aide: 'Complète une fiche professionnelle (nom, société → courriel pro, site, SIREN) : « /v1/enrich/all » en POST, puis le résultat par « /v1/enrich/all/<request_id> ». Des données personnelles partent chez Dropcontact (société française) : dites-le à la personne.',
+    ouTrouverLaCle: 'app.dropcontact.com → Intégrations → API : votre clé (un crédit par fiche trouvée).',
+    champs: [],
+    baseUrl: 'https://api.dropcontact.com', acces: { forme: 'entete', entete: 'X-Access-Token' },
+  },
 ];
 
 /** PURE — un modèle complété : la déclaration du connecteur (adresse, accès, clé composée). */

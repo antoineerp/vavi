@@ -126,6 +126,18 @@ export const MODELES_OAUTH: readonly ModeleOAuth[] = [
     aide: { fr: 'Publier en votre nom sur LinkedIn (« /v2/userinfo » donne votre identifiant, puis « /rest/posts »). La page d’une entreprise demande l’accord de LinkedIn. Accès de 60 jours.',
       en: 'Post on LinkedIn in your name (“/v2/userinfo” gives your id, then “/rest/posts”). A company page needs LinkedIn’s approval. 60-day access.' },
   },
+  {
+    id: 'search-console', nom: 'Google Search Console', nomDansLApp: 'search_console', fournisseur: 'google',
+    portees: ['https://www.googleapis.com/auth/webmasters.readonly'], baseUrl: 'https://www.googleapis.com/webmasters/v3',
+    aide: { fr: 'Lire comment Google montre votre site : « /sites » donne vos sites, puis « /sites/<adresse encodée>/searchAnalytics/query » en POST (recherches, clics, positions). Lecture seule.',
+      en: 'Read how Google shows your site: “/sites” lists your sites, then POST “/sites/<encoded address>/searchAnalytics/query” (queries, clicks, positions). Read only.' },
+  },
+  {
+    id: 'fiche-google', nom: 'Fiche d’établissement Google', nomDansLApp: 'fiche_google', fournisseur: 'google',
+    portees: ['https://www.googleapis.com/auth/business.manage'], baseUrl: 'https://mybusiness.googleapis.com/v4',
+    aide: { fr: 'Lire les avis de votre fiche Google et y répondre (« /accounts/<compte>/locations/<lieu>/reviews »), publier une actualité (« …/localPosts »). Google n’ouvre cette API qu’après une demande d’accès (formulaire « Business Profile API ») : sans son accord, la liaison échoue.',
+      en: 'Read and answer the reviews of your Google profile (“/accounts/<account>/locations/<location>/reviews”), post an update (“…/localPosts”). Google opens this API only after an access request (“Business Profile API” form): without its approval, linking fails.' },
+  },
 ];
 
 /** Ce que le secret d'un connecteur relié garde, en plus de sa base. */
