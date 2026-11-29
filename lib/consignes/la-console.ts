@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -22,6 +22,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   planning: { fr: 'Planning', en: 'Schedule', sert: 'the periods a table holds (bookings, appointments) on a calendar; a free slot opens a dated row' },
   calendriers: { fr: 'Synchroniser les calendriers', en: 'Calendar sync', sert: 'for a table whose periods cannot overlap (a rental, a room): the iCal address vavi serves, to paste into Airbnb, Booking, Google Calendar…, and the iCal addresses of those platforms, pasted here, read every 15 minutes and just before each payment; a period taken elsewhere can no longer be booked in the app' },
   agents: { fr: 'Agents', en: 'Agents', sert: 'each agent of the app (work done without anyone): when it wakes up, its recent runs (result, error, AI tokens), pause and resume it, run a timed agent now; the AI tokens of this month per agent with an estimated cost, and a monthly token cap for the whole app, set by the owner' },
+  resultats: { fr: 'Résultats', en: 'Results', sert: 'what the marketing and sales actions bring, over 7, 30 or 90 days vs the period before: visits → messages received → sales confirmed by Stripe (conversion rates), visits per campaign (utm_campaign), the outreach of the agents (prepared, sent, set aside, unsubscribes), the AI cost of the agents this month and per sale, and the `indicateurs` app.json declares (computed by the app database, as in its pages); a campaign-link maker (utm_source, utm_medium, utm_campaign); the Monday report emailed to the owner, on by default, turned off here' },
   'a-valider': { fr: 'À valider', en: 'To approve', sert: 'the messages the agents PREPARED (ctx.courriel.preparer, ctx.sms.preparer): the owner reads, edits, sends or sets each aside; nothing marketing leaves without this click. Also the opt-out list (« ne plus écrire à »): addresses that used the unsubscribe link vavi adds to every marketing email, or that the owner adds by hand; they receive no marketing message from the app any more (an invoice or a confirmation sent with `service: true` still goes)' },
   donnees: { fr: 'Données', en: 'Data', sert: 'the rows of each table: search, add, change, delete, CSV import and export, planning' },
   utilisateurs: { fr: 'Utilisateurs', en: 'Users', sert: 'the accounts of the app, their roles, invitations' },
