@@ -33,6 +33,13 @@
  *   const total = await ctx.ia.donnee('Le total TTC ?', schema, { images: [{ table: 'tickets', id, colonne: 'photo' }] });
  *   await ctx.courriel.envoyer({ a: client.courriel, sujet: 'Votre facture', texte: '…' });
  *
+ * Un document fait par l'agent (un devis, un bon de commande, une facture en PDF, avec `jspdf` et `jspdf-autotable` du
+ * gabarit) se range dans le champ `fichier` de sa ligne, puis part joint à un courriel :
+ *
+ *   const doc = new jsPDF(); doc.text(`Devis ${devis.numero}`, 14, 20); autoTable(doc, { head: [['Article', 'Prix']], body: lignes });
+ *   await ctx.fichier.joindre('devis', devis.id, 'pdf', { nom: `devis-${devis.numero}.pdf`, contenu: doc.output('arraybuffer') });
+ *   await ctx.courriel.envoyer({ a: client.courriel, sujet: 'Votre devis', texte: '…', pieces: [{ table: 'devis', id: devis.id, colonne: 'pdf' }] });
+ *
  * Une adresse publique SANS clé (un service ouvert, une page, un flux) : l'agent la déclare dans app.json (`internet` de
  * l'agent, le propriétaire la voit dans la console), puis l'appelle ; toute autre adresse est refusée :
  *
@@ -42,7 +49,7 @@
  * Un service à clé (une API payante, une plateforme de factures, un logiciel) est un connecteur, jamais une adresse.
  *
  * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS). Pendant un essai
- * (`try_agent`), seuls les GET partent : une écriture (connecteur ou web), un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
+ * (`try_agent`), seuls les GET partent : une écriture (connecteur ou web), un fichier rangé, un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
  * règles d'accès de l'app (pour le propriétaire, ou pour la personne qui a lancé le bouton) ; l'IA répond sur la clé du
  * propriétaire, dans le plafond de l'agent ; chaque geste est inscrit au journal que le propriétaire lit. Une erreur
  * lancée arrête l'agent, et son message est dit.
@@ -71,7 +78,11 @@ export interface ContexteDAgent {
   };
   readonly courriel: {
     /** Par le fournisseur du propriétaire ; lance une erreur s'il n'est pas branché. 50 destinataires au plus. */
-    envoyer(e: { readonly a: string | readonly string[]; readonly sujet: string; readonly texte: string }): Promise<EnvoiFait>;
+    envoyer(e: {
+      readonly a: string | readonly string[]; readonly sujet: string; readonly texte: string;
+      /** 5 fichiers, 8 Mo en tout au plus : le fichier d'une ligne, ou un fichier fait par l'agent. */
+      readonly pieces?: readonly (ImageDUneLigne | FichierFait)[];
+    }): Promise<EnvoiFait>;
   };
   readonly sms: {
     /** Par le compte Twilio du propriétaire ; numéro international (+33…), 1 600 caractères au plus. */
@@ -80,6 +91,11 @@ export interface ContexteDAgent {
   readonly fichier: {
     /** Le fichier joint à une ligne (un champ `fichier` ou `image`) que ce compte voit. */
     lire(table: Table, id: string, colonne: string): Promise<FichierLu>;
+    /**
+     * Range un fichier que l'agent a fait (un PDF) dans le champ `fichier` d'une ligne que ce compte peut modifier ; il
+     * remplace celui d'avant. 15 Mo au plus. Pendant un essai, rien n'est rangé (`simule`).
+     */
+    joindre(table: Table, id: string, colonne: string, f: FichierFait): Promise<FichierJoint>;
   };
   readonly base: {
     lire<T extends Table>(table: T, o?: { readonly egal?: Partial<Ligne<T>>; readonly limite?: number }): Promise<Ligne<T>[]>;
@@ -131,6 +147,10 @@ export interface EnvoiFait {
   /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
 }
+
+/** Un fichier fait par l'agent : son nom (« devis-014.pdf »), ses octets ; le type se déduit d'un nom en .pdf. */
+export interface FichierFait { readonly nom: string; readonly type?: string; readonly contenu: Uint8Array | ArrayBuffer | string }
+export interface FichierJoint { readonly nom: string; readonly type: string | null; readonly taille: number; readonly simule?: true }
 
 export interface FichierLu {
   readonly nom: string;

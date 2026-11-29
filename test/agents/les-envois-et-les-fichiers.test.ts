@@ -79,8 +79,8 @@ describe('les briques réelles : courriel et SMS', () => {
     const appels: string[] = [];
     expect(await lesBriques({ cles: TWILIO, appels }).sms({ a: '+33612345678', texte: 'rappel' })).toEqual({ lu: true, valeur: { envoye: true, id: 'SM1' } });
     expect(appels[0]).toMatch(/^https:\/\/api\.twilio\.com\//);
-    expect(await lesBriques({}).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' })).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/RESEND_API_KEY/) });
-    expect(await lesBriques({ cles: RESEND, plafond: false }).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' })).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/daily cap/) });
+    expect(await lesBriques({}).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [])).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/RESEND_API_KEY/) });
+    expect(await lesBriques({ cles: RESEND, plafond: false }).courriel({ a: ['a@b.fr'], sujet: 's', texte: 't' }, [])).toMatchObject({ lu: false, pourquoi: expect.stringMatching(/daily cap/) });
   });
 });
 

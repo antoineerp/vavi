@@ -30,6 +30,7 @@ function desBriques(): Briques & { ecrits: unknown[] } {
     fichier: async (c) => (c.table === 'factures' ? { lu: true, valeur: { nom: 'f.pdf', type: 'application/pdf', nature: 'pdf', texte: 'Total 120 €', image: false } }
       : { lu: false, pourquoi: `fichier ${c.table} ${c.id} ${c.colonne}: Aucune pièce jointe ici` }),
     comptes: async () => ({ lu: true, valeur: ['00000000-0000-4000-8000-000000000001'] }),
+    joindre: async (c, f) => { ecrits.push({ joindre: c, nom: f.nom, taille: f.octets.byteLength }); return { lu: true, valeur: { nom: f.nom, type: f.type, taille: f.octets.byteLength } }; },
     web: async (d) => { ecrits.push({ web: d }); return { lu: true, valeur: { ok: true, statut: 200, corps: '{"t":12}', donnees: { t: 12 } } }; },
   };
 }

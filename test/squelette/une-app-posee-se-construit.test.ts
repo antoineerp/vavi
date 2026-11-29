@@ -56,11 +56,54 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
       courriel: async () => ({ lu: true as const, valeur: { envoye: true, id: null } }), sms: async () => ({ lu: true as const, valeur: { envoye: true, id: null } }),
       fichier: async () => ({ lu: false as const, pourquoi: 'aucun fichier' }),
       comptes: async () => ({ lu: true as const, valeur: [] }),
-      web: async () => ({ lu: true as const, valeur: { ok: true, statut: 200, corps: '{}' } }) });
+      web: async () => ({ lu: true as const, valeur: { ok: true, statut: 200, corps: '{}' } }),
+      joindre: async () => ({ lu: true as const, valeur: { nom: 'f.pdf', type: 'application/pdf', taille: 1 } }) });
     expect(await lancerUnAgent({ code: code!, briques: briques([{ id: 'd1', texte: 'fuite' }]), declencheur: { type: 'essai', entree: '' } })).toMatchObject({ ok: true, resultat: '1 classées' });
     const r = await lancerUnAgent({ code: code!, briques: briques([]), declencheur: { type: 'essai', entree: '' } });
     expect(r).toMatchObject({ ok: false, etape: 'agent', erreur: 'rien à classer' });
     expect(r.ok ? '' : r.pile).toMatch(/src\/agents\/tri\.ts:5/);
+  }, 600_000);
+  // 29/11 : un agent fait un vrai PDF avec jsPDF du gabarit, le range dans sa ligne et l'envoie ; ses adresses partent avec
+  // le build (`dist/_agents/internet.json`).
+  it('un agent fabrique un PDF avec jsPDF, le range et le joint ; ses adresses partent avec le build', async () => {
+    const m = unManifeste({ nature: 'app', nom: 'Essai devis',
+      roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
+      tables: [{ nom: 'devis', libelle: 'Devis', appartenance: 'publique', lecture: ['gerant'], ecriture: ['gerant'],
+        champs: [{ nom: 'numero', libelle: 'Numéro', type: 'texte', obligatoire: true }, { nom: 'pdf', libelle: 'PDF', type: 'fichier' }] }],
+      agents: [{ nom: 'devis_pdf', libelle: 'Devis en PDF', dit: 'Fait le PDF de chaque devis et l’envoie.', reveil: { type: 'bouton', par: ['gerant'] }, internet: ['https://api.open-meteo.com/v1'] }] });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', ACCUEIL);
+    arbre.set('src/agents/devis_pdf.ts', [
+      "import { jsPDF } from 'jspdf';",
+      "import { autoTable } from 'jspdf-autotable';",
+      "import type { Agent } from '@/lib/agent';",
+      'const agent: Agent = async (ctx) => {',
+      '  const doc = new jsPDF();',
+      "  doc.text('Devis n° 014 — 120,00 €', 14, 20);",
+      "  autoTable(doc, { head: [['Article', 'Prix']], body: [['Pose', '120,00 €']], startY: 30 });",
+      "  const r = await ctx.fichier.joindre('devis', 'd1', 'pdf', { nom: 'devis-014.pdf', contenu: doc.output('arraybuffer') });",
+      "  await ctx.courriel.envoyer({ a: 'client@exemple.fr', sujet: 'Votre devis', texte: 'Ci-joint.', pieces: [{ table: 'devis', id: 'd1', colonne: 'pdf' }] });",
+      '  return `${r.type} ${r.taille}`;',
+      '};',
+      'export default agent;',
+      '',
+    ].join('\n'));
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+    expect(JSON.parse(c.dist.get('_agents/internet.json')!.toString())).toEqual({ devis_pdf: ['api.open-meteo.com'] });
+    const ranges: { nom: string; octets: Uint8Array }[] = [];
+    const envoyes: unknown[] = [];
+    const r = await lancerUnAgent({ code: c.dist.get('_agents/devis_pdf.cjs')!, declencheur: { type: 'bouton', entree: '' }, briques: {
+      ia: async () => ({ lu: false as const, pourquoi: '' }), lire: async () => ({ lu: true as const, valeur: [] }), creer: async () => ({ lu: true as const, valeur: 'x' }),
+      modifier: async () => ({ lu: true as const, valeur: null }), connecteur: async () => ({ lu: false as const, pourquoi: '' }), sms: async () => ({ lu: false as const, pourquoi: '' }),
+      fichier: async () => ({ lu: false as const, pourquoi: '' }), comptes: async () => ({ lu: true as const, valeur: [] }), web: async () => ({ lu: false as const, pourquoi: '' }),
+      courriel: async (_e, pieces) => { envoyes.push(pieces); return { lu: true as const, valeur: { envoye: true, id: 'e1' } }; },
+      joindre: async (_c, f) => { ranges.push(f); return { lu: true as const, valeur: { nom: f.nom, type: f.type, taille: f.octets.byteLength } }; },
+    } });
+    expect(r).toMatchObject({ ok: true, resultat: expect.stringMatching(/^application\/pdf \d{4,}$/) });
+    expect(Buffer.from(ranges[0]!.octets).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(envoyes).toEqual([[{ ligne: { table: 'devis', id: 'd1', colonne: 'pdf' } }]]);
   }, 600_000);
   // 25/11 : l'IA servie par vavi, et ce que Claude fait lui-même dans la page (un PDF), compilent dans une app posée.
   it('une page qui appelle l’IA et compose un PDF dans la page se construit', async () => {

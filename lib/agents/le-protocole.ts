@@ -2,16 +2,16 @@
  * LE PROTOCOLE D'UN AGENT — ce que le code d'un agent peut demander à la plateforme, ligne par ligne, depuis son bac à
  * sable (`le-moteur.ts`) : l'IA, lire, créer, modifier une ligne, appeler un logiciel branché (un connecteur de l'app, par
  * son nom : la plateforme sort, l'agent ne voit jamais ni clé ni jeton ; 28/11), lire ou appeler une adresse publique que
- * l'agent déclare (`agents[].internet`, sans clé ; 29/11), envoyer un courriel ou un SMS par le fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), écrire au
- * journal. Rien d'autre n'existe
+ * l'agent déclare (`agents[].internet`, sans clé ; 29/11), envoyer un courriel ou un SMS par le fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), ranger un fichier qu'il a
+ * fait (un PDF) dans une ligne et le joindre à un courriel (29/11), écrire au journal. Rien d'autre n'existe
  * pour lui : ni réseau, ni disque, ni secret. Chaque demande est relue ici avant d'atteindre une brique ; une forme fausse est un
  * refus dit à l'agent (son code lance alors une erreur lisible), jamais une exception du serveur. PUR.
  *
  * Neuf dans vavi (Antoine, 26/11, « Quatre briques, Claude écrit l'agent »).
  */
-import { lireLEnvoi, type Envoi } from '@/lib/capacites/le-courriel';
+import { lireLEnvoi, PIECES_D_UN_COURRIEL, type Envoi, type FichierJoint } from '@/lib/capacites/le-courriel';
 import { lireLeSms, type Sms } from '@/lib/capacites/le-sms';
-import { lireLaCible, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
+import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
@@ -26,8 +26,13 @@ export interface Briques {
   modifier(table: string, id: string, valeurs: Readonly<Record<string, unknown>>): Promise<Issue<null>>;
   /** Un connecteur de l'app, appelé par son nom ; la réponse du service (même un 4xx), ou le refus de la plateforme. */
   connecteur(nom: string, d: DemandeAUnConnecteur): Promise<Issue<ReponseDUnConnecteur>>;
-  /** Par le fournisseur du propriétaire (jamais appelé pendant un essai : le protocole rend `simule`). */
-  courriel(e: Envoi): Promise<Issue<EnvoiFait>>;
+  /**
+   * Par le fournisseur du propriétaire (jamais appelé pendant un essai : le protocole rend `simule`), avec ses pièces : le
+   * fichier d'une ligne que ce compte voit, ou un fichier fait par l'agent (un PDF), en base64.
+   */
+  courriel(e: Envoi, pieces: readonly PieceDUnCourriel[]): Promise<Issue<EnvoiFait>>;
+  /** Range un fichier fait par l'agent (un PDF) dans le champ `fichier` d'une ligne, sous les règles d'accès (29/11). */
+  joindre(c: CibleDUnePiece, f: { readonly nom: string; readonly type: string; readonly octets: Uint8Array }): Promise<Issue<FichierJoindu>>;
   sms(s: Sms): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
@@ -52,6 +57,24 @@ export interface EnvoiFait {
   /** Pendant un essai : rien n'est parti. */
   readonly simule?: true;
 }
+export type PieceDUnCourriel = { readonly ligne: CibleDUnePiece } | { readonly fichier: FichierJoint };
+export interface FichierJoindu { readonly nom: string; readonly type: string | null; readonly taille: number; readonly simule?: true }
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const NOM_DE_FICHIER = /^[^\\/\u0000-\u001f]{1,120}$/;
+/** Les octets d'un base64 (sans le décoder). PUR. */
+const octetsDuBase64 = (b: string): number => Math.floor((b.length * 3) / 4) - (b.endsWith('==') ? 2 : b.endsWith('=') ? 1 : 0);
+/** Un fichier fait par l'agent, relu : un nom, un type, un contenu base64 non vide. PUR. */
+function lireUnFichierFait(x: unknown, max: number): Issue<FichierJoint> {
+  const o = objet(x) ? x : {};
+  const nom = typeof o.nom === 'string' ? o.nom.trim() : '';
+  if (!NOM_DE_FICHIER.test(nom)) return refus('the file needs a `nom` (« devis-2026-014.pdf »), 120 characters at most, without « / »');
+  const type = typeof o.type === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(o.type) ? o.type.toLowerCase() : /\.pdf$/i.test(nom) ? 'application/pdf' : 'application/octet-stream';
+  const contenu = typeof o.contenu === 'string' ? o.contenu.replace(/\s+/g, '') : '';
+  if (!contenu || contenu.length % 4 !== 0 || !BASE64.test(contenu)) return refus('the file `contenu` is its bytes (a Uint8Array, an ArrayBuffer, or base64)');
+  if (octetsDuBase64(contenu) > max) return refus(`the file weighs more than ${Math.round(max / 1024 / 1024)} MB`);
+  return { lu: true, valeur: { nom, type, contenu } };
+}
+
 export interface FichierLu { readonly nom: string; readonly type: string | null; readonly nature: string; readonly texte: string | null; readonly image: boolean }
 
 export interface DemandeAUnConnecteur {
@@ -147,10 +170,21 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails or SMS per run`);
       const lu = op === 'courriel' ? lireLEnvoi({ to: a.a, subject: a.sujet, text: a.texte }) : lireLeSms({ to: a.a, body: a.texte });
       if (!lu.lu) return refus(`${op}.envoyer: ${lu.pourquoi}`);
-      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : op === 'courriel' ? await b.courriel(lu.valeur as Envoi) : await b.sms(lu.valeur as Sms);
+      const brutes = op === 'sms' || a.pieces === undefined || a.pieces === null ? [] : Array.isArray(a.pieces) ? a.pieces : null;
+      if (!brutes || brutes.length > PIECES_D_UN_COURRIEL.nombre) return refus(`courriel.envoyer: \`pieces\` is a list of at most ${PIECES_D_UN_COURRIEL.nombre} files: { table, id, colonne } (the file of a row) or { nom, contenu } (a file the agent made)`);
+      const pieces: PieceDUnCourriel[] = [];
+      for (const x of brutes) {
+        const ligne = objet(x) && 'table' in x ? lireLaCible(x) : null;
+        if (ligne && !ligne.lu) return refus(`courriel.pieces: ${ligne.pourquoi}`);
+        if (ligne?.lu) { pieces.push({ ligne: ligne.valeur }); continue; }
+        const f = lireUnFichierFait(x, PIECES_D_UN_COURRIEL.octets);
+        if (!f.lu) return refus(`courriel.pieces: ${f.pourquoi}`);
+        pieces.push({ fichier: f.valeur });
+      }
+      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : op === 'courriel' ? await b.courriel(lu.valeur as Envoi, pieces) : await b.sms(lu.valeur as Sms);
       const qui = op === 'courriel' ? (lu.valeur as Envoi).a.join(', ') : (lu.valeur as Sms).a;
       // Chaque envoi au journal : le propriétaire voit à qui son agent a écrit.
-      inscrire(c, `${op} → ${qui.slice(0, 200)} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
+      inscrire(c, `${op} → ${qui.slice(0, 200)}${pieces.length ? ` (${pieces.length} file${pieces.length > 1 ? 's' : ''})` : ''} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
       return r;
     }
     case 'fichier': {
@@ -177,6 +211,18 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.web({ url: url.toString(), methode, entetes, corps: methode === 'GET' ? null : corps });
       // Chaque appel au journal : le propriétaire voit où son agent est allé.
       inscrire(c, `web ${methode} ${url.toString().slice(0, 160)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
+      return r;
+    }
+    case 'joindre': {
+      const cible = lireLaCible(a);
+      if (!cible.lu) return refus(`fichier.joindre: ${cible.pourquoi}`);
+      const f = lireUnFichierFait(a.fichier, OCTETS_D_UNE_PIECE);
+      if (!f.lu) return refus(`fichier.joindre: ${f.pourquoi}`);
+      const taille = octetsDuBase64(f.valeur.contenu);
+      // Pendant un essai, la ligne est celle d'une copie : rien n'est rangé, le fichier fait est seulement relu.
+      const r: Issue<FichierJoindu> = c.essai ? { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, taille, simule: true } }
+        : await b.joindre(cible.valeur, { nom: f.valeur.nom, type: f.valeur.type, octets: new Uint8Array(Buffer.from(f.valeur.contenu, 'base64')) });
+      inscrire(c, `fichier ${f.valeur.nom} (${Math.ceil(taille / 1024)} KB) → ${cible.valeur.table} ${cible.valeur.id.slice(0, 8)} ${cible.valeur.colonne} : ${r.lu ? (r.valeur.simule ? 'not saved (try)' : 'saved') : r.pourquoi}`);
       return r;
     }
     case 'comptes': {

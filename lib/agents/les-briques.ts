@@ -11,9 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
 import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_IA, type Appel } from '@/lib/capacites/l-ia';
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
-import { envoyer, leFournisseur, EXPEDITEUR, type Appel as AppelDuCourriel } from '@/lib/capacites/le-courriel';
+import { envoyer, leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
 import { envoyerLeSms, lOperateur, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
-import { ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
+import { joindreUnePiece, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
 import { HoteAutorise } from '@/lib/backend/app/les-agents';
@@ -128,13 +128,22 @@ export function lesBriquesReelles(o: {
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
     },
-    async courriel(e) {
+    async courriel(e, pieces) {
+      // Les fichiers d'abord : une pièce illisible n'envoie pas un courriel à moitié.
+      const joints: FichierJoint[] = [];
+      for (const p of pieces) {
+        if ('fichier' in p) { joints.push(p.fichier); continue; }
+        const f = await ouvrir(p.ligne);
+        if (!f.lu) return refus(`courriel: ${f.pourquoi}`);
+        joints.push({ nom: f.valeur.nom, type: f.valeur.type ?? 'application/octet-stream', contenu: Buffer.from(f.valeur.octets).toString('base64') });
+      }
+      if (joints.reduce((t, x) => t + x.contenu.length * 0.75, 0) > PIECES_D_UN_COURRIEL.octets) return refus(`courriel: the files weigh more than ${PIECES_D_UN_COURRIEL.octets / 1024 / 1024} MB together`);
       const f = await leFournisseur(o.secret);
       if (!f.lu) return refus(`courriel: the secret keys of the project could not be read (${f.pourquoi})`);
       if (!f.valeur) return refus(`courriel: sending emails is not set up; the owner stores, in the vavi console (Secret keys), the key of their provider (BREVO_API_KEY, MAILJET_API_KEY and MAILJET_SECRET_KEY, RESEND_API_KEY or SENDGRID_API_KEY) and ${EXPEDITEUR}, the verified sending address`);
       const p = await plafond('courriel');
       if (p) return refus(`courriel: ${p}`);
-      const r = await envoyer(sortie, f.valeur, e);
+      const r = await envoyer(sortie, f.valeur, joints.length ? { ...e, pieces: joints } : e);
       return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.id } } : refus(`courriel: ${r.pourquoi}`);
     },
     async sms(s) {
@@ -145,6 +154,10 @@ export function lesBriquesReelles(o: {
       if (p) return refus(`sms: ${p}`);
       const r = await envoyerLeSms(sortie, op.valeur, s);
       return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`sms: ${r.pourquoi}`);
+    },
+    async joindre(c, f) {
+      const r = await joindreUnePiece(o.projet, o.compte, c, f, o.pieces);
+      return r.lu ? { lu: true, valeur: { nom: r.valeur.nom, type: r.valeur.type, taille: r.valeur.taille } } : refus(`fichier.joindre ${cibleDite(c)}: ${r.pourquoi}`);
     },
     async fichier(c) {
       const f = await ouvrir(c);
