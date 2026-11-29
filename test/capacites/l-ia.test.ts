@@ -32,11 +32,17 @@ describe('l’IA d’une app', () => {
     expect(d).toMatchObject({ lu: true, valeur: { proposer: 'notes', maxTokens: 8000, images: [{ type: 'image/jpeg', donnees: 'AAAA' }] } });
   });
 
-  it('l’outil est forcé, l’image vient avant la consigne', () => {
-    const d = lireLaDemande({ prompt: 'Lis', schema: SCHEMA, images: ['data:image/png;base64,AAAA'] });
+  // INCIDENT 29/11 : un outil FORCÉ (« tool » ou « any ») rend 400 sur les modèles actuels ; rougit sur le code d'avant.
+  it('l’outil est offert sans être forcé, la consigne le nomme, l’image vient avant le texte', () => {
+    const d = lireLaDemande({ prompt: 'Lis', system: 'Tu es bref.', schema: SCHEMA, images: ['data:image/png;base64,AAAA'] });
     if (!d.lu) throw new Error(d.pourquoi);
-    const r = laRequete(d.valeur, 'm') as { tool_choice: unknown; messages: { content: { type: string }[] }[] };
-    expect(r.tool_choice).toEqual({ type: 'tool', name: 'reponse' });
+    const r = laRequete(d.valeur, 'm') as { tool_choice: { type: string }; system: string; messages: { content: { type: string }[] }[] };
+    expect(r.tool_choice.type).not.toMatch(/^(tool|any)$/);
+    expect(r.system.startsWith('Tu es bref.')).toBe(true);
+    expect(r.system).toContain('« reponse »');
+    const sansForme = laRequete({ ...d.valeur, outil: null, system: null }, 'm') as Record<string, unknown>;
+    expect(sansForme.system).toBeUndefined();
+    expect(sansForme.tool_choice).toBeUndefined();
     expect(r.messages[0]!.content.map((b) => b.type)).toEqual(['image', 'text']);
   });
 

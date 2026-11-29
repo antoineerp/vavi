@@ -72,18 +72,27 @@ export function lireLaDemande(corps: Record<string, unknown>): Issue<DemandeALIA
   return { lu: true, valeur: { prompt, system, maxTokens, outil, images, proposer } };
 }
 
-/** La requête Anthropic. L'outil est FORCÉ : « demander une forme » n'est pas « l'espérer ». PUR. */
+/** La consigne qui nomme l'outil : les modèles actuels refusent un outil FORCÉ (`tool_choice` « tool » ou « any » : 400). */
+export const CONSIGNE_DE_LA_FORME = `Rends ta réponse en appelant l'outil « ${NOM_DE_L_OUTIL} », une seule fois, avec tous ses champs remplis. N'écris rien d'autre.`;
+
+/**
+ * La requête Anthropic. INCIDENT 29/11 : `tool_choice: { type: 'tool' }` rend 400 sur les modèles actuels
+ * (« tool_choice: type "tool" and "any" are not supported for this model ») ; toute demande à schéma échouait.
+ * La forme se demande par l'outil offert (`auto`) et une consigne qui le nomme ; la réponse sans appel reste
+ * « sans-decision », jamais une donnée vide. PUR.
+ */
 export function laRequete(d: DemandeALIA, modele: string): Record<string, unknown> {
+  const system = d.outil ? [d.system, CONSIGNE_DE_LA_FORME].filter(Boolean).join('\n\n') : d.system;
   return {
     model: modele,
     max_tokens: d.maxTokens,
-    ...(d.system ? { system: d.system } : {}),
+    ...(system ? { system } : {}),
     messages: [{
       role: 'user',
       content: d.images.length === 0 ? d.prompt
         : [...d.images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.donnees } })), { type: 'text', text: d.prompt }],
     }],
-    ...(d.outil ? { tools: [d.outil], tool_choice: { type: 'tool', name: d.outil.name } } : {}),
+    ...(d.outil ? { tools: [d.outil], tool_choice: { type: 'auto' } } : {}),
   };
 }
 
