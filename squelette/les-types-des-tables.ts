@@ -81,7 +81,7 @@ export const FONCTIONS_PAS_ENCORE_SERVIES = ['pdf', 'recherche', 'telephone', 'a
  * qui ne va jamais dans le navigateur (règle 6) ; elle attend sa route vavi.
  */
 export const CE_QUE_CLAUDE_FAIT_DANS_LA_PAGE: Readonly<Record<(typeof FONCTIONS_PAS_ENCORE_SERVIES)[number], string | null>> = {
-  pdf: 'generate the PDF in the page with `jspdf` (tables: `jspdf-autotable`), from the rows the page already reads',
+  pdf: 'generate the PDF in the page with `jspdf` (tables: `jspdf-autotable`), from the rows the page already reads; with no one in front of the screen (a quote, an order form, an invoice made by an agent), the agent imports the same packages, keeps the PDF in the file field of its row (ctx.fichier.joindre) and attaches it to an email (its option pieces), as src/lib/agent.ts shows',
   recherche: 'search in the page, over the rows it reads from the tables (filter, sort, highlight)',
   agenda: 'show the calendar with `react-day-picker` and `date-fns`, the dates kept in a declared table with a periode; to stay in step with Airbnb, Booking or Google Calendar, make the periods exclusive: vavi then serves their iCal address and reads those platforms every 15 minutes and before each payment, and the person pastes the addresses in the console screen « Synchroniser les calendriers » (nothing to code)',
   telephone: null,

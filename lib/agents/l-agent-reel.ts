@@ -32,9 +32,10 @@ export interface AgentAFaireTourner {
 /** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur. */
 export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50 } as const;
 
-/** Les pièces jointes, lues seulement, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
+/** Les pièces jointes, lues et rangées, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
 function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDesPieces {
-  const aucun = async () => 'an agent does not write files';
+  // Un agent range un fichier qu'il a fait (un PDF) dans le champ d'une ligne : la base décide (`piece_joindre`, sous la RLS
+  // du compte). Pendant un essai, le protocole ne l'appelle jamais.
   return {
     schema: async () => ({ lu: true, valeur: schema }),
     base: (c, s, f, a) => plateformePour(base, c, s, f, a),
@@ -43,7 +44,15 @@ function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDes
       if (error) return /not.?found|404|400/i.test(error.message) ? { lu: true, valeur: null } : { lu: false, pourquoi: error.message };
       return { lu: true, valeur: new Uint8Array(await data.arrayBuffer()) };
     },
-    deposer: aucun, supprimer: aucun,
+    async deposer(chemin, octets, type) {
+      const { error } = await base.storage.from(SEAU_DES_PIECES).upload(chemin, octets, { contentType: type || 'application/octet-stream', upsert: false });
+      return error ? error.message : null;
+    },
+    async supprimer(chemins) {
+      if (chemins.length === 0) return null;
+      const { error } = await base.storage.from(SEAU_DES_PIECES).remove([...chemins]);
+      return error ? error.message : null;
+    },
   };
 }
 
