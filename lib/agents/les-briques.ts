@@ -4,7 +4,8 @@
  * plafond quotidien que l'agent déclare (`ia_par_jour`, compté en base), et les connecteurs de l'app par la même porte que
  * ses pages (`appelerUnConnecteur` : clé ou compte relié renouvelé, hôte déclaré seul) ; le courriel et le SMS par le
  * fournisseur du propriétaire, à sa clé, dans un plafond par jour ; le fichier joint à une ligne, ouvert sous la RLS du
- * compte (`ouvrirUnePiece`), lu en texte (`lireUnFichier`) ou montré à l'IA s'il est une image (28/11). Aucune autre porte.
+ * compte (`ouvrirUnePiece`), lu en texte (`lireUnFichier`) ou montré à l'IA s'il est une image (28/11) ; les adresses
+ * publiques que l'agent déclare, par la porte de sortie (29/11). Aucune autre porte.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
@@ -14,6 +15,8 @@ import { envoyer, leFournisseur, EXPEDITEUR, type Appel as AppelDuCourriel } fro
 import { envoyerLeSms, lOperateur, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
 import { ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
+import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
+import { HoteAutorise } from '@/lib/backend/app/les-agents';
 import type { Briques, Issue } from './le-protocole';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
@@ -32,6 +35,15 @@ const OCTETS_D_UNE_IMAGE = 5 * 1024 * 1024;
 const cibleDite = (c: CibleDUnePiece): string => `${c.table} ${c.id} ${c.colonne}`;
 
 const refus = (pourquoi: string): Issue<never> => ({ lu: false, pourquoi });
+
+/** PURE — les hôtes d'un agent, lus du build vert ; une entrée illisible n'ouvre rien. */
+export function lesHotesDeLAgent(texte: string | null, nom: string): string[] {
+  try {
+    const t = JSON.parse(texte ?? '{}') as Record<string, unknown>;
+    const brut = Array.isArray(t[nom]) ? t[nom] as unknown[] : [];
+    return brut.flatMap((h) => { const r = HoteAutorise.safeParse(h); return r.success ? [r.data] : []; });
+  } catch { return []; }
+}
 
 /** Ce que la base répond, dit sans le jargon : l'agent le lit comme une erreur. PUR. */
 export function enMotsDeLaBase(geste: string, table: string, pourquoi: string): string {
@@ -62,6 +74,10 @@ export function lesBriquesReelles(o: {
   readonly pieces: DependancesDesPieces;
   readonly projet: string;
   readonly envoi?: AppelDuCourriel;
+  /** Les hôtes que cet agent déclare (`agents[].internet` du build vert) ; absent ou vide : il ne sort pas. */
+  readonly internet?: readonly string[];
+  /** La porte de sortie (`fetchSortant`) ; injectable pour les essais. */
+  readonly sortir?: (url: string, o: OptionsSortie) => Promise<ReponseSortante | SortieRefusee>;
 }): Briques {
   const ouvrir = async (c: CibleDUnePiece) => {
     const r = await ouvrirUnePiece(o.projet, o.compte, c, o.pieces);
@@ -138,6 +154,23 @@ export function lesBriquesReelles(o: {
       const t = await lireUnFichier(f.valeur.octets, f.valeur.nom);
       if (!t.lu) return refus(`fichier ${cibleDite(c)}: ${t.pourquoi}`);
       return { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, nature: t.valeur.nature, texte: t.valeur.texte, image: false } };
+    },
+    async web(d) {
+      // LA PORTE (29/11) : https seul, l'hôte déclaré par l'agent seul, aucune adresse interne, chaque redirection revalidée.
+      const hote = new URL(d.url).hostname;
+      const internet = o.internet ?? [];
+      if (!internet.length) return refus(`web: this agent declares no address; add « ${hote} » to its \`internet\` in app.json (the owner sees the list in the console), then build again`);
+      const r = await (o.sortir ?? fetchSortant)(d.url, { hotesAutorises: internet, methode: d.methode,
+        entetes: { accept: 'application/json, text/*;q=0.9, */*;q=0.5', 'user-agent': 'vavi-agent (+https://www.vavi.dev)', ...d.entetes },
+        ...(d.corps !== null ? { corps: d.corps } : {}) })
+        .catch((e: unknown) => ({ ok: false as const, raison: 'injoignable' as const, detail: String((e as Error)?.message ?? e).slice(0, 160) }));
+      if ('raison' in r) {
+        if (r.raison === 'hote-hors-liste') return refus(`web: « ${hote} » is not in the \`internet\` of this agent in app.json (${internet.join(', ')}); add it, then build again`);
+        return refus(`web: ${r.raison === 'injoignable' ? `${hote} did not answer` : r.raison} (${r.detail.slice(0, 200)})`);
+      }
+      let donnees: unknown;
+      try { donnees = JSON.parse(r.corps); } catch { donnees = undefined; }
+      return { lu: true, valeur: { ok: r.ok, statut: r.statut, corps: r.corps, ...(donnees !== undefined ? { donnees } : {}) } };
     },
     async comptes(nom) {
       if (o.compte !== o.proprietaire) {

@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Magasin } from '@/lib/publication/le-magasin';
 import { racineDuBuild } from '@/lib/publication/publier';
 import { DOSSIER_DES_AGENTS } from '@/lib/publication/servir';
+import { INTERNET_DES_AGENTS } from '@/lib/atelier/construire';
 import { leSecretScelle } from '@/lib/projets/les-projets';
 import { MODELE_PAR_DEFAUT, SECRET_DE_L_IA } from '@/lib/capacites/l-ia';
 import { IA_PAR_JOUR, type Agent } from '@/lib/backend/app/les-agents';
@@ -15,7 +16,7 @@ import { lesComptesQuiOntRelie, lesConnecteursDuProjet } from '@/lib/connecteurs
 import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lancerUnAgent, type Course } from './le-moteur';
-import { lesBriquesReelles } from './les-briques';
+import { lesBriquesReelles, lesHotesDeLAgent } from './les-briques';
 
 export interface AgentAFaireTourner {
   readonly base: SupabaseClient; readonly magasin: Magasin;
@@ -49,6 +50,7 @@ function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDes
 export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course | { readonly raison: string }> {
   const code = await o.magasin.lire(`${racineDuBuild(o.projet, o.empreinte)}/${DOSSIER_DES_AGENTS}/${o.agent.nom}.cjs`).catch(() => 'absent' as const);
   if (code === 'absent') return { raison: `the green build has no code for the agent ${o.agent.nom} (src/agents/${o.agent.nom}.ts): build again` };
+  const internet = await o.magasin.lire(`${racineDuBuild(o.projet, o.empreinte)}/${DOSSIER_DES_AGENTS}/${INTERNET_DES_AGENTS}`).then((x) => (x === 'absent' ? null : x.octets.toString('utf8'))).catch(() => null);
   const s = await leSecretScelle(o.base, o.projet, SECRET_DE_L_IA);
   if (!s.lu) return { raison: `the secret keys of the project could not be read (${s.pourquoi})` };
   const ouverte = s.valeur === null ? null : o.ouvrir(o.projet, SECRET_DE_L_IA, s.valeur);
@@ -64,6 +66,7 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       projet: o.projet,
+      internet: lesHotesDeLAgent(internet, o.agent.nom),
       pieces: lesPiecesDeLAgent(o.base, o.schema),
       async secret(nom) {
         const x = await leSecretScelle(o.base, o.projet, nom);

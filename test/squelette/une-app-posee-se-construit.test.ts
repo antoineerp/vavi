@@ -55,7 +55,8 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
       connecteur: async () => ({ lu: true as const, valeur: { ok: true, statut: 200, corps: '{}' } }),
       courriel: async () => ({ lu: true as const, valeur: { envoye: true, id: null } }), sms: async () => ({ lu: true as const, valeur: { envoye: true, id: null } }),
       fichier: async () => ({ lu: false as const, pourquoi: 'aucun fichier' }),
-      comptes: async () => ({ lu: true as const, valeur: [] }) });
+      comptes: async () => ({ lu: true as const, valeur: [] }),
+      web: async () => ({ lu: true as const, valeur: { ok: true, statut: 200, corps: '{}' } }) });
     expect(await lancerUnAgent({ code: code!, briques: briques([{ id: 'd1', texte: 'fuite' }]), declencheur: { type: 'essai', entree: '' } })).toMatchObject({ ok: true, resultat: '1 classées' });
     const r = await lancerUnAgent({ code: code!, briques: briques([]), declencheur: { type: 'essai', entree: '' } });
     expect(r).toMatchObject({ ok: false, etape: 'agent', erreur: 'rien à classer' });

@@ -21,7 +21,8 @@ const M = {
     lignes: (n: number) => `${n} table${n > 1 ? 's' : ''}`, cycle: (etats: string) => `suit un cycle : ${etats}`, sansCycle: 'sans cycle',
     envoi: 'une personne sans compte y envoie une ligne, gardée et transmise par courriel', panier: 'un panier, payé par Stripe sur votre compte relié',
     prix: (p: number | null, d: string) => (p === null ? 'prix à fixer : rien ne s’encaisse avant' : `${p} ${d}`), aucune: 'aucune',
-    pasEncore: 'déclarée dans l’app, pas encore active dans vavi', secret: 'demande la clé de votre fournisseur (Secrets)', declare: 'déclarée' },
+    pasEncore: 'déclarée dans l’app, pas encore active dans vavi', secret: 'demande la clé de votre fournisseur (Secrets)', declare: 'déclarée',
+    internet: (h: readonly string[]) => `va sur internet, seulement à : ${h.join(', ')}` },
   en: { nature: 'Kind', langues: 'Languages', ecrans: 'Screens', roles: 'Roles and access', donnees: 'Data', public: 'What visitors send', vente: 'Sales',
     capacites: 'Capabilities', auto: 'Automations and agents', natures: { site: 'showcase site', boutique: 'shop', app: 'app', jeu: 'game', document: 'document' } as Record<string, string>, boutique: 'shop',
     noms: { ia: 'AI', courriel: 'sending e-mails', pdf: 'PDF documents', lecture: 'reading files', lieu: 'addresses and places', recherche: 'search by meaning', connecteur: 'connected software', sms: 'SMS', telephone: 'phone', agenda: 'calendar', ephemeride: 'ephemerides', phototheque: 'photo library', film: 'photo films', prospects: 'company register', coffre: 'document vault' } as Record<string, string>,
@@ -29,7 +30,8 @@ const M = {
     lignes: (n: number) => `${n} table${n > 1 ? 's' : ''}`, cycle: (etats: string) => `follows a cycle: ${etats}`, sansCycle: 'no cycle',
     envoi: 'a person without an account sends a row here, kept and forwarded by e-mail', panier: 'a cart, paid through Stripe on your linked account',
     prix: (p: number | null, d: string) => (p === null ? 'price to set: nothing is charged before' : `${p} ${d}`), aucune: 'none',
-    pasEncore: 'declared in the app, not active in vavi yet', secret: 'needs your provider’s key (Secrets)', declare: 'declared' },
+    pasEncore: 'declared in the app, not active in vavi yet', secret: 'needs your provider’s key (Secrets)', declare: 'declared',
+    internet: (h: readonly string[]) => `goes on the internet, only to: ${h.join(', ')}` },
 } as const;
 
 /** Les capacités qui demandent une clé du propriétaire avant de servir. */
@@ -56,7 +58,7 @@ export function leTableauDesFonctions(m: Manifeste, langue: Langue, secrets: Rea
       libelle: t.noms[k] ?? k, ...(AVEC_UNE_CLE.has(k) && secrets.size === 0 ? { detail: t.secret, etat: 'a_regler' as const, ou: 'secrets' as const } : { detail: t.declare, etat: 'actif' as const }) })) },
     { titre: t.auto, fonctions: [
       ...m.automatisations.map((a) => ({ libelle: a.dit, detail: t.pasEncore, etat: 'pas_encore' as const })),
-      ...m.agents.map((a) => ({ libelle: a.libelle, detail: a.dit, etat: 'actif' as const })),
+      ...m.agents.map((a) => ({ libelle: a.libelle, detail: a.internet?.length ? `${a.dit} · ${t.internet(a.internet)}` : a.dit, etat: 'actif' as const })),
     ] },
   ];
   return sections.filter((s) => s.fonctions.length > 0);

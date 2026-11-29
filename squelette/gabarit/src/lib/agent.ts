@@ -14,7 +14,7 @@
  *   };
  *   export default agent;
  *
- * Il tourne sur le serveur, dans un bac à sable sans réseau : il n'agit que par ce contexte. Un logiciel branché par le
+ * Il tourne sur le serveur, dans un bac à sable sans réseau direct : il n'agit que par ce contexte. Un logiciel branché par le
  * propriétaire dans la console (Connecteurs : une clé, ou un compte relié comme Gmail) s'appelle par son nom :
  *
  *   const r = await ctx.connecteur.appeler('gmail', { chemin: '/messages?q=is:unread&maxResults=20' });
@@ -33,8 +33,16 @@
  *   const total = await ctx.ia.donnee('Le total TTC ?', schema, { images: [{ table: 'tickets', id, colonne: 'photo' }] });
  *   await ctx.courriel.envoyer({ a: client.courriel, sujet: 'Votre facture', texte: '…' });
  *
+ * Une adresse publique SANS clé (un service ouvert, une page, un flux) : l'agent la déclare dans app.json (`internet` de
+ * l'agent, le propriétaire la voit dans la console), puis l'appelle ; toute autre adresse est refusée :
+ *
+ *   const meteo = await ctx.web.appeler('https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&daily=precipitation_sum');
+ *   if (meteo.ok) ctx.journal(`Pluie demain : ${meteo.donnees.daily.precipitation_sum[1]} mm`);
+ *
+ * Un service à clé (une API payante, une plateforme de factures, un logiciel) est un connecteur, jamais une adresse.
+ *
  * Chaque envoi est au journal, dans un plafond par jour (200 courriels, 50 SMS). Pendant un essai
- * (`try_agent`), seuls les GET partent : une écriture, un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
+ * (`try_agent`), seuls les GET partent : une écriture (connecteur ou web), un courriel ou un SMS rend `{ simule: true }` sans rien envoyer. La base répond sous les
  * règles d'accès de l'app (pour le propriétaire, ou pour la personne qui a lancé le bouton) ; l'IA répond sur la clé du
  * propriétaire, dans le plafond de l'agent ; chaque geste est inscrit au journal que le propriétaire lit. Une erreur
  * lancée arrête l'agent, et son message est dit.
@@ -95,6 +103,19 @@ export interface ContexteDAgent {
     }): Promise<ReponseDUnConnecteur>;
     /** Les comptes de l'app qui ont relié ce connecteur (leurs identifiants, comme `membres.compte_id`), à traiter un à un. */
     comptes(nom: string): Promise<string[]>;
+  };
+  readonly web: {
+    /**
+     * Lit ou appelle une adresse https:// d'un hôte que l'agent déclare (`internet` dans app.json), sans clé. Rend la
+     * réponse, même un 4xx (`ok: false`) ; lance une erreur pour un hôte non déclaré ou injoignable. 2 Mo, 15 s au plus.
+     */
+    appeler(url: string, o?: {
+      readonly methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+      /** accept, accept-language, content-type, if-none-match, if-modified-since seulement. */
+      readonly entetes?: Readonly<Record<string, string>>;
+      /** Un objet part en JSON ; un texte part tel quel. */
+      readonly requete?: unknown;
+    }): Promise<ReponseDUnConnecteur>;
   };
   /** Une ligne du journal de l'agent, que le propriétaire lit. */
   journal(texte: string): void;

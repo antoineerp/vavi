@@ -8,7 +8,7 @@
  * Repris de constructor-v13@5bb786e : generateur-v2/controles/build.ts (le typage et le build, leurs erreurs lues), sans
  * le verdict de la boucle du générateur.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Atelier, BAC_A_SABLE_FERME } from './l-atelier';
 
@@ -17,6 +17,21 @@ export interface Ecart { readonly fichier: string | null; readonly fait: string 
 export type Construction =
   | { readonly construite: true; readonly dist: ReadonlyMap<string, Buffer>; readonly faits: unknown; readonly duree: number }
   | { readonly construite: false; readonly etape: 'dependances' | 'bac_a_sable' | 'types' | 'build'; readonly ecarts: readonly Ecart[]; readonly duree: number };
+
+/** Ce que les agents du build ont le droit d'atteindre sur internet, posé à côté de leur code (`l-agent-reel.ts`). */
+export const INTERNET_DES_AGENTS = 'internet.json';
+
+/**
+ * PURE — les hôtes que chaque agent déclare (`agents[].internet` d'app.json, déjà validé par `apply_changes`), tels qu'ils
+ * partent avec le build vert : ce qui tourne est ce qui a été construit, jamais l'app.json d'un chantier en cours.
+ */
+export function lInternetDesAgents(appJson: string | undefined): Record<string, string[]> {
+  try {
+    const m = JSON.parse(appJson ?? '{}') as { agents?: { nom?: unknown; internet?: unknown }[] };
+    return Object.fromEntries((Array.isArray(m.agents) ? m.agents : []).flatMap((a) =>
+      typeof a?.nom === 'string' && Array.isArray(a.internet) ? [[a.nom, a.internet.filter((h): h is string => typeof h === 'string')]] : []));
+  } catch { return {}; }
+}
 
 const ERREUR_TSC = /^(src\/[^\s(]+)\((\d+),(\d+)\): error (TS\d+): (.+)$/;
 
@@ -82,6 +97,7 @@ export async function construireLApp(arbre: ReadonlyMap<string, string>, base?: 
       const e = await atelier.lancerIsole('node_modules/esbuild/bin/esbuild', [...agents, '--bundle', '--platform=node', '--format=cjs', '--target=node20',
         '--sourcemap=inline', '--outdir=dist/_agents', '--entry-names=[name]', '--out-extension:.js=.cjs', '--log-level=error']);
       if (!e.ok) return { construite: false, etape: 'build', ecarts: ecartsDuBuild(e.sortie), duree: duree() };
+      writeFileSync(join(atelier.dossier, 'dist', '_agents', INTERNET_DES_AGENTS), JSON.stringify(lInternetDesAgents(arbre.get('app.json'))));
     }
     const dist = lireLeDist(join(atelier.dossier, 'dist'));
     const faits = dist.get('faits.json');
