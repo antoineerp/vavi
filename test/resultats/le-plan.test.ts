@@ -35,6 +35,6 @@ describe('le plan', () => {
   it('Claude reçoit le pas-à-pas et le prompt « Trouver des clients » y renvoie', () => {
     expect(LE_PLAN_PAS_A_PAS.join(' ')).toMatch(/ctx\.courriel\.preparer/);
     const p = lePrompt('vendre', { projet: 'Atelier' }, 'fr');
-    expect(p.trouve && p.messages[0].content.text).toMatch(/console\.how_to\.marketing_plan/);
+    expect(p.trouve && p.messages[0].content.text).toMatch(/how_to: "marketing_plan"/);
   });
 });

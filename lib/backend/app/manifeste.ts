@@ -177,7 +177,7 @@ export const Table = z.object({
   uniques: z.array(Unique).max(10).optional()
     .describe('les champs qui ne se répètent pas d’une ligne à l’autre dans une organisation (un courriel de client, une référence d’article, un numéro de dossier), chaque jeu avec sa phrase `dit`'),
   exemples: z.array(z.record(z.unknown())).max(LIGNES_D_UN_CONTENU).default([])
-    .describe(`des lignes plausibles, champ par champ, qui remplissent l’aperçu tant que la base est vide (au plus ${EXEMPLES_AU_PLUS}, sauf une table \`contenu\`). Une référence, et la mère d’une table rattachée sous \`<mère>_id\`, nomment un exemple de la table désignée par la valeur d’un de ses champs (son identité d’abord) ; une date s’écrit en jours depuis aujourd’hui (-3 ; 1.375 pour demain à 9 h), pour tomber dans la semaine, le mois, l’année ; une table à cycle donne l’\`etat\` où chaque exemple se trouve (absent : l’état de départ)`),
+    .describe(`des lignes plausibles, champ par champ, posées dans la base à sa création pour que l’app s’ouvre pleine (au plus ${EXEMPLES_AU_PLUS}, sauf une table \`contenu\`) : quatre à huit pour chaque table qu’un écran montre, tirées du métier, chacune nommée comme un exemple ; le propriétaire les efface dans la console. Une référence, et la mère d’une table rattachée sous \`<mère>_id\`, nomment un exemple de la table désignée par la valeur d’un de ses champs (son identité d’abord) ; une date s’écrit en jours depuis aujourd’hui (-3 ; 1.375 pour demain à 9 h), pour tomber dans la semaine, le mois, l’année ; une table à cycle donne l’\`etat\` où chaque exemple se trouve (absent : l’état de départ)`),
 });
 
 /**

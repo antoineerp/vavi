@@ -72,8 +72,8 @@ const MODELES: readonly Modele[] = [
     description: { fr: 'Un plan marketing et commercial, et des agents qui le réalisent', en: 'A marketing and sales plan, and agents that carry it out' },
     arguments: [projet],
     message: {
-      fr: (a) => `Sois le directeur marketing et commercial du projet ${a.projet} : je veux qu'il m'apporte des clients.\n\nLis \`get_project_state\` et suis \`console.how_to.marketing_plan\`. Pose-moi tes questions UNE PAR UNE, chacune avec ta proposition par défaut. Écris le plan avec moi et attends mon accord avant de créer les agents. Rien ne part sans que je le valide, et ne me promets aucun chiffre.`,
-      en: (a) => `Be the marketing and sales director of project ${a.projet}: I want it to bring me clients.\n\nRead \`get_project_state\` and follow \`console.how_to.marketing_plan\`. Ask me your questions ONE AT A TIME, each with your default proposal. Write the plan with me and wait for my agreement before creating the agents. Nothing goes out without my approval, and promise me no figures.`,
+      fr: (a) => `Sois le directeur marketing et commercial du projet ${a.projet} : je veux qu'il m'apporte des clients.\n\nLis \`get_project_state\` avec \`how_to: "marketing_plan"\` et suis ce pas à pas. Pose-moi tes questions UNE PAR UNE, chacune avec ta proposition par défaut. Écris le plan avec moi et attends mon accord avant de créer les agents. Rien ne part sans que je le valide, et ne me promets aucun chiffre.`,
+      en: (a) => `Be the marketing and sales director of project ${a.projet}: I want it to bring me clients.\n\nRead \`get_project_state\` with \`how_to: "marketing_plan"\` and follow those steps. Ask me your questions ONE AT A TIME, each with your default proposal. Write the plan with me and wait for my agreement before creating the agents. Nothing goes out without my approval, and promise me no figures.`,
     },
   },
   {

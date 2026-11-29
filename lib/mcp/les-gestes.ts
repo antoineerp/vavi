@@ -41,6 +41,7 @@ import { lesLiensMorts } from '@/squelette/les-liens';
 import { lesEcartsDeDroit } from '@/squelette/les-droits-des-pages';
 import { lesPagesSansDescription } from '@/squelette/les-descriptions';
 import { lOrdreDuMenu, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
+import { lesTablesSansExemple } from '@/squelette/les-tables-sans-exemple';
 import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from '@/lib/parcours/le-parcours';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
@@ -304,7 +305,34 @@ export async function ecrireLesNotes(c: Contexte, a: { project: string; notes: s
   return fait({ notes: { text: texte, fingerprint: texte === null ? 'none' : empreinteDuFichier(texte) } });
 }
 
-export async function lEtatDuProjet(c: Contexte, a: { project: string }): Promise<Rendu> {
+/**
+ * Les modes d'emploi de la console, par leur nom : ce qu'ils servent, en une ligne. Le pas à pas ne se rend qu'à la
+ * demande (`get_project_state` avec `how_to`). Ce qu'il remplace (29/11, « Direction commerciale ») : les cinq pas à pas
+ * rendus à chaque lecture de l'état, près de trois mille mots que Claude relisait à chaque projet, quel qu'il soit.
+ */
+export const MODES_D_EMPLOI = {
+  google_client: 'connect a Google account (Gmail, Calendar, Sheets, Search Console, business profile) through the owner\'s own Google client',
+  meta_client: 'connect Facebook pages, Instagram and Meta ads through the owner\'s own Meta app',
+  linkedin_client: 'post on LinkedIn in the owner\'s name through their own LinkedIn app',
+  google_verification: 'open a Google connection beyond the test users: Google\'s verification, step by step',
+  marketing_plan: 'be the marketing and sales director of the app: the interview, src/plan.json, the agents that do the work',
+} as const;
+export type ModeDEmploi = keyof typeof MODES_D_EMPLOI;
+
+function lePasAPas(c: Contexte, nom: ModeDEmploi): readonly string[] {
+  const retour = `${c.adresse}${RETOUR_DE_LA_LIAISON}`;
+  switch (nom) {
+    case 'google_client': return unReglage('client_google', retour);
+    case 'meta_client': return unReglage('client_meta', retour);
+    case 'linkedin_client': return unReglage('client_linkedin', retour);
+    // Sortir du mode test et faire valider par Google (28/11) : le propriétaire clique, Claude prépare les textes.
+    case 'google_verification': return laValidationGoogle(null, RETOUR_DE_LA_LIAISON);
+    // Être le directeur marketing et commercial de l'app (29/11) : l'entretien, src/plan.json, les agents qui le font.
+    case 'marketing_plan': return LE_PLAN_PAS_A_PAS;
+  }
+}
+
+export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: ModeDEmploi }): Promise<Rendu> {
   const p = await leProjet(c, a.project);
   if (!p.ok) return p.refus;
   const f = await lesFichiers(c, a.project);
@@ -328,15 +356,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string }): Promis
     console: {
       screens: laConsoleDuProjet(c.adresse, a.project),
       oauth_clients: secrets.lu ? FOURNISSEURS_CONNUS.filter((x) => secrets.valeur.includes(secretDuClient(x))) : 'unknown',
-      how_to: {
-        google_client: unReglage('client_google', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
-        meta_client: unReglage('client_meta', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
-        linkedin_client: unReglage('client_linkedin', `${c.adresse}${RETOUR_DE_LA_LIAISON}`),
-        // Sortir du mode test et faire valider par Google (28/11) : le propriétaire clique, Claude prépare les textes.
-        google_verification: laValidationGoogle(null, RETOUR_DE_LA_LIAISON),
-        // Être le directeur marketing et commercial de l'app (29/11) : l'entretien, src/plan.json, les agents qui le font.
-        marketing_plan: LE_PLAN_PAS_A_PAS,
-      },
+      how_to: a.how_to ? { [a.how_to]: lePasAPas(c, a.how_to) }
+        : { ...MODES_D_EMPLOI, read: 'the steps of one: `get_project_state` with `how_to` set to its name' },
     },
     work_session: ch ? { id: ch.id, intention: ch.intention, opened_at: ch.ouvertLe, last_change_at: ch.dernierGesteLe, changes: ch.gestes, done: ch.fait, remaining: ch.reste,
       how_to_continue: commentContinuer(ch.dernierGesteLe, Date.now()) } : null,
@@ -836,6 +857,7 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   const sansDescription = lesPagesSansDescription(siens, f.valeur.get('src/referencement.json'));
   const manquent = lesPagesQuiManquent(arbre.manifeste, siens);
   const menu = lOrdreDuMenu(siens);
+  const vides = lesTablesSansExemple(arbre.manifeste, siens);
   return fait({
     project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, duration_ms: b.duree, timings_ms: temps,
     preview_updated: designe.lu,
@@ -851,6 +873,8 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
     ...(manquent ? { pages_checks: { ...manquent,
       next: `A website has at least four public pages: add ${manquent.to_add} (one per thing a visitor comes for, always a contact page), each in the menu, built from what the person gave; a missing fact is a marked "to be completed" placeholder, said to the person, never invented. Unless the person insisted on fewer pages. Never a refusal.` } } : {}),
     ...(menu ? { menu_checks: { ...menu, next: 'The menu shows in this order, pages without `ordre` sorted by file name: set `export const ordre = <n>` on each page of the menu, in the order a visitor reads them (the contact page last). Never a refusal.' } } : {}),
+    ...(vides.length ? { examples_checks: { tables_without_examples: vides,
+      next: 'Your screens show these tables, and they have no example rows: the app opens empty. With `configure_backend`, give each 4 to 8 plausible `exemples` drawn from the trade, each named as an example ("(example)" in the language of the app), never presented as the person\'s real clients or figures; tell the person they delete them in the console (Data). Never a refusal.' } } : {}),
     ...(sansDescription.length ? { seo_checks: { pages_without_description: sansDescription.slice(0, 30),
       next: 'Each of these public pages shows the app’s description under its Google link, the same on every page: add `export const description = \'…\'` to it, one or two sentences of 70 to 160 characters saying what THIS page offers, in the language of the page.' } } : {}),
     ...(vues?.captures.length ? { _images: vues.captures.map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}),
