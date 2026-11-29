@@ -24,14 +24,15 @@ export interface Rubrique { readonly titre: string; readonly ecrans: readonly { 
  * réservation, un rendez-vous) : Antoine (28/11) ne le trouvait pas, rangé dans « Données ». « Synchroniser les calendriers »
  * dès qu'une table a des périodes qui ne se chevauchent pas (Airbnb, Booking : Antoine, 28/11). « Agents » dès que l'app en
  * déclare : les piloter, suivre leurs jetons, plafonner le mois (Antoine, 29/11). « À valider » dès qu'un message peut partir
- * de l'app (agents, courriel, SMS) : les messages préparés, la liste « ne plus écrire » (Antoine, 29/11).
+ * de l'app (agents, courriel, SMS) : les messages préparés, la liste « ne plus écrire » (Antoine, 29/11). « Résultats » en
+ * tête de l'activité : ce que les actions rapportent, de la visite à la vente (Antoine, 29/11).
  */
 export function leMenu(langue: Langue, o: { readonly vend: boolean; readonly comptes?: boolean; readonly donnees?: boolean; readonly planning?: boolean; readonly calendriers?: boolean; readonly agents?: boolean; readonly demarchage?: boolean }): readonly Rubrique[] {
   const n = NOMS[langue];
   const e = (xs: readonly Ecran[]) => xs.map((ecran) => ({ ecran, nom: n[ecran] }));
   return [
     { titre: langue === 'fr' ? 'Projet' : 'Project', ecrans: e(['', 'gerer', 'recette', 'referencement', 'versions']) },
-    { titre: langue === 'fr' ? 'Activité' : 'Activity', ecrans: e([...(o.planning ? ['planning' as const] : []), ...(o.calendriers ? ['calendriers' as const] : []), 'donnees', ...(o.agents ? ['agents' as const] : []), ...(o.demarchage ? ['a-valider' as const] : []), ...(o.comptes ? ['utilisateurs' as const] : []), 'messages', 'visites', ...(o.vend ? ['paiements' as const] : [])]) },
+    { titre: langue === 'fr' ? 'Activité' : 'Activity', ecrans: e(['resultats', ...(o.planning ? ['planning' as const] : []), ...(o.calendriers ? ['calendriers' as const] : []), 'donnees', ...(o.agents ? ['agents' as const] : []), ...(o.demarchage ? ['a-valider' as const] : []), ...(o.comptes ? ['utilisateurs' as const] : []), 'messages', 'visites', ...(o.vend ? ['paiements' as const] : [])]) },
     { titre: langue === 'fr' ? 'Réglages' : 'Settings', ecrans: e(['domaine', 'fonctions', ...(o.donnees ? ['regles' as const] : []), 'confidentialite']) },
     { titre: langue === 'fr' ? 'Pour les développeurs' : 'For developers', ecrans: e(['connecteurs', 'secrets']) },
   ];
