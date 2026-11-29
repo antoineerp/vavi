@@ -177,7 +177,7 @@ export async function lePdfFacturX(pdf: Uint8Array, xml: string, o: { readonly n
   if (doc.isEncrypted) return { lu: false, pourquoi: 'the PDF is encrypted: give it without a password' };
   const nues = lesPolicesNonEmbarquees(doc);
   if (nues.length) {
-    return { lu: false, pourquoi: `the font${nues.length > 1 ? 's' : ''} ${nues.map((n) => `« ${n} »`).join(', ')} ${nues.length > 1 ? 'are' : 'is'} not embedded in the PDF, and an e-invoice (PDF/A-3) embeds every font: with jsPDF, load a .ttf font (doc.addFileToVFS, doc.addFont, doc.setFont) and use it everywhere, autoTable included (styles: { font })` };
+    return { lu: false, pourquoi: `the font${nues.length > 1 ? 's' : ''} ${nues.map((n) => `« ${n} »`).join(', ')} ${nues.length > 1 ? 'are' : 'is'} not embedded in the PDF, and an e-invoice (PDF/A-3) embeds every font: with jsPDF, load a .ttf font (doc.addFileToVFS, doc.addFont, doc.setFont) and use it everywhere, autoTable included (styles: { font }) with its bold variant too (doc.addFont(file, name, 'bold')): the table headers are bold; a package of .ttf files: dejavu-fonts-ttf` };
   }
   const date = o.date ?? new Date();
   const ctx = doc.context;

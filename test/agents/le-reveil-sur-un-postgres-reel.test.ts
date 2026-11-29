@@ -5,7 +5,9 @@
  *  3. une ligne créée met une course en file, avec la ligne ; une ligne créée par un agent, aucune (jamais de boucle) ;
  *  4. le tic change une heure due en course, une seule en attente par agent ;
  *  5. une course se prend une fois, se finit une fois ; prise et jamais finie, elle se reprend une fois puis se dit arrêtée ;
- *  6. un app.json illisible ne bloque pas la publication ; un agent retiré n'est plus inscrit, sa course se dit.
+ *  6. un app.json illisible ne bloque pas la publication ; un agent retiré n'est plus inscrit, sa course se dit ;
+ *  8. (29/11) une course garde ses jetons et son modèle ; un essai ou un bouton se note ; le mois se compte avec le plafond et
+ *     les pauses du propriétaire.
  * La migration est celle que sa source écrit.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -159,9 +161,34 @@ describe.runIf(POSTGRES_PRESENT)('le réveil des agents, sur un PostgreSQL réel
     expect(n(`select public.vavi_le_tic(null);`)).toBe('f');
   });
 
+  // 29/11 : la console « Agents » lit les jetons du mois ; le propriétaire met en pause et plafonne.
+  it('8. une course garde ses jetons ; un essai se note ; le mois se compte, avec le plafond et les pauses', () => {
+    const a = JSON.parse(n(`select public.vavi_prendre_une_course();`) || 'null');
+    expect(a).toBeNull();
+    n(`insert into public.vavi_agents_courses (projet, agent, declencheur) values ('${P}', 'matin', ${j({ type: 'horaire' })});`);
+    const c = JSON.parse(n(`select public.vavi_prendre_une_course();`));
+    expect(n(`select public.vavi_finir_une_course(${c.id}, ${j({ ok: true, resultat: 'ok', journal: [], ia: 2, operations: 1, duree_ms: 5, jetons_entree: 1200, jetons_sortie: 300, modele: 'claude-sonnet-5-5' })});`)).toBe('t');
+    expect(n(`select jetons_entree || ':' || jetons_sortie || ':' || modele from public.vavi_agents_courses where id = ${c.id};`)).toBe('1200:300:claude-sonnet-5-5');
+    const e = n(`select public.vavi_noter_une_course('${P}', 'matin', ${j({ type: 'essai', entree: '' })}, ${j({ ok: false, erreur: 'non', journal: [], ia: 1, operations: 0, duree_ms: 3, jetons_entree: 100, jetons_sortie: 50, modele: 'claude-sonnet-5-5' })});`);
+    expect(n(`select (fini_le is not null) || ':' || ok || ':' || erreur from public.vavi_agents_courses where id = ${e};`)).toBe('true:false:non');
+    // Une course d'un mois passé ne compte pas.
+    n(`insert into public.vavi_agents_courses (projet, agent, declencheur, cree_le, fini_le, ok, jetons_entree, jetons_sortie, modele) values ('${P}', 'matin', '{}'::jsonb, now() - interval '40 days', now() - interval '40 days', true, 999999, 0, 'claude-sonnet-5-5');`);
+    let conso = JSON.parse(n(`select public.vavi_conso_des_agents('${P}');`));
+    expect(conso).toMatchObject({ jetons: 1650, plafond: null, en_pause: [] });
+    expect(conso.lignes.filter((l: { modele: string }) => l.modele !== '')).toEqual([{ agent: 'matin', modele: 'claude-sonnet-5-5', courses: 2, entree: 1300, sortie: 350 }]);
+    n(`insert into public.vavi_agents_reglages (projet, agent, jetons_par_mois) values ('${P}', '*', 2000);`);
+    n(`insert into public.vavi_agents_reglages (projet, agent, en_pause) values ('${P}', 'matin', true);`);
+    conso = JSON.parse(n(`select public.vavi_conso_des_agents('${P}');`));
+    expect(conso).toMatchObject({ jetons: 1650, plafond: 2000, en_pause: ['matin'] });
+    expect(pg.service(`insert into public.vavi_agents_reglages (projet, agent) values ('${P}', 'Pas Un Nom');`).ok).toBe(false);
+  });
+
   it('le navigateur ne lit ni n’écrit la file', () => {
     expect(pg.comme(MOI, `select count(*) from public.vavi_agents_courses;`).ok).toBe(false);
     expect(pg.comme(MOI, `select public.vavi_prendre_une_course();`).ok).toBe(false);
     expect(pg.comme(MOI, `select public.vavi_le_tic(null);`).ok).toBe(false);
+    expect(pg.comme(MOI, `select count(*) from public.vavi_agents_reglages;`).ok).toBe(false);
+    expect(pg.comme(MOI, `select public.vavi_conso_des_agents('${P}');`).ok).toBe(false);
+    expect(pg.comme(MOI, `select public.vavi_noter_une_course('${P}', 'matin', '{}'::jsonb, '{}'::jsonb);`).ok).toBe(false);
   });
 });
