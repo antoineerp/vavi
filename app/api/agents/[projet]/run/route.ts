@@ -47,7 +47,7 @@ export async function POST(requete: Request, { params }: { params: Promise<{ pro
   const magasin = magasinS3();
   if (!magasin.lu) return reponse(503, { error: 'magasin indisponible' });
   const c = await faireTournerUnAgent({ base, magasin: magasin.magasin, ouvrir: ouvrirUnSecret, sceller: scellerUnSecret, projet, empreinte, agent, schema, compte: personne.compte,
-    declencheur: { type: 'bouton', entree } });
+    declencheur: { type: 'bouton', entree }, noter: true });
   if ('raison' in c) return reponse(503, { error: 'l’agent n’a pas pu tourner', detail: c.raison });
   console.log(`[agent] ${projet.slice(0, 8)} ${nom} bouton ${c.ok ? 'fini' : c.etape} en ${c.duree} ms, ${c.ia} appel(s) à l'IA`);
   if (!c.ok) return reponse(422, { error: 'l’agent s’est arrêté', detail: c.erreur, journal: c.journal });

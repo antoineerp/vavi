@@ -14,10 +14,12 @@ import { executer, nouveauxCompteurs, type Briques } from './le-protocole';
 
 export const DELAI_D_UN_AGENT_MS = 120_000;
 
+/** Les jetons d'IA de la course et le modèle, posés par qui l'a branchée sur l'IA réelle (`l-agent-reel.ts`). */
+interface Consommee { readonly jetons?: { readonly entree: number; readonly sortie: number }; readonly modele?: string }
 export type Course =
-  | { readonly ok: true; readonly resultat: string | null; readonly journal: readonly string[]; readonly ia: number; readonly operations: number; readonly duree: number }
-  | { readonly ok: false; readonly etape: 'bac_a_sable' | 'delai' | 'agent'; readonly erreur: string; readonly pile: string | null;
-      readonly journal: readonly string[]; readonly ia: number; readonly operations: number; readonly duree: number };
+  | ({ readonly ok: true; readonly resultat: string | null; readonly journal: readonly string[]; readonly ia: number; readonly operations: number; readonly duree: number } & Consommee)
+  | ({ readonly ok: false; readonly etape: 'bac_a_sable' | 'delai' | 'agent'; readonly erreur: string; readonly pile: string | null;
+      readonly journal: readonly string[]; readonly ia: number; readonly operations: number; readonly duree: number } & Consommee);
 
 /** Lance `node <entree> <agent>` dans `dossier` ; les essais le lancent sans bac à sable. */
 export type Lanceur = (dossier: string, commande: readonly string[]) => ChildProcess;

@@ -14,12 +14,17 @@
  *  · Un agent au réveil `appel` (29/11) est inscrit lui aussi, sans heure ni table : un appel reçu au numéro du propriétaire
  *    (`/api/telephone/<projet>/message`) met sa course en file.
  *  · Le serveur prend une course (`vavi_prendre_une_course`, une à la fois entre plusieurs serveurs), la fait tourner, la
- *    finit (`vavi_finir_une_course`) : son issue, son journal, ses appels à l'IA restent 30 jours, lus par la console.
+ *    finit (`vavi_finir_une_course`) : son issue, son journal, ses appels à l'IA restent 62 jours, lus par la console.
  *    Une course prise et jamais finie (serveur arrêté) se reprend une fois, puis se dit arrêtée.
+ *  · Chaque course garde les jetons d'IA qu'elle a consommés et le modèle (29/11) ; celles d'un bouton ou d'un essai sont
+ *    notées aussi (`vavi_noter_une_course`), finies. Le propriétaire met un agent en pause ou un plafond de jetons par mois
+ *    pour toute l'app (`vavi_agents_reglages`, écran « Agents » de la console) ; `vavi_conso_des_agents` rend le mois en
+ *    cours (heure de Paris) et les réglages, lus avant chaque course et chaque appel à l'IA. Les courses restent 62 jours :
+ *    le mois en cours et le précédent sont complets.
  */
 export const CHEMIN_DE_LA_MIGRATION_DES_AGENTS = 'supabase/migrations/20261126130000_le_reveil_des_agents.sql';
 export const ADRESSE_DU_TIC = 'https://www.vavi.dev/api/agents/tic';
-export const COURSES = { enAttenteParAgent: 100, reprise: '5 minutes', essais: 2, garde: '30 days' } as const;
+export const COURSES = { enAttenteParAgent: 100, reprise: '5 minutes', essais: 2, garde: '62 days' } as const;
 
 export const SQL_DES_AGENTS = String.raw`
 CREATE TABLE IF NOT EXISTS public.vavi_agents_reveils (
@@ -59,6 +64,23 @@ ALTER TABLE public.vavi_agents_courses ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.vavi_agents_courses FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.vavi_agents_courses TO service_role;
 GRANT USAGE ON SEQUENCE public.vavi_agents_courses_id_seq TO service_role;
+ALTER TABLE public.vavi_agents_courses ADD COLUMN IF NOT EXISTS jetons_entree BIGINT;
+ALTER TABLE public.vavi_agents_courses ADD COLUMN IF NOT EXISTS jetons_sortie BIGINT;
+ALTER TABLE public.vavi_agents_courses ADD COLUMN IF NOT EXISTS modele TEXT;
+CREATE INDEX IF NOT EXISTS vavi_agents_courses_du_mois ON public.vavi_agents_courses (projet, cree_le);
+
+-- Ce que le propriétaire règle : un agent en pause ; le plafond de jetons par mois de toute l'app (agent '*').
+CREATE TABLE IF NOT EXISTS public.vavi_agents_reglages (
+  projet UUID NOT NULL REFERENCES public.vavi_projets(id) ON DELETE CASCADE,
+  agent TEXT NOT NULL CHECK (agent = '*' OR agent ~ '^[a-z][a-z0-9_]{0,62}$'),
+  en_pause BOOLEAN NOT NULL DEFAULT false,
+  jetons_par_mois BIGINT CHECK (jetons_par_mois IS NULL OR jetons_par_mois >= 0),
+  change_le TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (projet, agent)
+);
+ALTER TABLE public.vavi_agents_reglages ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vavi_agents_reglages FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.vavi_agents_reglages TO service_role;
 
 -- Le prochain réveil après un instant, à l'heure de Paris (le changement d'heure compris) ; null : pas une heure fixe.
 CREATE OR REPLACE FUNCTION public.vavi_prochain_reveil(p_reveil JSONB, p_apres TIMESTAMPTZ)
@@ -233,12 +255,47 @@ LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
   WITH f AS (
     UPDATE public.vavi_agents_courses SET fini_le = now(), ok = coalesce((p_issue ->> 'ok')::boolean, false),
       resultat = left(p_issue ->> 'resultat', 4000), erreur = left(p_issue ->> 'erreur', 2000), journal = p_issue -> 'journal',
-      ia = (p_issue ->> 'ia')::integer, operations = (p_issue ->> 'operations')::integer, duree_ms = (p_issue ->> 'duree_ms')::integer
+      ia = (p_issue ->> 'ia')::integer, operations = (p_issue ->> 'operations')::integer, duree_ms = (p_issue ->> 'duree_ms')::integer,
+      jetons_entree = (p_issue ->> 'jetons_entree')::bigint, jetons_sortie = (p_issue ->> 'jetons_sortie')::bigint, modele = left(p_issue ->> 'modele', 80)
     WHERE id = p_id AND fini_le IS NULL RETURNING 1)
   SELECT EXISTS (SELECT 1 FROM f);
 $$;
 REVOKE ALL ON FUNCTION public.vavi_finir_une_course(BIGINT, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vavi_finir_une_course(BIGINT, JSONB) TO service_role;
+
+-- Une course qui n'est pas passée par la file (le bouton d'une page, un essai) : notée finie, ses jetons comptés.
+CREATE OR REPLACE FUNCTION public.vavi_noter_une_course(p_projet UUID, p_agent TEXT, p_declencheur JSONB, p_issue JSONB)
+RETURNS BIGINT
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+  INSERT INTO public.vavi_agents_courses (projet, agent, declencheur, pris_le, essais, fini_le, ok, resultat, erreur, journal, ia, operations, duree_ms, jetons_entree, jetons_sortie, modele)
+  VALUES (p_projet, p_agent, p_declencheur, now(), 1, now(), coalesce((p_issue ->> 'ok')::boolean, false), left(p_issue ->> 'resultat', 4000),
+    left(p_issue ->> 'erreur', 2000), p_issue -> 'journal', (p_issue ->> 'ia')::integer, (p_issue ->> 'operations')::integer, (p_issue ->> 'duree_ms')::integer,
+    (p_issue ->> 'jetons_entree')::bigint, (p_issue ->> 'jetons_sortie')::bigint, left(p_issue ->> 'modele', 80))
+  RETURNING id;
+$$;
+REVOKE ALL ON FUNCTION public.vavi_noter_une_course(UUID, TEXT, JSONB, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vavi_noter_une_course(UUID, TEXT, JSONB, JSONB) TO service_role;
+
+-- Le mois en cours d'une app (heure de Paris) : les jetons par agent et par modèle, le total, le plafond, les agents en pause.
+CREATE OR REPLACE FUNCTION public.vavi_conso_des_agents(p_projet UUID)
+RETURNS JSONB
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  WITH mois AS (SELECT (date_trunc('month', now() AT TIME ZONE 'Europe/Paris')) AT TIME ZONE 'Europe/Paris' AS debut),
+  lignes AS (
+    SELECT c.agent, coalesce(c.modele, '') AS modele, count(*) AS courses,
+      coalesce(sum(c.jetons_entree), 0) AS entree, coalesce(sum(c.jetons_sortie), 0) AS sortie
+    FROM public.vavi_agents_courses c, mois
+    WHERE c.projet = p_projet AND c.cree_le >= mois.debut
+    GROUP BY c.agent, coalesce(c.modele, ''))
+  SELECT jsonb_build_object(
+    'depuis', (SELECT debut FROM mois),
+    'lignes', coalesce((SELECT jsonb_agg(jsonb_build_object('agent', agent, 'modele', modele, 'courses', courses, 'entree', entree, 'sortie', sortie)) FROM lignes), '[]'::jsonb),
+    'jetons', coalesce((SELECT sum(entree + sortie) FROM lignes), 0),
+    'plafond', (SELECT r.jetons_par_mois FROM public.vavi_agents_reglages r WHERE r.projet = p_projet AND r.agent = '*'),
+    'en_pause', coalesce((SELECT jsonb_agg(r.agent) FROM public.vavi_agents_reglages r WHERE r.projet = p_projet AND r.agent <> '*' AND r.en_pause), '[]'::jsonb));
+$$;
+REVOKE ALL ON FUNCTION public.vavi_conso_des_agents(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vavi_conso_des_agents(UUID) TO service_role;
 
 -- Les projets déjà publiés : leurs agents inscrits dès maintenant.
 DO $deja$

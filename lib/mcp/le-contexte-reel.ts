@@ -206,7 +206,9 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
           // Un agent qui répond au téléphone s'essaie sur un appel feint : `entree` est la transcription du message.
           declencheur: agent.reveil.type === 'appel'
             ? { type: 'appel', essai: true, numero: '+33600000000', transcription: entree, confiance: null, recu_le: new Date().toISOString() }
-            : { type: 'essai', entree } }));
+            : { type: 'essai', entree },
+          // L'essai consomme de vrais jetons sur la clé du propriétaire : il est noté, et compté dans le plafond du mois.
+          noter: true }));
         return r.ok ? r.valeur : { raison: r.raison };
       },
       async brancherLeTelephone(projet) {

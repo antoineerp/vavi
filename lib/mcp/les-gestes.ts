@@ -993,8 +993,8 @@ export async function essayerUnAgent(c: Contexte, a: { project: string; name: st
   const r = await c.essayerUnAgent(a.project, arbre.empreinte, arbre.manifeste, a.name, a.input ?? '').catch((e: unknown) => ({ raison: String((e as Error)?.message ?? e).slice(0, 300) }));
   if ('raison' in r) return refuser('plateforme_en_panne', `The agent could not run: ${r.raison}. This is not caused by your files.`);
   console.log(`[try_agent] ${a.project} ${a.name} ${r.ok ? 'fini' : r.etape} en ${r.duree} ms, ${r.ia} appel(s) à l'IA`);
-  const commun = { log: r.journal, ai_calls: r.ia, requests: r.operations, duration_ms: r.duree,
-    ran: 'on a temporary copy of the database (its example rows, nothing of the real data), as the owner, deleted after the run; AI calls were real, on the owner\'s key, counted in the agent\'s daily cap' };
+  const commun = { log: r.journal, ai_calls: r.ia, requests: r.operations, duration_ms: r.duree, ...(r.jetons ? { ai_tokens: { input: r.jetons.entree, output: r.jetons.sortie } } : {}),
+    ran: 'on a temporary copy of the database (its example rows, nothing of the real data), as the owner, deleted after the run; AI calls were real, on the owner\'s key, counted in the agent\'s daily cap and in the app\'s monthly token cap; the owner follows the consumption, pauses an agent and sets the cap in the vavi console (Agents)' };
   const reveil = arbre.manifeste.agents.find((x) => x.nom === a.name)!.reveil;
   const quand = { wakes_up: reveil.type === 'bouton' ? 'from the button `<Agent nom>` of a page, for the roles of `reveil.par`'
     : reveil.type === 'appel' ? 'on each call to the owner\'s Twilio number (TWILIO_NUMERO): vavi picks up, says `accueil`, transcribes the message and gives it to the agent (ctx.declencheur: numero, transcription); this try passed `input` as the transcription. Once published with `publish`, vavi connects the number to it by itself'

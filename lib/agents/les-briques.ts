@@ -60,8 +60,10 @@ export function lesBriquesReelles(o: {
   readonly base: SupabaseClient; readonly schema: string; readonly compte: string;
   /** La clé du propriétaire, ouverte ; `null` : il ne l'a pas posée. */
   readonly cleIA: string | null; readonly modele: string;
-  /** Compte un appel à l'IA ; `false` : le plafond du jour est atteint. */
-  readonly plafondIA: () => Promise<Issue<boolean>>;
+  /** Compte un appel à l'IA ; `false` : le plafond du jour est atteint ; un texte : un autre plafond, dit tel quel (le mois). */
+  readonly plafondIA: () => Promise<Issue<boolean | string>>;
+  /** Reçoit les jetons de chaque réponse de l'IA (`usage` d'Anthropic) : la course les garde (`la-conso.ts`). */
+  readonly jetons?: (usage: unknown) => void;
   readonly appel?: Appel;
   /** Les connecteurs du projet, pour un compte (`lesConnecteursDuProjet`, `qui`). */
   readonly connecteurs: (qui: { readonly compte: string; readonly proprietaire: boolean }) => DependancesDeLAppel;
@@ -105,6 +107,7 @@ export function lesBriquesReelles(o: {
       if (!o.cleIA) return refus(`AI is not plugged in for this app: the owner stores ${SECRET_DE_L_IA} in the vavi console (Secret keys)`);
       const p = await o.plafondIA();
       if (!p.lu) return refus(`the database did not answer (${p.pourquoi})`);
+      if (typeof p.valeur === 'string') return refus(p.valeur);
       if (!p.valeur) return refus('the daily AI cap of this agent is reached (`ia_par_jour` in app.json): it runs again tomorrow');
       const images: { type: string; donnees: string }[] = [];
       for (const c of d.images) {
@@ -118,6 +121,7 @@ export function lesBriquesReelles(o: {
       const outil = d.schema ? { name: NOM_DE_L_OUTIL, description: 'La réponse, dans la forme demandée.', input_schema: d.schema as Record<string, unknown> } : null;
       const r = await appelerLeModele(o.appel ?? ((u, i) => fetch(u, i)), o.cleIA, laRequete({ prompt: d.prompt, system: d.system, maxTokens: d.maxTokens, outil, images, proposer: null }, o.modele));
       if (!r.lu) return refus(`AI: ${r.pourquoi}`);
+      o.jetons?.(r.valeur.usage);
       const v = lireLaReponse(r.valeur, outil !== null);
       if (v.etat === 'texte') return { lu: true, valeur: v.texte };
       if (v.etat === 'decide') return { lu: true, valeur: v.donnee };

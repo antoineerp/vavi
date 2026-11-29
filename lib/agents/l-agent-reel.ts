@@ -17,6 +17,8 @@ import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lancerUnAgent, type Course } from './le-moteur';
+import { lIssue } from './les-courses';
+import { ceQuiArreteLaCourse, lePlafondDuMois, lesJetonsDe, lireLaConso, type Conso } from './la-conso';
 import { lesBriquesReelles, lesHotesDeLAgent } from './les-briques';
 
 export interface AgentAFaireTourner {
@@ -28,6 +30,14 @@ export interface AgentAFaireTourner {
   readonly projet: string; readonly empreinte: string; readonly agent: Pick<Agent, 'nom' | 'ia_par_jour'>;
   /** Le schéma où il agit : celui de l'app, ou d'une copie. */
   readonly schema: string; readonly compte: string; readonly declencheur: Record<string, unknown>;
+  /** Une course qui n'est pas passée par la file (le bouton d'une page, un essai) : notée en base, finie, ses jetons comptés. */
+  readonly noter?: boolean;
+}
+
+/** Le mois en cours de l'app et ses réglages (`vavi_conso_des_agents`). */
+async function laConso(base: SupabaseClient, projet: string): Promise<{ readonly lu: true; readonly valeur: Conso } | { readonly lu: false; readonly pourquoi: string }> {
+  const r = await base.rpc('vavi_conso_des_agents', { p_projet: projet });
+  return r.error ? { lu: false, pourquoi: r.error.message } : lireLaConso(r.data);
 }
 
 /** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur. */
@@ -58,6 +68,22 @@ function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDes
 }
 
 export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course | { readonly raison: string }> {
+  const c = await courir(o);
+  if (o.noter) {
+    const n = await o.base.rpc('vavi_noter_une_course', { p_projet: o.projet, p_agent: o.agent.nom, p_declencheur: o.declencheur, p_issue: lIssue(c) });
+    if (n.error) console.error(`[agent] ${o.projet.slice(0, 8)} ${o.agent.nom} : la course n'est pas notée (${n.error.message})`);
+  }
+  return c;
+}
+
+async function courir(o: AgentAFaireTourner): Promise<Course | { readonly raison: string }> {
+  // Ce que le propriétaire règle dans la console (`la-conso.ts`) : une pause arrête la course avant tout.
+  const conso = await laConso(o.base, o.projet);
+  if (!conso.lu) return { raison: `the settings of the agents could not be read (${conso.pourquoi})` };
+  const arret = ceQuiArreteLaCourse(conso.valeur, o.agent.nom, o.declencheur);
+  if (arret) return { raison: arret };
+  const pendant = { entree: 0, sortie: 0 };
+  const modele = process.env.VAVI_MODELE_DES_APPS || MODELE_PAR_DEFAUT;
   const code = await o.magasin.lire(`${racineDuBuild(o.projet, o.empreinte)}/${DOSSIER_DES_AGENTS}/${o.agent.nom}.cjs`).catch(() => 'absent' as const);
   if (code === 'absent') return { raison: `the green build has no code for the agent ${o.agent.nom} (src/agents/${o.agent.nom}.ts): build again` };
   const internet = await o.magasin.lire(`${racineDuBuild(o.projet, o.empreinte)}/${DOSSIER_DES_AGENTS}/${INTERNET_DES_AGENTS}`).then((x) => (x === 'absent' ? null : x.octets.toString('utf8'))).catch(() => null);
@@ -67,11 +93,12 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
   const max = o.agent.ia_par_jour ?? IA_PAR_JOUR.defaut;
   const p = await o.base.from('vavi_projets').select('proprietaire').eq('id', o.projet).maybeSingle<{ proprietaire: string }>();
   const proprietaire = p.error ? null : p.data?.proprietaire ?? null;
-  return lancerUnAgent({
+  const course = await lancerUnAgent({
     code: code.octets, declencheur: o.declencheur,
     briques: lesBriquesReelles({
       base: o.base, schema: o.schema, compte: o.compte, cleIA: ouverte?.lu ? ouverte.valeur : null,
-      modele: process.env.VAVI_MODELE_DES_APPS || MODELE_PAR_DEFAUT,
+      modele,
+      jetons: (usage) => { const j = lesJetonsDe(usage); pendant.entree += j.entree; pendant.sortie += j.sortie; },
       connecteurs: (qui) => lesConnecteursDuProjet(o.base, o.projet, { ouvrir: o.ouvrir, sceller: o.sceller }, qui),
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
@@ -96,9 +123,15 @@ export async function faireTournerUnAgent(o: AgentAFaireTourner): Promise<Course
         return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data === true };
       },
       plafondIA: async () => {
+        // Le plafond du mois de toute l'app, relu à chaque appel (une autre course a pu consommer entre-temps), puis celui du jour de l'agent.
+        const m = await laConso(o.base, o.projet);
+        if (!m.lu) return m;
+        const mois = lePlafondDuMois(m.valeur, pendant);
+        if (mois) return { lu: true, valeur: mois };
         const r = await o.base.rpc('vavi_plafond', { p_cle: `agent-ia:${o.projet}:${o.agent.nom}:${max}`, p_fenetre_s: 86_400, p_max: max });
         return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data === true };
       },
     }),
   });
+  return { ...course, jetons: { ...pendant }, modele };
 }

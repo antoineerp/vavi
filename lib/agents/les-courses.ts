@@ -33,7 +33,8 @@ export function lirePrise(x: unknown): Prise | null {
 /** L'issue d'une course, telle que la base la garde. PURE. */
 export function lIssue(c: Course | { readonly raison: string }): Record<string, unknown> {
   if ('raison' in c) return { ok: false, erreur: `the agent could not run: ${c.raison}`, journal: [], ia: 0, operations: 0, duree_ms: 0 };
-  const commun = { journal: c.journal, ia: c.ia, operations: c.operations, duree_ms: c.duree };
+  const commun = { journal: c.journal, ia: c.ia, operations: c.operations, duree_ms: c.duree,
+    ...(c.jetons ? { jetons_entree: c.jetons.entree, jetons_sortie: c.jetons.sortie } : {}), ...(c.modele ? { modele: c.modele } : {}) };
   return c.ok ? { ok: true, resultat: c.resultat, ...commun }
     : { ok: false, erreur: c.pile ? `${c.erreur}\n${c.pile}` : c.erreur, ...commun };
 }
