@@ -48,6 +48,12 @@
  *     adresse: { ligne1: '3 rue …', cp: '69000', ville: 'Lyon', pays: 'FR' } }, lignes: [{ libelle: 'Pose', quantite: 1, prix_ht: 100, taux: 20 }] });
  *   await ctx.connecteur.appeler('pdp', { chemin: '/invoices', methode: 'POST', fichier: { nom: `${f.numero}.xml`, type: 'application/xml', contenu: f.xml } });
  *
+ * La facture HYBRIDE (Factur-X : un PDF/A-3 qui porte le XML) : l'agent dessine le PDF (jsPDF, une police .ttf embarquée)
+ * et le donne ; il reçoit le PDF hybride, à ranger sur la ligne, à envoyer au client ou à déposer chez la PDP :
+ *
+ *   const h = await ctx.facture.electronique(facture, { pdf: new Uint8Array(doc.output('arraybuffer')) });
+ *   await ctx.fichier.joindre('factures', id, 'pdf', { nom: `facture-${h.numero}.pdf`, contenu: h.pdf! });
+ *
  * Une adresse publique SANS clé (un service ouvert, une page, un flux) : l'agent la déclare dans app.json (`internet` de
  * l'agent, le propriétaire la voit dans la console), puis l'appelle ; toute autre adresse est refusée :
  *
@@ -146,8 +152,13 @@ export interface ContexteDAgent {
     /**
      * Le XML Factur-X (EN 16931) d'une facture : numéro et date, l'acheteur, les lignes (prix d'une unité, HT ou TTC, et
      * taux de TVA). Le vendeur vient d'app.json (`editeur`) ; ce qui manque à la norme lance une erreur qui le nomme.
+     * Avec `pdf` (la facture que l'agent a dessinée, jsPDF…), rend aussi la facture HYBRIDE : ce PDF devenu PDF/A-3, le XML
+     * `factur-x.xml` dedans, à joindre ou à déposer tel quel. PDF/A exige chaque police embarquée : l'agent charge une
+     * police .ttf (un paquet ajouté par add_packages, importé : `import police from 'paquet/…/Police.ttf'` donne son base64),
+     * `doc.addFileToVFS('p.ttf', police); doc.addFont('p.ttf', 'p', 'normal')` (et 'bold' si du gras), `doc.setFont('p')`,
+     * et `styles: { font: 'p' }` dans autoTable ; une police non embarquée lance une erreur qui la nomme.
      */
-    electronique(f: FactureADecrire): Promise<{ readonly numero: string; readonly xml: string }>;
+    electronique(f: FactureADecrire, o?: { readonly pdf?: Uint8Array | ArrayBuffer }): Promise<{ readonly numero: string; readonly xml: string; readonly pdf?: Uint8Array }>;
   };
   readonly web: {
     /**

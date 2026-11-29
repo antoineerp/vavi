@@ -19,6 +19,7 @@ import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefu
 import { HoteAutorise } from '@/lib/backend/app/les-agents';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
 import { leXmlDUneFacture } from '@/lib/vente/la-facture-d-une-app';
+import { lePdfFacturX } from '@/lib/vente/le-pdf-factur-x';
 import type { Briques, Issue } from './le-protocole';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
@@ -181,12 +182,15 @@ export function lesBriquesReelles(o: {
       if (!t.lu) return refus(`fichier ${cibleDite(c)}: ${t.pourquoi}`);
       return { lu: true, valeur: { nom: f.valeur.nom, type: f.valeur.type, nature: t.valeur.nature, texte: t.valeur.texte, image: false } };
     },
-    async facture(f) {
+    async facture(f, pdf) {
       const m = o.manifeste ? await o.manifeste() : refus('app.json could not be read');
       if (!m.lu) return refus(`facture.electronique: ${m.pourquoi}`);
       const x = leXmlDUneFacture(m.valeur, f);
       if (x.forme === 'manque') return refus(`facture.electronique: the invoice is not compliant yet, it lacks ${x.manques.join(' ; ')} (the owner gives the seller in app.json \`editeur\`)`);
-      return { lu: true, valeur: { numero: f.numero, xml: x.xml } };
+      if (!pdf) return { lu: true, valeur: { numero: f.numero, xml: x.xml } };
+      const h = await lePdfFacturX(pdf, x.xml, { numero: f.numero, vendeur: m.valeur.editeur?.nom ?? m.valeur.nom });
+      if (!h.lu) return refus(`facture.electronique: ${h.pourquoi}`);
+      return { lu: true, valeur: { numero: f.numero, xml: x.xml, pdf: Buffer.from(h.valeur).toString('base64') } };
     },
     async web(d) {
       // LA PORTE (29/11) : https seul, l'hôte déclaré par l'agent seul, aucune adresse interne, chaque redirection revalidée.

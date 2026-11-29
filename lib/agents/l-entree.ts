@@ -66,7 +66,7 @@ async function lancer() {
       lire: (table, id, colonne) => demander('fichier', { table, id, colonne }),
       joindre: (table, id, colonne, f) => demander('joindre', { table, id, colonne, fichier: unFichier(f) }),
     }),
-    facture: Object.freeze({ electronique: (f) => demander('facture', { facture: f }) }),
+    facture: Object.freeze({ electronique: (f, o) => demander('facture', { facture: f, pdf: o && o.pdf ? unFichier({ nom: 'facture.pdf', contenu: o.pdf }) : null }).then((r) => r && typeof r.pdf === 'string' ? { ...r, pdf: new Uint8Array(Buffer.from(r.pdf, 'base64')) } : r) }),
     web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }) }),
     journal,
   });
