@@ -68,7 +68,8 @@ export const DEFINITIONS = {
     geste: (c, a) => g.creerUnProjet(c, a),
   }),
   get_project_state: def({
-    title: 'Read the state of a project', _meta: META_DE_LA_VUE, lecture: true, entree: z.object({ project: projet }),
+    title: 'Read the state of a project', _meta: META_DE_LA_VUE, lecture: true, entree: z.object({ project: projet,
+      how_to: z.enum(Object.keys(g.MODES_D_EMPLOI) as [g.ModeDEmploi, ...g.ModeDEmploi[]]).optional().describe('The name of a guide of `console.how_to`: its steps, to guide the person in the console.') }),
     description: 'Call it once per conversation, first, on the project you change, and right after `create_project`: it shows the person the live preview of the project (a new site or app is a new project: `create_project`). The version, the open work session and its notes, the project notes, the pages with their address, your files with their fingerprints and `used_by` (your files that import each one: what a change touches), the platform files to read first, the connectors the person plugged in, the state of the current build.',
     geste: (c, a) => g.lEtatDuProjet(c, a),
   }),

@@ -47,13 +47,18 @@ export const EXEMPLE_D_APP_JSON = {
         { nom: 'genre', libelle: 'Kind', type: 'choix', obligatoire: true, valeurs: ['A', 'B'] },
       ],
       acces: { lire: ['tous'], creer: ['proprietaire'], modifier: ['proprietaire'], supprimer: ['proprietaire'], lignes: 'toutes' },
-      propositions: false, contenu: false, exemples: [],
+      // Des exemples marqués, qui remplissent l'app dès son ouverture (29/11 : un modèle aux exemples vides, recopié,
+      // donnait des apps vides) ; une date en jours depuis aujourd'hui.
+      propositions: false, contenu: false, exemples: [
+        { titre: 'First event (example)', le: 7, places: 20, genre: 'A' },
+        { titre: 'Second event (example)', le: 21, places: 12, genre: 'B' },
+      ],
     },
     {
       nom: 'participations', libelle: 'Sign-ups',
       champs: [{ nom: 'evenement_id', libelle: 'Event', type: 'reference', obligatoire: true, table: 'evenements' }],
       acces: { lire: ['inscrits'], creer: ['inscrits'], modifier: ['inscrits'], supprimer: ['proprietaire'], lignes: 'siennes' },
-      propositions: false, contenu: false, exemples: [],
+      propositions: false, contenu: false, exemples: [{ evenement_id: 'First event (example)' }],
     },
   ],
   indicateurs: [], automatisations: [], agents: [], ecrans: [],
