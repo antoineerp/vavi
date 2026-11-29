@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { ACCES_PAR_DEFAUT, entetesDeLAcces, lireLAcces, type AccesDeConnecteur } from './l-acces';
-import { FOURNISSEURS, lireLAutorisation, type AutorisationOAuth } from './l-autorisation';
+import { FOURNISSEURS, laGardeDesEcritures, lireLAutorisation, MODELES_OAUTH, type AutorisationOAuth } from './l-autorisation';
 import type { OptionsSortie, ReponseSortante, SortieRefusee } from './la-sortie';
 
 type Issue<T> = { readonly ok: true; readonly valeur: T } | { readonly ok: false; readonly raison: string };
@@ -193,6 +193,10 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   const lu = leCorpsDeLAppel(demande, `vavi-${randomBytes(12).toString('hex')}`);
   if (!lu.ok) return { ok: false, statut: 400, erreur: 'requête refusée', detail: lu.raison };
   const corps = lu.valeur?.corps;
+  // Ce que le modèle du connecteur interdit d'écrire (une publicité active) : refusé avant de sortir.
+  const garde = MODELES_OAUTH.find((m) => m.nomDansLApp === conn.nom)?.garde;
+  const g = garde ? laGardeDesEcritures(garde, methode, typeof demande.chemin === 'string' ? demande.chemin : '', corps) : null;
+  if (g && !g.ok) return { ok: false, statut: 400, erreur: 'écriture refusée', detail: g.raison };
   // Un fichier a son propre plafond (celui d'une pièce jointe) ; un JSON ou un texte, le sien.
   const plafond = demande.fichier ? MAX_FICHIER : MAX_REQUETE;
   if (corps !== undefined && corps.length > plafond) return { ok: false, statut: 400, erreur: 'requête trop grosse', detail: demande.fichier ? `un fichier de ${MAX_FICHIER / 1024 / 1024} Mo au plus` : `au plus ${MAX_REQUETE} caractères envoyés` };
