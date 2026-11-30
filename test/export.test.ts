@@ -22,6 +22,8 @@ describe('l’archive', () => {
     expect([...f.keys()].filter((k) => k.startsWith('base/'))).toEqual(['base/00-le-socle-de-vavi.sql', 'base/01-membres.sql', 'base/02-pieces-jointes.sql']);
     expect(JSON.parse(f.get('donnees/produits.json') as string)).toEqual([{ id: 1, titre: 'Vélo' }]);
     expect(f.get('LISEZ-MOI.md')).toContain('Ce qui reste chez vavi');
+    // 30/11 : le LISEZ-MOI disait seulement « ils devront se réinscrire », alors que hors de vavi aucune connexion ne marche.
+    expect(f.get('LISEZ-MOI.md')).toContain('personne ne peut plus se connecter');
     expect(lArchive({ ...x, donnees: null }).get('LISEZ-MOI.md')).toContain('ABSENT');
   });
   it('les fichiers déposés partent octet pour octet sous fichiers/, un chemin qui remonte nettoyé ; illisibles ou laissés, le LISEZ-MOI le dit', () => {

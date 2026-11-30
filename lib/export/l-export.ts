@@ -62,9 +62,13 @@ export function lArchive(x: CeQuiSExporte): Map<string, string | Uint8Array> {
     '```html',
     `<script>window.__SUPABASE_URL__="https://<ton-projet>.supabase.co";window.__SUPABASE_ANON_KEY__="<clé anon>";window.__DATABASE_SCHEMA__="${x.schema}";window.__VAVI_BASENAME__="/";</script>`,
     '```', '',
+    '## Ce qui marche tel quel hors de vavi', '',
+    '- Les pages, et les données qu’app.json ouvre en lecture à tous : elles se lisent par le relais posé dans `base/00`.', '',
     '## Ce qui reste chez vavi', '',
-    '- Les comptes des utilisateurs : ils devront se réinscrire (les mots de passe ne s’exportent jamais).',
-    '- Les paiements Stripe, les formulaires jugés, les courriels et SMS envoyés par la plateforme : ils passent par vavi et ne fonctionnent plus hors de vavi sans un serveur qui les remplace.',
+    'Ces fonctions passent par les routes de la plateforme vavi (`/api/…`), qui ne sont pas dans cet export. Hors de vavi, elles ne répondent plus tant qu’un serveur ne les remplace pas :', '',
+    '- La connexion et l’inscription des comptes de l’app : personne ne peut plus se connecter, et les données réservées aux comptes ne se lisent plus. Les mots de passe ne s’exportent jamais ; chacun devra se réinscrire une fois un serveur de comptes en place.',
+    '- Les formulaires de visiteurs et les envois sans compte, le panier et les paiements Stripe, les fichiers déposés depuis l’app (pièces jointes, coffre), l’import d’un tableur.',
+    '- L’IA de l’app, les agents, les courriels et SMS envoyés par la plateforme, la mesure des visites.',
     '- Les secrets (clés API) : jamais dans un export. Repose-les chez le nouvel hébergeur.', '',
   ].join('\n'));
   return f;
