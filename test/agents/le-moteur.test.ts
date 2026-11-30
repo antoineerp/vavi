@@ -32,6 +32,11 @@ function desBriques(): Briques & { ecrits: unknown[] } {
     fichier: async (c) => (c.table === 'factures' ? { lu: true, valeur: { nom: 'f.pdf', type: 'application/pdf', nature: 'pdf', texte: 'Total 120 €', image: false } }
       : { lu: false, pourquoi: `fichier ${c.table} ${c.id} ${c.colonne}: Aucune pièce jointe ici` }),
     comptes: async () => ({ lu: true, valeur: ['00000000-0000-4000-8000-000000000001'] }),
+    mcp: async (nom, d) => {
+      ecrits.push({ mcp: nom, ...d });
+      if (d.action === 'outils') return { lu: true, valeur: [{ nom: 'devis', description: 'Un devis 3D', schema: { type: 'object' }, lecture: true }] };
+      return { lu: true, valeur: { erreur: false, texte: `devis ${JSON.stringify(d.arguments)}`, donnees: { prix: 120 } } };
+    },
     joindre: async (c, f) => { ecrits.push({ joindre: c, nom: f.nom, taille: f.octets.byteLength }); return { lu: true, valeur: { nom: f.nom, type: f.type, taille: f.octets.byteLength } }; },
     facture: async (f) => ({ lu: true, valeur: { numero: f.numero, xml: '<xml/>' } }),
     web: async (d) => { ecrits.push({ web: d }); return { lu: true, valeur: { ok: true, statut: 200, corps: '{"t":12}', donnees: { t: 12 } } }; },
@@ -83,6 +88,18 @@ describe('le moteur d’un agent', () => {
     expect(essai).toMatchObject({ ok: true, resultat: 'true' });
     expect(e.ecrits).toEqual([]);
     expect(refus).toMatchObject({ ok: false, etape: 'agent', erreur: 'connecteur crm: connecteur inconnu' });
+  }, 20_000);
+  it('lit les outils d’un serveur MCP branché et en appelle un ; chaque appel au journal (30/11)', async () => {
+    const b = desBriques();
+    const r = await lancerUnAgent({ lanceur: direct, briques: b, declencheur: { type: 'bouton', entree: '' }, code: code(`
+      const outils = await ctx.connecteur.outils('rendu3d');
+      const d = await ctx.connecteur.outil('rendu3d', outils[0].nom, { volume: 60 });
+      return d.texte + ' / ' + d.donnees.prix;`) });
+    expect(r).toMatchObject({ ok: true, resultat: 'devis {"volume":60} / 120' });
+    expect(b.ecrits).toEqual([{ mcp: 'rendu3d', action: 'outils' }, { mcp: 'rendu3d', action: 'appeler', outil: 'devis', arguments: { volume: 60 }, essai: false }]);
+    expect(r.journal).toEqual(expect.arrayContaining(['mcp rendu3d tools → 1 tools', 'mcp rendu3d devis → ok']));
+    const refus = await lancerUnAgent({ lanceur: direct, briques: desBriques(), declencheur: { type: 'essai', entree: '' }, code: code(`await ctx.connecteur.outil('rendu3d', 'devis', 'pas un objet');`) });
+    expect(refus).toMatchObject({ ok: false, etape: 'agent', erreur: expect.stringMatching(/arguments are an object/) });
   }, 20_000);
   it('fait dire un texte et monter une vidéo, puis range et joint ce qu’il a fait (29/11)', async () => {
     const b = desBriques();

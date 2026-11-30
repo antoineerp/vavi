@@ -68,6 +68,11 @@
  *   const pro = page.courriels.find((c) => c.du_site); // contact@exemple.fr, publié par le site lui-même
  *   if (pro) await ctx.base.modifier('prospects', p.id, { courriel: pro.adresse, source_du_courriel: pro.source });
  *
+ * Un SERVEUR MCP (un service de rendu 3D, un logiciel de comptabilité qui en offre un) se branche comme un connecteur :
+ * l'adresse du serveur et sa clé. L'agent lit ses outils, puis en appelle un :
+ *   const outils = await ctx.connecteur.outils('compta');
+ *   const r = await ctx.connecteur.outil('compta', 'lister_factures', { depuis: '2026-11-01' });
+ *   if (r.erreur) throw new Error(r.texte);
  * Un service à clé (une API payante, une plateforme de factures, un logiciel) est un connecteur, jamais une adresse.
  *
  * Une VOIX et une VIDÉO, faites sur le serveur de vavi (aucun tiers ne reçoit rien) : un texte dit en MP3 (fr, en, es, it,
@@ -190,6 +195,16 @@ export interface ContexteDAgent {
     }): Promise<ReponseDUnConnecteur>;
     /** Les comptes de l'app qui ont relié ce connecteur (leurs identifiants, comme `membres.compte_id`), à traiter un à un. */
     comptes(nom: string): Promise<string[]>;
+    /**
+     * Les outils d'un SERVEUR MCP branché comme connecteur (l'adresse du serveur et sa clé, dans la console) : leur nom,
+     * ce qu'ils font, le schéma de leurs arguments, et s'ils ne changent rien (`lecture`).
+     */
+    outils(nom: string, o?: { readonly pour?: string }): Promise<OutilMcp[]>;
+    /**
+     * Appelle un outil de ce serveur MCP. Rend ses textes (`texte`), ses données (`donnees`) et son échec dit (`erreur`).
+     * Pendant un essai, un outil qui n'est pas en lecture seule n'est pas appelé (`simule`).
+     */
+    outil(nom: string, outil: string, args?: Record<string, unknown>, o?: { readonly pour?: string }): Promise<ResultatMcp>;
   };
   readonly facture: {
     /**
@@ -301,6 +316,11 @@ export interface FichierLu {
   readonly texte: string | null;
   readonly image: boolean;
 }
+
+/** Un outil d'un serveur MCP branché comme connecteur. */
+export interface OutilMcp { readonly nom: string; readonly description: string; readonly schema: unknown; readonly lecture: boolean }
+/** Ce que rend un outil d'un serveur MCP ; `simule` : un essai ne l'a pas appelé. */
+export interface ResultatMcp { readonly erreur: boolean; readonly texte: string; readonly donnees?: unknown; readonly simule?: true }
 
 export interface ReponseDUnConnecteur {
   /** Le service a répondu 2xx. */
