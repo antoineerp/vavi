@@ -25,7 +25,7 @@ export function lesPrixDeLAccueil(grille: Grille = GRILLE_DU_CODE, reduction: Re
     ? `<p class="bandeau-promo"><b>${fr ? 'Offre en cours' : 'Current offer'}</b> : −${remise.pourcent} % ${echappe(duree)} ${fr ? 'sur toutes les offres, pour un abonnement pris avant le' : 'on every plan, for a subscription taken before'} ${echappe(fin)}.</p>`
     : '';
   return {
-    __PRIX_SITE__: prix(grille.site), __PRIX_BOUTIQUE__: prix(grille.boutique), __PRIX_PRO__: prix(grille.pro),
+    __PRIX_SITE__: prix(grille.site), __PRIX_BOUTIQUE__: prix(grille.boutique), __PRIX_PRO__: prix(grille.pro), __PRIX_AGENCE__: prix(grille.agence),
     __PROMO_OFFRE__: etiquette, __BANDEAU_PROMO__: bandeau,
     __PRIX_BOUTIQUE_SEUL__: euros(grille.boutique, langue), __PRIX_EN_PLUS__: euros(grille.enPlus, langue),
   };

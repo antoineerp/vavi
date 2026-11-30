@@ -22,3 +22,14 @@ export async function ouvrirLePortail() {
   const r = await ouvrirLePortailDuCompte(lesAbonnementsReels(), c.compte);
   redirect('url' in r ? r.url : `${PAGE_DE_L_ABONNEMENT}?erreur=${r.refus}`);
 }
+
+/** La marque de l'agence (30/11) : le nom que ses clients invités voient à la place de vavi ; vide la retire. */
+export async function nommerLaMarque(formulaire: FormData) {
+  const c = await laConsole(PAGE_DE_L_ABONNEMENT);
+  const { leNomDeLaMarque, poserLaMarque } = await import('@/lib/projets/la-marque');
+  const brut = String(formulaire.get('marque') ?? '').trim();
+  const nom = brut ? leNomDeLaMarque(brut) : null;
+  if (brut && !nom) redirect(`${PAGE_DE_L_ABONNEMENT}?erreur=marque#marque`);
+  const r = await poserLaMarque(c.base, c.compte, nom);
+  redirect(`${PAGE_DE_L_ABONNEMENT}?${r.lu ? 'fait=marque' : 'erreur=panne'}#marque`);
+}

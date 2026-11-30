@@ -9,6 +9,9 @@ import { laConsole } from '@/app/_partage/la-console';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
 import { inviter, lAdresseDeLInvite, retirer } from '@/lib/projets/les-invites';
+import { laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
+import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
+import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/gerer?${new URLSearchParams(q)}#inviter`);
@@ -32,11 +35,15 @@ export async function inviterUnClient(id: string, f: FormData) {
   if (r.lu && !r.valeur) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'ce projet a déjà 10 invités.' : 'this project already has 10 guests.' });
   const lien = `${adresseDeLaPlateforme()}/connexion?suite=${encodeURIComponent(`/projets/${id}/gerer`)}`;
   const courrier = leCourrierDeLaPlateforme();
+  // Une agence (30/11) invite sous son nom ; sinon l'adresse du propriétaire.
+  const [n, e] = await Promise.all([laMarque(c.base, c.compte), lEtatDuCompte(lesAbonnementsReels(), c.compte)]);
+  const marque = n.lu && n.valeur && e.lu && laMarqueSeMontre(e.valeur) ? n.valeur : null;
+  const qui = marque ?? (c.courriel || 'Le propriétaire du site');
   const envoye = courrier ? await courrier({ a: a!, repondreA: c.courriel || null,
-    sujet: `${c.courriel || 'On'} vous invite à modifier « ${nom} »`,
-    texte: [`Bonjour,`, '', `${c.courriel || 'Le propriétaire du site'} vous invite à modifier les textes et les images de « ${nom} », sur vavi.`, '',
+    sujet: `${qui} vous invite à modifier « ${nom} »`,
+    texte: [`Bonjour,`, '', `${qui} vous invite à modifier les textes et les images de « ${nom} ».`, '',
       `Ouvrez ce lien et connectez-vous avec cette adresse (${a}) : ${lien}`, '',
-      'Vous cliquez sur un texte du site pour le réécrire, ou sur une photo pour la remplacer ; le reste du site ne change pas.', '', '— vavi'].join('\n') }).catch(() => false) : false;
+      'Vous cliquez sur un texte du site pour le réécrire, ou sur une photo pour la remplacer ; le reste du site ne change pas.', '', `— ${marque ?? 'vavi'}`].join('\n') }).catch(() => false) : false;
   console.log(`[console] ${id.slice(0, 8)} invité ajouté (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
   retour(id, { fait: envoye ? 'invite' : 'invite_sans_courriel', lien });
 }

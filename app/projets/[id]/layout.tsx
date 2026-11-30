@@ -14,6 +14,9 @@ import { lEtat, laTeinte } from '@/app/_partage/le-pilotage';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { laBoutique } from '@/lib/vente/la-boutique';
 import { BarreLaterale } from './la-barre-laterale';
+import { laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
+import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
+import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 import { leMenu } from './la-navigation';
 
 export const dynamic = 'force-dynamic';
@@ -40,11 +43,14 @@ export default async function MiseEnPage({ children, params }: { children: React
   // « À valider » dès qu'un message peut partir de l'app : ses agents, ses courriels, ses SMS (29/11).
   const demarchage = m?.lu ? agents || Boolean(m.manifeste.fonctions.courriel || m.manifeste.fonctions.sms) : false;
   const projet = p.lu ? p.valeur : null;
+  // La marque blanche (30/11) : l'invité d'une agence voit son nom, pas vavi.
+  const marque = c.invite ? await Promise.all([laMarque(c.base, c.compte), lEtatDuCompte(lesAbonnementsReels(), c.compte)])
+    .then(([n, e]) => (n.lu && n.valeur && e.lu && laMarqueSeMontre(e.valeur) ? n.valeur : null), () => null) : null;
   const etat = projet ? lEtat(projet) : null;
   const NOMS_D_ETAT = { fr: { en_ligne: 'En ligne', a_publier: 'Changements à publier', apercu: 'Aperçu, pas encore en ligne', vide: 'Pas encore d’aperçu' }, en: { en_ligne: 'Online', a_publier: 'Changes to publish', apercu: 'Preview, not online yet', vide: 'No preview yet' } }[c.langue];
   return (
     <div className="coquille projet">
-      <BarreDuCompte langue={c.langue} courriel={c.courriel} ici="projets">
+      <BarreDuCompte langue={c.langue} courriel={c.courriel} ici="projets" marque={marque}>
         <BarreLaterale id={id} menu={c.invite ? [{ titre: c.langue === 'fr' ? 'Projet' : 'Project', ecrans: [{ ecran: 'gerer', nom: c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content' }] }] : leMenu(c.langue, { vend, comptes, donnees, planning, calendriers, agents, demarchage })} />
       </BarreDuCompte>
       <div className="pilote">

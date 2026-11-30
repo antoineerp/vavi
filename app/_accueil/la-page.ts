@@ -324,7 +324,7 @@ details.bloque-d>summary{display:inline-flex;gap:10px;align-items:center;font-fa
 .ticket .ligne:last-child{border-bottom:0;font-weight:700;font-size:1.1rem;padding-top:14px}
 .ticket .zero{color:var(--vert);font-weight:700}
 @media (max-width:860px){.addition{grid-template-columns:1fr}}
-.offres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.offres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .offre{display:flex;flex-direction:column;gap:12px;padding:24px 20px;background:var(--carte);border:1px solid var(--trait);border-radius:14px;position:relative}
 .offre .bouton{margin-top:auto;align-self:flex-start}
 .offre.vedette{box-shadow:0 1px 0 var(--trait),0 22px 44px -28px var(--ombre)}
@@ -343,7 +343,7 @@ details.bloque-d>summary{display:inline-flex;gap:10px;align-items:center;font-fa
 .compris ul{margin:0;padding-left:1.1em;display:grid;gap:6px;color:var(--encre-douce)}
 .compris ul b{color:var(--encre)}
 .compris h4{margin:0;font-size:1.1rem}
-@media (max-width:1000px){.offres{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1180px){.offres{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:820px){.offres{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:540px){.offres{grid-template-columns:1fr}}
 
 /* Questions */
@@ -973,6 +973,13 @@ details p{margin-top:10px;color:var(--encre-douce)}
         <p class="pour">Pour plusieurs projets, ou pour vos clients.</p>
         <ul><li>5 projets, sites ou apps</li><li>Tout de l'offre Boutique</li><li>Export de chaque projet, code et données</li></ul>
         <a class="bouton" href="#etapes">Choisir Pro</a>
+      </div>
+      <div class="offre">
+        <h3>Agence</h3>
+        <p class="prix">__PRIX_AGENCE__ <small>/ mois</small></p>__PROMO_OFFRE__
+        <p class="pour">Pour les freelances et les agences qui livrent des sites à leurs clients.</p>
+        <ul><li>10 projets, sites ou apps</li><li>Tout de l'offre Pro</li><li>Votre client modifie ses textes et ses images, rien d'autre</li><li>Votre nom dans la console de vos clients</li></ul>
+        <a class="bouton" href="#etapes">Choisir Agence</a>
       </div>
     </div>
     <p class="en-plus">Un projet de plus, sur n'importe quelle offre payante : <b>__PRIX_EN_PLUS__ / mois</b>. Chaque offre engage 12 mois, payés chaque mois et reconduits tacitement ; après la première année, résiliable à tout moment.</p>

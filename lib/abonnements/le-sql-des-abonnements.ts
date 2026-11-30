@@ -6,14 +6,17 @@
  * arrière (Stripe ne garantit pas l'ordre) ; l'impayé date du premier `past_due` reçu, et s'efface au premier paiement.
  * La migration est écrite par `scripts/ecrire-la-migration-du-socle.ts`.
  */
-import { OFFRES_PAYANTES } from './les-offres';
+import { CLES_DE_LA_GRILLE, OFFRES_PAYANTES } from './les-offres';
+
+/** Les offres que ces migrations (24/11, 27/11) ont posées, FIGÉES : une offre nouvelle passe par sa propre migration. */
+const OFFRES_DU_24_11 = ['site', 'boutique', 'pro'] as const;
 
 export const CHEMIN_DE_LA_MIGRATION_DES_ABONNEMENTS = 'supabase/migrations/20261124236000_les_abonnements.sql';
 
 export const SQL_DES_ABONNEMENTS = String.raw`
 CREATE TABLE IF NOT EXISTS public.vavi_abonnements (
   compte UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  offre TEXT NOT NULL CHECK (offre IN (${OFFRES_PAYANTES.map((o) => `'${o}'`).join(', ')})),
+  offre TEXT NOT NULL CHECK (offre IN (${OFFRES_DU_24_11.map((o) => `'${o}'`).join(', ')})),
   projets_en_plus INTEGER NOT NULL DEFAULT 0 CHECK (projets_en_plus BETWEEN 0 AND 50),
   statut TEXT NOT NULL CHECK (statut ~ '^[a-z_]{1,30}$'),
   fin_de_periode TIMESTAMPTZ,
@@ -86,7 +89,7 @@ CREATE TABLE IF NOT EXISTS public.vavi_tarifs (
 );
 CREATE TABLE IF NOT EXISTS public.vavi_offerts (
   compte UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  offre TEXT NOT NULL CHECK (offre IN (${OFFRES_PAYANTES.map((o) => `'${o}'`).join(', ')})),
+  offre TEXT NOT NULL CHECK (offre IN (${OFFRES_DU_24_11.map((o) => `'${o}'`).join(', ')})),
   projets_en_plus INTEGER NOT NULL DEFAULT 0 CHECK (projets_en_plus BETWEEN 0 AND 50),
   jusqu_au TIMESTAMPTZ NOT NULL,
   motif TEXT CHECK (motif IS NULL OR char_length(motif) <= 200),
@@ -137,4 +140,22 @@ export function laMigrationDeLEngagement(): string {
     '-- Ne pas modifier à la main : modifier la source, puis relancer le script.',
     SQL_DES_ABONNEMENTS.trim(), '',
   ].join('\n');
+}
+
+export const CHEMIN_DE_LA_MIGRATION_DE_L_OFFRE_AGENCE = 'supabase/migrations/20261130140000_l_offre_agence.sql';
+const liste = (xs: readonly string[]) => xs.map((o) => `'${o}'`).join(', ');
+/** Les contrôles des offres et de la grille, reposés sur la liste du code (l'offre Agence, 30/11). Se rejoue. */
+export const SQL_DE_L_OFFRE_AGENCE = String.raw`
+ALTER TABLE public.vavi_abonnements DROP CONSTRAINT IF EXISTS vavi_abonnements_offre_check;
+ALTER TABLE public.vavi_abonnements ADD CONSTRAINT vavi_abonnements_offre_check CHECK (offre IN (${liste(OFFRES_PAYANTES)}));
+ALTER TABLE public.vavi_offerts DROP CONSTRAINT IF EXISTS vavi_offerts_offre_check;
+ALTER TABLE public.vavi_offerts ADD CONSTRAINT vavi_offerts_offre_check CHECK (offre IN (${liste(OFFRES_PAYANTES)}));
+ALTER TABLE public.vavi_tarifs DROP CONSTRAINT IF EXISTS vavi_tarifs_cle_check;
+ALTER TABLE public.vavi_tarifs ADD CONSTRAINT vavi_tarifs_cle_check CHECK (cle IN (${liste(CLES_DE_LA_GRILLE)}));
+`;
+
+/** PURE — la migration de l'offre Agence. */
+export function laMigrationDeLOffreAgence(): string {
+  return ["-- L'OFFRE AGENCE — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/abonnements/le-sql-des-abonnements.ts.",
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DE_L_OFFRE_AGENCE.trim(), ''].join('\n');
 }

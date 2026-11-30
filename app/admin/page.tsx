@@ -124,11 +124,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       <h2>Prix des abonnements</h2>
       <form action={changerLaGrille} className="carte formulaire-admin">
-        {(['site', 'boutique', 'pro', 'enPlus'] as const).map((k) => <label key={k}>{k === 'enPlus' ? 'Projet en plus' : OFFRES[k].nom.fr} (€ TTC / mois)
+        {(['site', 'boutique', 'pro', 'agence', 'enPlus'] as const).map((k) => <label key={k}>{k === 'enPlus' ? 'Projet en plus' : OFFRES[k].nom.fr} (€ TTC / mois)
           <input name={k} inputMode="decimal" placeholder={euros(t.grille[k]).replace(' €', '')} style={{ width: '7rem' }} /></label>)}
         <button type="submit">Changer les prix</button>
       </form>
-      <p className="attenue">En vigueur : Site {euros(t.grille.site)}, Boutique ou app {euros(t.grille.boutique)}, Pro {euros(t.grille.pro)}, projet en plus {euros(t.grille.enPlus)}. Un nouveau prix vaut pour les abonnements à venir. Ceux en cours gardent le leur. Pense aussi à changer la grille du site public.</p>
+      <p className="attenue">En vigueur : Site {euros(t.grille.site)}, Boutique ou app {euros(t.grille.boutique)}, Pro {euros(t.grille.pro)}, Agence {euros(t.grille.agence)}, projet en plus {euros(t.grille.enPlus)}. Un nouveau prix vaut pour les abonnements à venir. Ceux en cours gardent le leur. Pense aussi à changer la grille du site public.</p>
 
       <h2>Ce que les gens construisent</h2>
       {t.parNature.length === 0 ? <p className="carte attenue">Aucun projet pour l’instant.</p> : <div className="defile carte"><table className="tableau">
