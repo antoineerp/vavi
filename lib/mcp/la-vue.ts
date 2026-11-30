@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = '50776a33b7';
+export const EMPREINTE_DE_LA_VUE = 'bfdcd3b02e';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -98,11 +98,11 @@ main{padding:12px 14px;display:grid;gap:10px}
   var T=fr?{attente:'Chargement de l’aperçu…',enLigne:'En ligne',aPublier:'Changements à publier',rien:'Pas encore d’aperçu',
     publierQ:'Confirmer la mise en ligne',publie:'C’est en ligne.',
     erreur:'Cela n’a pas marché :',sansApercu:'Demandez à Claude de construire l’aperçu.',
-    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
+    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',rafraichir:'Rafraîchir',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
   :{attente:'Loading the preview…',enLigne:'Online',aPublier:'Changes to publish',rien:'No preview yet',
     publierQ:'Confirm: put it online',publie:'It is online.',
     erreur:'That did not work:',sansApercu:'Ask Claude to build the preview.',
-    ordinateur:'Desktop view',telephone:'Phone view',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
+    ordinateur:'Desktop view',telephone:'Phone view',rafraichir:'Refresh',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
   document.getElementById('attente').textContent=T.attente;
   var n=0,attendus={};
   // Ce que l'hôte répond (modes, panneau), redit après chaque écriture de l'app : document.open efface la console du cadre.
@@ -130,11 +130,25 @@ main{padding:12px 14px;display:grid;gap:10px}
     cadre.style.transform=r<1?'scale('+r+')':'';}
   function ecrire(html){if(ecrite===html)return;ecrite=html;if(veille){veille.disconnect();veille=null;}document.open();
     document.write(direct?html:'<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;background:#eef0f3}#vavi-ecran{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}</style></head><body><iframe id="vavi-ecran" title="vavi"></iframe></body></html>');document.close();
-    window.removeEventListener('message',recevoir);window.addEventListener('message',recevoir);journal.forEach(function(x){console.log.apply(console,x);});
-    if(!direct){cadre=document.getElementById('vavi-ecran');cadre.srcdoc=html;ajuster();window.addEventListener('resize',ajuster);
+    ecouter();journal.forEach(function(x){console.log.apply(console,x);});
+    if(!direct){cadre=document.getElementById('vavi-ecran');cadre.srcdoc=html;ajuster();
       setTimeout(function(){if(ecrite!==html||direct)return;var lu=false;try{var d=cadre.contentDocument;lu=!!(d&&d.body&&d.body.childElementCount);}catch(x){}
         if(!lu){noter('cadre de l’aperçu refusé : app écrite dans la vue');direct=true;ecrite=null;ecrire(html);if(derniere)laBarre(derniere);}},2500);}
     envoyer('ui/notifications/size-changed',{width:document.body?document.body.scrollWidth:640,height:720},true);}
+  // L'APERÇU REVIENT (Antoine, 30/11 : sorti de l'onglet de Claude puis revenu, l'aperçu restait une zone vide) : au retour
+  // sur l'onglet, la fiche est relue et un aperçu resté vide (ni texte ni image) est rechargé ; « Rafraîchir » le
+  // recharge à la demande. document.open efface les écouteurs de la page : ils sont reposés après chaque écriture.
+  function ecouter(){window.removeEventListener('message',recevoir);window.addEventListener('message',recevoir);
+    window.removeEventListener('resize',ajuster);window.addEventListener('resize',ajuster);
+    document.removeEventListener('visibilitychange',auRetour);document.addEventListener('visibilitychange',auRetour);
+    window.removeEventListener('pageshow',auRetour);window.addEventListener('pageshow',auRetour);}
+  function vide(){if(!cadre||direct)return false;try{var d=cadre.contentDocument;if(!d||!d.body)return true;
+    return !(d.body.innerText||'').trim()&&!d.body.querySelector('img,svg,canvas,video,iframe,picture');}catch(x){return false;}}
+  function recharger(){if(!derniere||!derniere.app_html){relire();return;}noter('aperçu rechargé');
+    if(cadre&&!direct){cadre.srcdoc=derniere.app_html;ajuster();}else{ecrite=null;ecrire(derniere.app_html);laBarre(derniere);}}
+  var retourMinuteur=null;
+  function auRetour(){if(document.visibilityState==='hidden')return;clearTimeout(retourMinuteur);
+    debutDuSuivi=Date.now();retourMinuteur=setTimeout(function(){if(vide())recharger();relire();},700);}
   function mode(m){noter('panneau demandé',m);var repondu=false;setTimeout(function(){if(repondu)return;noter('panneau : pas de réponse de l’hôte');panneauRefuse='no answer to '+m;if(derniere)laBarre(derniere);},5000);
     return envoyer('ui/request-display-mode',{mode:m}).then(function(r){repondu=true;modeCourant=(r&&r.mode)||modeCourant;noter('mode accordé',r&&r.mode);if(derniere)laBarre(derniere);},function(x){repondu=true;noter('mode refusé',x&&x.message);panneauRefuse=(x&&x.message)||'refused';if(derniere)laBarre(derniere);});}
   // LES BOUTONS SE VOIENT (Antoine, 27/11, « comme l'image jointe ») : une icône devant le mot. UNE SEULE ACTION PRINCIPALE
@@ -167,6 +181,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     publier:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>',offre:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
     site:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',domaine:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     ordinateur:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',telephone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    rafraichir:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
     console:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
   var estPublier=function(x){return x.do==='publish'||x.icon==='offre';};
   function bouton(x,t,clic,seule){var c=estPublier(x)?'publier':x.icon==='console'?'discret':x.main?(seule?'principal':'teinte'):'';
@@ -189,6 +204,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     var rang=el('div',{class:'rang'}),groupe=el('div',{class:'groupe'}),action=el('div',{class:'action'});
     var seule=!(f.buttons||[]).some(estPublier);
     if(cadre&&!direct)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';ajuster();laBarre(derniere);},seule));
+    if(f.app_html)groupe.appendChild(bouton({icon:'rafraichir'},T.rafraichir,recharger,seule));
     (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';var ici=estPublier(x)?action:groupe;
       if(estPublier(x)&&x.note)action.appendChild(el('span',{class:'note',role:'note',texte:fr?x.note.fr:x.note.en}));
       if(x.do==='link'&&x.url)ici.appendChild(bouton(x,t,function(){lien(x.url);},seule));
@@ -256,7 +272,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     if(m.method==='ui/notifications/host-context-changed'&&m.params&&m.params.displayMode){modeCourant=m.params.displayMode;if(derniere)laBarre(derniere);}
     if(m.method==='ui/resource-teardown'&&m.id!=null)window.parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*');
   }
-  window.addEventListener('message',recevoir);
+  ecouter();
   envoyer('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'vavi',version:'1'},clientInfo:{name:'vavi',version:'1'},appCapabilities:{availableDisplayModes:['inline','fullscreen','pip']}})
     .then(function(r){modes=(r&&r.hostContext&&r.hostContext.availableDisplayModes)||[];modeCourant=(r&&r.hostContext&&r.hostContext.displayMode)||null;if(projet&&derniere)ouvrirLePanneau();noter('modes de l’hôte',JSON.stringify(modes),'affichage',modeCourant);envoyer('ui/notifications/initialized',{},true);taille();}).catch(function(x){noter('initialisation refusée',x&&x.message);taille();});
 })();
