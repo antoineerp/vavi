@@ -38,6 +38,8 @@ export interface Session {
 /** L'adresse de la porte, servie par le cadre. */
 export const PORTE = '/connexion';
 export const MON_COMPTE = '/mon-compte';
+/** L'administration : l'entrée du propriétaire et de son équipe, servie par le cadre, jamais liée du site public. */
+export const ADMINISTRATION = '/manage';
 
 const Contexte = createContext<Session | null>(null);
 

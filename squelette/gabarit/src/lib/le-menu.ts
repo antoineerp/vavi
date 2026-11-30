@@ -16,3 +16,12 @@ export const unMenuSeulementSIlChoisit = <T extends { readonly vers: string; rea
  */
 export const onEntreParUnCompte = (pages: readonly { readonly acces: { readonly nature: string } }[], roles: readonly { readonly obtenu: string }[]): boolean =>
   roles.length > 0 && (pages.some((p) => p.acces.nature !== 'public') || roles.some((r) => r.obtenu === 'inscription' || r.obtenu === 'paiement'));
+
+/**
+ * Les visiteurs du site ont-ils un compte à eux ? Seulement si un rôle s'obtient seul (inscription, paiement) ou se donne
+ * à un client (son espace). Sinon, les comptes ne sont que ceux du propriétaire et de son équipe : ils entrent par
+ * l'administration (`/manage`), et le site public ne montre aucun « Se connecter » (Antoine, 30/11 : « cette page devait
+ * être sur une adresse différente se terminant par /manage »). PURE.
+ */
+export const lesVisiteursOntUnCompte = (roles: readonly { readonly obtenu: string; readonly client?: boolean }[]): boolean =>
+  roles.some((r) => r.obtenu === 'inscription' || r.obtenu === 'paiement' || r.client === true);

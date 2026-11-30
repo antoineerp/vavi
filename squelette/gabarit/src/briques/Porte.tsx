@@ -1,11 +1,15 @@
 /**
  * La porte de l'app : entrer, créer un compte, recevoir un lien quand le mot de passe est oublié.
- * Servie par le cadre à `/connexion`. Une personne déjà entrée est conduite à sa première page.
+ * Servie par le cadre à `/connexion` (les visiteurs qui ont un compte) et à `/manage` (`administration` : le propriétaire,
+ * conduit à sa console vavi, et son équipe, qui entre ici ; jamais liée du site public). Une personne déjà entrée est
+ * conduite à sa première page.
  */
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { useSession } from '../lib/session';
-import { arriveePour } from '../lib/navigation';
+import { arriveePour, PAGES } from '../lib/navigation';
+import { onEntreParUnCompte } from '../lib/le-menu';
+import { laConsoleDuProjet } from '../lib/plateforme';
 import { libellesPour } from '../lib/libelles';
 import { langueCourante } from '../lib/langue';
 import { APP } from '../lib/app';
@@ -22,7 +26,7 @@ function retourDemande(): string | null {
   return r && /^\/(?!\/)\S*$/.test(r) ? r : null;
 }
 
-export function Porte() {
+export function Porte({ administration = false }: { readonly administration?: boolean } = {}) {
   const s = useSession();
   const L = libellesPour(langueCourante());
   const [mode, setMode] = useState<Mode>('entrer');
@@ -34,7 +38,8 @@ export function Porte() {
   if (s.enChargement || (s.compte && !s.rolesLus)) return <Patience />;
   if (s.compte) {
     if (s.rolesIllisibles) return <RolesIllisibles relire={() => void s.relireLesRoles()} />;
-    return <Navigate to={retourDemande() ?? arriveePour(s.roles)} replace />;
+    const arrivee = retourDemande() ?? arriveePour(s.roles);
+    if (!administration || arrivee !== '/') return <Navigate to={arrivee} replace />;
   }
 
   async function envoyer(ev: FormEvent) {
@@ -58,10 +63,22 @@ export function Porte() {
   const changer = (m: Mode) => { setMessage(null); setMode(m); };
   const action = mode === 'entrer' ? L.seConnecter : mode === 'oublie' ? L.envoyerLeLien : L.creerUnCompte;
 
+  const laConsole = administration ? laConsoleDuProjet() : null;
+  // L'équipe entre ici quand des écrans demandent un compte ; un invité y crée le sien.
+  const formulaire = !s.compte && (!administration || onEntreParUnCompte(PAGES, APP.roles));
+  const inscription = !administration || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
+
   return (
-    <div data-cadre="porte" className="mx-auto grid w-full max-w-md gap-8 px-6 py-16">
-      <h1 className="text-3xl font-semibold">{`${L.entrerDans} ${APP.nom}`}</h1>
-      <form onSubmit={envoyer} className="space-y-4 rounded-xl border border-border bg-card p-6" aria-label={action}>
+    <div data-cadre={administration ? 'administration' : 'porte'} className="mx-auto grid w-full max-w-md gap-8 px-6 py-16">
+      <h1 className="text-3xl font-semibold">{`${administration ? L.administrer : L.entrerDans} ${APP.nom}`}</h1>
+      {laConsole ? (
+        <div className="space-y-4 rounded-xl border border-border bg-card p-6">
+          <p className="text-sm">{L.consoleDuProprietaire}</p>
+          <Button asChild className="w-full"><a href={laConsole} target="_top" rel="noopener">{L.ouvrirLaConsole}</a></Button>
+        </div>
+      ) : null}
+      {formulaire && laConsole ? <p className="text-sm font-medium">{L.lEquipeEntre}</p> : null}
+      {!formulaire ? null : <form onSubmit={envoyer} className="space-y-4 rounded-xl border border-border bg-card p-6" aria-label={action}>
         <div>
           <label htmlFor="porte-courriel" className="block text-sm">{L.courriel}</label>
           <Input id="porte-courriel" type="email" autoComplete="email" required value={courriel}
@@ -82,13 +99,15 @@ export function Porte() {
         )}
         {message ? <p role={message.erreur ? 'alert' : 'status'} className="text-sm">{message.texte}</p> : null}
         <Button type="submit" disabled={envoi} className="w-full">{envoi ? L.unInstant : action}</Button>
-        <p className="text-sm">
-          {mode === 'entrer' ? L.pasEncoreDeCompte : L.dejaUnCompte}{' '}
-          <button type="button" className="underline" onClick={() => changer(mode === 'entrer' ? 'inscrire' : 'entrer')}>
-            {mode === 'entrer' ? L.creerUnCompte : L.seConnecter}
-          </button>
-        </p>
-      </form>
+        {inscription || mode !== 'entrer' ? (
+          <p className="text-sm">
+            {mode === 'entrer' ? L.pasEncoreDeCompte : L.dejaUnCompte}{' '}
+            <button type="button" className="underline" onClick={() => changer(mode === 'entrer' ? 'inscrire' : 'entrer')}>
+              {mode === 'entrer' ? L.creerUnCompte : L.seConnecter}
+            </button>
+          </p>
+        ) : null}
+      </form>}
     </div>
   );
 }

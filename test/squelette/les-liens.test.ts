@@ -38,7 +38,7 @@ describe('les adresses du cadre', () => {
     const { ADRESSES_DU_CADRE } = await import('@/squelette/les-liens');
     const g = join(__dirname, '../../squelette/gabarit/src');
     const session = readFileSync(join(g, 'lib/session.tsx'), 'utf8');
-    const attendues = [/PORTE = '([^']+)'/.exec(session)![1], /MON_COMPTE = '([^']+)'/.exec(session)![1],
+    const attendues = [/PORTE = '([^']+)'/.exec(session)![1], /MON_COMPTE = '([^']+)'/.exec(session)![1], /ADMINISTRATION = '([^']+)'/.exec(session)![1],
       ...readdirSync(join(g, 'briques/pieces')).map((f) => `/${f.replace(/\.tsx$/, '')}`)];
     expect([...ADRESSES_DU_CADRE].sort()).toEqual(attendues.sort());
   });

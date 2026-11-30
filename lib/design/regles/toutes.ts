@@ -139,7 +139,7 @@ export const REGLES: readonly Regle[] = [
     texte: 'Un rôle obtenu par `paiement` se vend par `<AccesPaye role="…" />` de `@/briques/AccesPaye`, sur une page que la personne voit avant de l’avoir : il montre le prix et la durée de son `offre`, ouvre le paiement de la plateforme, et le rôle arrive à la confirmation du paiement. Le prix ne s’écrit nulle part ailleurs ; sans prix dans la demande, `prix` reste null.',
     natures: ['boutique', 'app'], porte: 'acces', tenuePar: { controle: 'couverture' } }),
   regle({ id: 'pages-du-cadre', sujet: 'roles',
-    texte: 'La porte (`/connexion`) et « Mon compte » (`/mon-compte`) sont servies par le cadre : ne les écrivez pas.',
+    texte: 'La porte (`/connexion`), l’administration (`/manage`) et « Mon compte » (`/mon-compte`) sont servies par le cadre : ne les écrivez pas. Le propriétaire et son équipe entrent par `/manage` : aucune page publique ni le chrome ne portent de lien « Se connecter », « Espace propriétaire » ou « Administration » ; seul `<CommandeDuCompte />` montre « Se connecter », et seulement quand des visiteurs ont un compte à eux (un rôle obtenu par inscription ou paiement, ou un espace client). Dites au propriétaire que l’administration de son site est à l’adresse du site suivie de `/manage`.',
     tenuePar: { fige: 'src/briques/Porte.tsx' } }),
 
   // ── Formulaires

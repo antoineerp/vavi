@@ -16,7 +16,7 @@ import { libellesPour } from '../lib/libelles';
 import { langueCourante, LANGUES } from '../lib/langue';
 import { BASE_DE_MONTAGE } from '../lib/env';
 import { arriveePour, PAGES, type EntreeDuMenu } from '../lib/navigation';
-import { onEntreParUnCompte } from '../lib/le-menu';
+import { lesVisiteursOntUnCompte, onEntreParUnCompte } from '../lib/le-menu';
 import { APP } from '../lib/app';
 import { usePanier } from '../lib/panier';
 import { IMAGES } from '../images';
@@ -37,7 +37,8 @@ const forme = (legende: boolean): string => `inline-flex items-center whitespace
 /**
  * Entrer, ou le compte connecté : son icône ouvre son espace, son compte et la sortie. À monter dans l'en-tête, une seule
  * fois. Une app où l'on n'entre pas par un compte (`onEntreParUnCompte` : aucune page derrière un compte, aucun rôle qu'on
- * obtient seul) n'en rend rien : un site vitrine n'a pas de « Se connecter ».
+ * obtient seul) n'en rend rien : un site vitrine n'a pas de « Se connecter ». « Se connecter » ne se montre qu'aux
+ * visiteurs qui ont un compte à eux (`lesVisiteursOntUnCompte`) : le propriétaire et son équipe entrent par `/manage`.
  */
 export function CommandeDuCompte({ className = '', legende = false }: { readonly className?: string; readonly legende?: boolean }) {
   const { compte, roles, seDeconnecter } = useSession();
@@ -45,6 +46,7 @@ export function CommandeDuCompte({ className = '', legende = false }: { readonly
   const L = libellesPour(langueCourante());
   if (!onEntreParUnCompte(PAGES, APP.roles)) return null;
   const icone = <UserRound aria-hidden className="size-5" strokeWidth={1.75} />;
+  if (!compte && !lesVisiteursOntUnCompte(APP.roles)) return null;
   if (!compte) return <Link to={PORTE} data-cadre="entrer" className={`${forme(legende)} ${className}`}>{icone}{L.seConnecter}</Link>;
   const espace = arriveePour(roles);
   const entree = 'rounded-md px-3 py-2 text-left text-sm hover:bg-muted';
