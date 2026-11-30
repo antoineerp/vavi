@@ -12,7 +12,7 @@
  */
 
 /** Les adresses que le cadre sert, quelles que soient les pages (`src/lib/session.tsx`, `src/briques/pieces/`). */
-export const ADRESSES_DU_CADRE = ['/connexion', '/mon-compte', '/conditions-de-vente', '/confidentialite', '/credits-photos', '/mentions-legales', '/panier'] as const;
+export const ADRESSES_DU_CADRE = ['/connexion', '/manage', '/mon-compte', '/conditions-de-vente', '/confidentialite', '/credits-photos', '/mentions-legales', '/panier'] as const;
 
 export interface LienMort { readonly fichier: string; readonly ligne: number; readonly lien: string }
 

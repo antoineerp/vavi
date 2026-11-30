@@ -15,6 +15,12 @@ declare global {
 /** Le projet que la plateforme sert ici ; vide hors de la plateforme (développement local). */
 export const projetServi = (): string => (typeof window === 'undefined' ? '' : window.__PROJECT_ID__ ?? '');
 
+/** La console vavi de ce projet, où son propriétaire le gère ; `null` hors de la plateforme. */
+export const laConsoleDuProjet = (): string | null => {
+  const api = typeof window === 'undefined' ? '' : window.__VAVI_API_URL__ ?? '';
+  return /^https?:\/\//.test(api) && projetServi() ? `${api.replace(/\/+$/, '')}/projets/${encodeURIComponent(projetServi())}` : null;
+};
+
 /**
  * `chemin` : sous `/api/`, où `<projet>` désigne le projet servi (`pay/<projet>/panier`). `corps` : un objet (envoyé en
  * JSON) ou un `FormData` (un fichier). Rend la réponse lue en JSON, ou un refus.

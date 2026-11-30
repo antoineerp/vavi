@@ -3,7 +3,7 @@
  * entrée ne mène qu'à la page où l'on est : le cadre le rend vide, et le chrome n'affiche que la marque.
  */
 import { describe, expect, it } from 'vitest';
-import { onEntreParUnCompte, unMenuSeulementSIlChoisit } from '@/squelette/gabarit/src/lib/le-menu';
+import { lesVisiteursOntUnCompte, onEntreParUnCompte, unMenuSeulementSIlChoisit } from '@/squelette/gabarit/src/lib/le-menu';
 
 describe('le menu', () => {
   it('vide pour une seule page, entier dès qu’il y a un choix', () => {
@@ -27,5 +27,12 @@ describe('le menu', () => {
     expect(onEntreParUnCompte([publique, privee], [proprietaire])).toBe(true); // un espace derrière un compte
     expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'inscription' }])).toBe(true); // on s'inscrit seul
     expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'paiement' }])).toBe(true); // on achète l'accès
+  });
+  it('« Se connecter » au site seulement si des visiteurs ont un compte ; l’équipe entre par /manage (Antoine, 30/11)', () => {
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }])).toBe(false); // le propriétaire seul : /manage
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation' }, { obtenu: 'habilitation' }])).toBe(false); // son équipe
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'inscription' }])).toBe(true);
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'paiement' }])).toBe(true);
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation', client: true }])).toBe(true); // l'espace d'un client
   });
 });
