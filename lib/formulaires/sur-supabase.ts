@@ -62,12 +62,19 @@ export async function lesVisites(base: SupabaseClient, projet: string, jours: nu
  * Le courrier de la plateforme par Resend : `RESEND_API_KEY` et `VAVI_EXPEDITEUR` (une adresse d'un domaine vérifié chez
  * Resend) posés chez l'hébergeur. Sans eux, `null` : les messages restent gardés et la console le dit.
  */
+/** PURE — l'expéditeur de la plateforme (« vavi <a@b> » ou « a@b ») sous un autre nom, sans caractère qui casse l'en-tête. */
+export function lExpediteurNomme(de: string, nom: string): string {
+  const adresse = /<([^>]+)>/.exec(de)?.[1] ?? de.trim();
+  const propre = nom.replace(/["<>\r\n\\]/g, '').trim().slice(0, 60);
+  return propre ? `"${propre}" <${adresse}>` : de;
+}
+
 export function leCourrierDeLaPlateforme(env: Readonly<Record<string, string | undefined>> = process.env): Courrier | null {
   const cle = env.RESEND_API_KEY, de = env.VAVI_EXPEDITEUR;
   if (!cle || !de) return null;
   return async (m) => {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${cle}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: de, to: [m.a], subject: m.sujet, text: m.texte, ...(m.repondreA ? { reply_to: m.repondreA } : {}) }) });
+      body: JSON.stringify({ from: m.nom ? lExpediteurNomme(de, m.nom) : de, to: [m.a], subject: m.sujet, text: m.texte, ...(m.repondreA ? { reply_to: m.repondreA } : {}) }) });
     return r.ok;
   };
 }

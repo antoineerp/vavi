@@ -21,12 +21,25 @@ export async function middleware(requete: NextRequest) {
     for (const [k, v] of Object.entries(CORS_DES_APPS)) r.headers.set(k, v);
     return r;
   }
-  if (d.faire === 'rediriger') return NextResponse.redirect(d.adresse, 308);
+  if (d.faire === 'rediriger') {
+    // Une adresse relative (l'espace du client) : à l'hôte demandé.
+    if (d.adresse.startsWith('/')) { const u = requete.nextUrl.clone(); const [chemin, q] = d.adresse.split('?'); u.pathname = chemin!; u.search = q ? `?${q}` : ''; return NextResponse.redirect(u, 308); }
+    return NextResponse.redirect(d.adresse, 308);
+  }
   // Une app (son hôte) : encadrable, son aperçu s'affiche dans la console et dans Claude.
   if (d.faire === 'reecrire') {
     const u = requete.nextUrl.clone();
     u.pathname = d.chemin;
-    return NextResponse.rewrite(u);
+    // L'espace du client (`/manage` du site, 30/11) : des écrans de la console, à l'hôte du site ; jamais encadrés.
+    const ecran = /^\/(?:espace|projets)\/[0-9a-f-]{36}(?:\/([a-z]+))?/.exec(d.chemin);
+    if (!ecran) return NextResponse.rewrite(u);
+    const entetes = new Headers(requete.headers);
+    entetes.set('x-vavi-ecran', ecran[1] ?? '');
+    const r = NextResponse.rewrite(u, { request: { headers: entetes } });
+    r.headers.set('content-security-policy', "frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    r.headers.set('x-frame-options', 'DENY');
+    r.headers.set('cache-control', 'no-store');
+    return r;
   }
   // L'hôte d'une app ne reçoit jamais la session de la console (elle n'y est pas posée) : rien à rafraîchir.
   if (leDomaineDesApps(process.env) && requete.headers.get('host')?.toLowerCase().split(':')[0]?.endsWith(`.${leDomaineDesApps(process.env)}`)) return NextResponse.next();

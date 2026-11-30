@@ -24,6 +24,7 @@ import { reglerGoogle } from '../gestes';
 import { deposerLImageDePartage, enregistrerLePartage, enregistrerLesRedirections, enregistrerLeReferencement, enregistrerLeSite } from '../contenu/gestes';
 import { ApercuGoogle } from './l-apercu-google';
 import { leProjet, ERREURS } from '../le-projet';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,9 +141,10 @@ const GRILLE = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, p } = await leProjet(id, 'referencement');
-  const m = MOTS[c.langue];
-  if (!p.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{t.erreur} {ERREURS.panne![c.langue]}</p></main>;
+  const { c, t, p } = await leProjet(id, 'referencement', { droit: 'referencement' });
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
+  const erreurs = c.espace ? sansLaPlateforme(ERREURS, c.qui, c.langue) : ERREURS;
+  if (!p.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{t.erreur} {erreurs.panne![c.langue]}</p></main>;
   const projet = p.valeur!;
   const enLigne = Boolean(projet.enLigneEmpreinte);
   const [d, f, reglages, visites] = await Promise.all([laDecouverte(id, projet.enLigneEmpreinte ?? projet.apercuEmpreinte), c.projets.fichiers(c.compte, id),
@@ -168,7 +170,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   });
   const recherche = visites.lu ? depuisLaRecherche(visites.valeur) : null;
   const message = q.fait === 'google' ? m.googleFait : q.fait ? `${m.fait[q.fait] ?? ''} ${q.apercu ? m.apercu[q.apercu] ?? '' : ''}`
-    : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
+    : q.erreur ? `${t.erreur} ${erreurs[q.erreur]?.[c.langue] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   return (
     <main className="console">
       <h1>{m.titre}</h1>

@@ -7,8 +7,12 @@ type Cible = { readonly el: HTMLElement; readonly image?: string; readonly texte
 
 function origineDeLaPlateforme(): string | null {
   try {
-    // La console de vavi, à son origine (l'app est servie à son propre hôte) ; sinon la plateforme qui sert l'app.
+    // La console de vavi, à son origine (l'app est servie à son propre hôte) ; sinon la plateforme qui sert l'app. L'espace
+    // du client, à l'hôte du site (`/manage`, 30/11, `__VAVI_EDITEURS__`, séparés d'espaces), quand c'est lui qui encadre.
     const laConsole = window.__VAVI_CONSOLE__;
+    const parent = window.location.ancestorOrigins?.[0];
+    const editeurs = (window.__VAVI_EDITEURS__ ?? '').split(/\s+/).filter(Boolean).map((x) => new URL(x).origin);
+    if (parent !== undefined && editeurs.includes(parent)) return parent;
     if (laConsole) return new URL(laConsole).origin;
     const url = window.__VAVI_API_URL__;
     return url ? new URL(url).origin : window.location.origin;

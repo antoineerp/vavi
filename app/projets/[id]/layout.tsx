@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
-import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { lEspaceIci, laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { redirect } from 'next/navigation';
+import { MiseEnPageDeLEspace, leSiteDeLEspace } from '@/app/espace/la-mise-en-page';
 import { TEXTES } from '@/app/_partage/textes';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
@@ -21,9 +23,25 @@ import { leMenu } from './la-navigation';
 
 export const dynamic = 'force-dynamic';
 
+/** Dans l'espace du client (`/manage` du site) : le nom et le logo du site à l'onglet, jamais vavi. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const e = await lEspaceIci();
+  if (!e) return {};
+  const s = await leSiteDeLEspace(e.projet, null);
+  return { title: s?.nom ?? '', description: '', icons: { icon: s?.logo ?? 'data:,' }, robots: { index: false, follow: false } };
+}
+
 export default async function MiseEnPage({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) notFound();
+  // L'espace du client, à l'hôte du site (30/11) : sa mise en page à lui ; l'écran vérifie ses droits.
+  const e = await lEspaceIci();
+  if (e) {
+    if (e.projet !== id) notFound();
+    if (!e.courriel) redirect(`/espace/${id}`);
+    const ici = ({ gerer: 'contenu', visites: 'visites', referencement: 'referencement' } as Record<string, string>)[(await import('next/headers').then((h) => h.headers())).get('x-vavi-ecran') ?? ''] ?? '';
+    return <MiseEnPageDeLEspace projet={id} courriel={e.courriel} ici={ici}>{children}</MiseEnPageDeLEspace>;
+  }
   const moi = await laConsole(`/projets/${id}`);
   const lePropre = await moi.projets.lire(moi.compte, id);
   // Une personne invitée au projet (30/11) : la mise en page au nom du propriétaire, et « Gérer le contenu » seul au menu.

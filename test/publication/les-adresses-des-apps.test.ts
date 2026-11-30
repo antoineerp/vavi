@@ -3,7 +3,7 @@
  * la session de la console). Avec un domaine des apps, chaque app a son hôte ; la console n'y passe jamais.
  */
 import { describe, expect, it } from 'vitest';
-import { CORS_DES_APPS, estUneRouteDesApps, laDecision, lAdresseDeLApp, lAppDeLHote, leDomaineDesApps } from '@/lib/publication/les-adresses-des-apps';
+import { CORS_DES_APPS, estUneRouteDesApps, laDecision, lAdresseDeLApp, lAppDeLHote, leDomaineDesApps, lesHotesDuSite } from '@/lib/publication/les-adresses-des-apps';
 import { leRetour } from '@/lib/vente/la-vente';
 import { poserLEnvironnement } from '@/lib/publication/servir';
 
@@ -64,3 +64,34 @@ describe('INCIDENT 25/11 — les routes que l’app appelle', () => {
     expect(Object.keys(CORS_DES_APPS)).not.toContain('access-control-allow-credentials');
   });
 });
+
+// Antoine, 30/11 : l'administration d'un site est à SON adresse suivie de /manage ; son client n'y voit ni vavi ni la console.
+describe('l’espace du client, à l’hôte du site', () => {
+  const site = `${P}.apps.vavi.test`;
+  const domaines = { parHote: new Map([['www.boulangerie.test', P]]), parProjet: new Map([[P, 'www.boulangerie.test']]), parNom: new Map(), nomParProjet: new Map() };
+  it('/manage et ses pages vont à l’espace ; ses écrans, à ceux de la console pour CE projet', () => {
+    expect(laDecision(site, '/manage', '', o)).toEqual({ faire: 'reecrire', chemin: `/espace/${P}` });
+    expect(laDecision(`apercu-${site}`, '/manage/', '', o)).toEqual({ faire: 'reecrire', chemin: `/espace/${P}` });
+    expect(laDecision(site, '/manage/entrer', '?j=x', o)).toEqual({ faire: 'reecrire', chemin: `/espace/${P}/entrer` });
+    expect(laDecision(site, '/manage/contenu', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/gerer` });
+    expect(laDecision(site, '/manage/visites', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/visites` });
+    expect(laDecision('www.boulangerie.test', '/manage/referencement', '', { ...o, domaines })).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/referencement` });
+  });
+  it('rien d’autre de la console : un écran non ouvert, un autre projet, restent à l’app', () => {
+    for (const c of ['/manage/donnees', '/manage/secrets', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/secrets`]) {
+      expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });
+    }
+  });
+  it('l’écran où revient un geste renvoie à son adresse dans l’espace, requête gardée', () => {
+    expect(laDecision(site, `/projets/${P}/gerer`, '?fait=photo', o)).toEqual({ faire: 'rediriger', adresse: '/manage/contenu?fait=photo' });
+    expect(laDecision(site, `/espace/${P}`, '?fait=lien', o)).toEqual({ faire: 'rediriger', adresse: '/manage?fait=lien' });
+    expect(laDecision(site, `/espace/autre`, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}/espace/autre` });
+  });
+  it('à la console, /manage n’est rien de l’espace', () => {
+    expect(laDecision('console.vavi.test', '/manage', '', o)).toEqual({ faire: 'passer' });
+  });
+  it('les hôtes d’un site : ceux d’où son espace édite l’aperçu', () => {
+    expect(lesHotesDuSite(P, o.domaine, domaines)).toEqual([`apercu-${site}`, site, 'www.boulangerie.test']);
+  });
+});
+
