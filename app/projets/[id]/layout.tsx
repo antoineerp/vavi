@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
@@ -21,9 +21,12 @@ export const dynamic = 'force-dynamic';
 export default async function MiseEnPage({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) notFound();
-  const c = await laConsole(`/projets/${id}`);
+  const moi = await laConsole(`/projets/${id}`);
+  const lePropre = await moi.projets.lire(moi.compte, id);
+  // Une personne invitée au projet (30/11) : la mise en page au nom du propriétaire, et « Gérer le contenu » seul au menu.
+  const c = lePropre.lu && !lePropre.valeur ? await laConsoleDuContenu(id, `/projets/${id}/gerer`) : { ...moi, invite: false as const };
   const t = TEXTES[c.langue];
-  const [p, f] = await Promise.all([c.projets.lire(c.compte, id), c.projets.fichiers(c.compte, id)]);
+  const [p, f] = await Promise.all([c.invite ? c.projets.lire(c.compte, id) : lePropre, c.projets.fichiers(c.compte, id)]);
   if (p.lu && !p.valeur) notFound();
   const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   const vend = m?.lu ? laBoutique(m.manifeste) !== null : false;
@@ -42,7 +45,7 @@ export default async function MiseEnPage({ children, params }: { children: React
   return (
     <div className="coquille projet">
       <BarreDuCompte langue={c.langue} courriel={c.courriel} ici="projets">
-        <BarreLaterale id={id} menu={leMenu(c.langue, { vend, comptes, donnees, planning, calendriers, agents, demarchage })} />
+        <BarreLaterale id={id} menu={c.invite ? [{ titre: c.langue === 'fr' ? 'Projet' : 'Project', ecrans: [{ ecran: 'gerer', nom: c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content' }] }] : leMenu(c.langue, { vend, comptes, donnees, planning, calendriers, agents, demarchage })} />
       </BarreDuCompte>
       <div className="pilote">
         <header className="bandeau-projet" style={{ ['--teinte' as string]: laTeinte(id) }}>
@@ -53,7 +56,7 @@ export default async function MiseEnPage({ children, params }: { children: React
             {projet && etat && <span className="bandeau-etat"><span className={`diode ${etat}`} aria-hidden="true" />{NOMS_D_ETAT[etat]}<span className="mono attenue">· v{projet.version}</span></span>}
           </div>
           <span className="projet-haut-droite">
-            {projet?.apercuEmpreinte && <a className="bouton discret petit" href={`/projets/${id}/entrer`} target="_blank" rel="noreferrer"><Icone nom="oeil" taille={16} />{t.voirLApercu}</a>}
+            {projet?.apercuEmpreinte && !c.invite && <a className="bouton discret petit" href={`/projets/${id}/entrer`} target="_blank" rel="noreferrer"><Icone nom="oeil" taille={16} />{t.voirLApercu}</a>}
             {projet?.enLigneEmpreinte && <a className="bouton discret petit" href={adresseDeLApp(id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{t.voirLeSite}</a>}
             <Link className="bouton pastille petit" href={`/projets/${id}/gerer`}>{c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content'}</Link>
           </span>

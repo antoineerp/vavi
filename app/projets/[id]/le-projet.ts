@@ -1,14 +1,16 @@
 /** Ce que chaque écran d'un projet lit d'abord : le compte connecté, le projet à lui, ses textes. */
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
 
 export const ID_DE_PROJET = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export async function leProjet(id: string, ecran: string) {
+/** `contenu` : l'écran sert aussi une personne invitée au projet (textes et images, `laConsoleDuContenu`). */
+export async function leProjet(id: string, ecran: string, o: { readonly contenu?: boolean } = {}) {
   if (!ID_DE_PROJET.test(id)) notFound();
-  const c = await laConsole(`/projets/${id}${ecran ? `/${ecran}` : ''}`);
+  const suite = `/projets/${id}${ecran ? `/${ecran}` : ''}`;
+  const c = o.contenu ? await laConsoleDuContenu(id, suite) : { ...(await laConsole(suite)), invite: false as const };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) notFound();
   const date = (iso: string) => new Date(iso).toLocaleString(c.langue === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });

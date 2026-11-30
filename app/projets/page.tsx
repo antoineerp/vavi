@@ -18,6 +18,7 @@ import { resumerLAudience } from '@/lib/formulaires/l-audience';
 import { retirerClaude } from './retirer-claude';
 import { deplacerLeProjet } from './[id]/gestes';
 import { JOURS_DE_CORBEILLE, laCorbeille, lesJoursRestants } from '@/lib/projets/la-corbeille';
+import { lesProjetsPartages } from '@/lib/projets/les-invites';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const fr = c.langue === 'fr';
   // La corbeille (27/11) : illisible tant que sa migration n'est pas posée, elle ne s'affiche simplement pas.
   const corbeille = await laCorbeille(c.base, c.compte);
+  // Les projets où le propriétaire a invité ce compte (30/11) : leurs textes et leurs images, rien d'autre.
+  const partages = await lesProjetsPartages(c.base, c.courriel);
   const t = TEXTES[c.langue];
   const m = MOTS[c.langue];
   const l = await c.projets.lister(c.compte);
@@ -83,7 +86,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         {claude === 'echec' && <p className="carte" role="alert">{t.claudeEchec}</p>}
         {fait === 'corbeille' && <p className="carte" role="status">{fr ? 'Projet mis à la corbeille : son site est arrêté. Vous pouvez le restaurer en bas de cette page pendant 30 jours.' : 'Project moved to the bin: its site is stopped. You can restore it at the bottom of this page for 30 days.'}</p>}
         {erreur && <p className="carte" role="alert">{erreur === 'introuvable' ? (fr ? 'Ce projet n’est plus dans votre corbeille (déjà restauré, ou effacé après 30 jours).' : 'This project is no longer in your bin (already restored, or erased after 30 days).') : t.erreur}</p>}
-        {!l.lu ? <p role="alert">{t.erreur} {l.pourquoi}</p> : projets.length === 0 ? (
+        {partages.lu && partages.valeur.length > 0 && (
+          <section className="panneau" aria-labelledby="partages">
+            <div className="panneau-tete"><div><h2 id="partages">{fr ? 'Projets partagés avec vous' : 'Projects shared with you'}</h2>
+              <p className="attenue">{fr ? 'Vous pouvez y modifier les textes et les images.' : 'You can edit their texts and images.'}</p></div></div>
+            <ul className="liste">{partages.valeur.map((x) => (
+              <li key={x.id}><Link href={`/projets/${x.id}/gerer`}>{x.nom}</Link></li>
+            ))}</ul>
+          </section>
+        )}
+        {!l.lu ? <p role="alert">{t.erreur} {l.pourquoi}</p> : projets.length === 0 && partages.lu && partages.valeur.length > 0 ? null : projets.length === 0 ? (
           <div className="panneau vide"><LogoVavi taille={48} /><p>{t.aucun}</p><p><Link className="bouton" href="/commencer">{t.commencer.lien}</Link></p></div>
         ) : (
           <>

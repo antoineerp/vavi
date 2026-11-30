@@ -12,7 +12,7 @@ import { enSecret, FORME_DU_NOM, lireUnConnecteur, PREFIXE_DU_SECRET, secretDuCo
 import { redirect } from 'next/navigation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
@@ -198,7 +198,7 @@ export async function retirerUnConnecteur(id: string, nom: string) {
 /** Les passages d'un élément cliqué dans l'aperçu (`data-texte`), lus dans le fichier d'aujourd'hui. */
 export async function lesTextes(id: string, situation: string): Promise<{ lu: true; passages: string[] } | { lu: false; pourquoi: string }> {
   if (!ID.test(id) || situation.length > 2000) return { lu: false, pourquoi: 'designation_illisible' };
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuContenu(id, `/projets/${id}/gerer`);
   const r = await lesTextesDUnElement(c, id, situation);
   return r.lu ? { lu: true, passages: r.passages.map((p) => p.texte) } : r;
 }
@@ -206,7 +206,7 @@ export async function lesTextes(id: string, situation: string): Promise<{ lu: tr
 /** Réécrit les passages, puis rebâtit l'aperçu sans modèle et le désigne s'il est vert. */
 export async function reecrire(id: string, situation: string, apres: string[]): Promise<Reecriture> {
   if (!ID.test(id) || situation.length > 2000 || !Array.isArray(apres) || apres.length > 50 || apres.some((x) => typeof x !== 'string')) return { reecrit: false, pourquoi: 'designation_illisible' };
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuContenu(id, `/projets/${id}/gerer`);
   const r = await reecrireUnTexte({ compte: c.compte, projets: c.projets, construire: async (projet) => {
     const ctx = await leContexteReel(c.compte);
     const b = await batir(ctx.outils, { project: projet });

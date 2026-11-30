@@ -4,7 +4,7 @@
  * puis l'aperçu rebâti sans modèle, comme pour un texte réécrit. Le résultat revient à la page par son adresse.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { construireLApercu as batir, estUnRefus } from '@/lib/mcp/les-gestes';
 import { leContexteReel } from '@/lib/mcp/le-contexte-reel';
 import { changerDeDirection, changerLApparence, changerLeLogo, changerLeReferencement, changerLeSite, changerUneImage, CHEMIN_DU_REFERENCEMENT, lApparenceDuFormulaire, leReferencementStocke, lesRedirectionsTapees, type Apparence, type Changement } from '@/lib/contenus/le-contenu';
@@ -17,8 +17,9 @@ import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-async function lesDependances(id: string) {
-  const c = await laConsole(`/projets/${id}/gerer`);
+/** `images` : le geste sert aussi une personne invitée au projet (ses photos ; jamais l'apparence ni le référencement). */
+async function lesDependances(id: string, images = false) {
+  const c = images ? await laConsoleDuContenu(id, `/projets/${id}/gerer`) : await laConsole(`/projets/${id}/gerer`);
   return { compte: c.compte, projets: c.projets, construire: async (projet: string) => {
     const ctx = await leContexteReel(c.compte);
     const b = await batir(ctx.outils, { project: projet });
@@ -88,7 +89,7 @@ export async function choisirUnePhoto(id: string, nom: string, f: FormData) {
   const sujet = SUJET(f), source = String(f.get('source') ?? '');
   const trouvee = banque && sujet ? (await banque.chercher(sujet, 8, new Set()).catch(() => [])).find((x) => x.source === source) : undefined;
   if (!banque || !trouvee) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'cette photo n’est plus proposée : relancez la recherche' }, 'photo', 'gerer');
-  const r = await changerUneImage(await lesDependances(id), id, nom, trouvee!, String(f.get('alt') ?? ''));
+  const r = await changerUneImage(await lesDependances(id, true), id, nom, trouvee!, String(f.get('alt') ?? ''));
   if (r.change) { await banque!.signaler(trouvee!); console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} (version ${r.version}, aperçu ${r.apercu})`); }
   retour(id, r, 'photo', 'gerer');
 }
@@ -100,7 +101,7 @@ export async function choisirUnePhoto(id: string, nom: string, f: FormData) {
  */
 export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
-  const g = await garderLaPhotoEnvoyee(id, f, 'gerer');
+  const g = await garderLaPhotoEnvoyee(id, f, 'gerer', true);
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})`);
   retour(id, r, 'photo', 'gerer');
@@ -110,7 +111,7 @@ export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
  * La photo envoyée par la personne (champ `photo`), vérifiée (JPEG, PNG ou WebP, 8 Mo au plus), sans ses métadonnées,
  * gardée au magasin sous son empreinte et servie par vavi. Un échec revient à `ecran`, dit.
  */
-async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string) {
+async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, images = false) {
   const echec = (detail: string): never => retour(id, { change: false, pourquoi: 'mal_forme', detail }, 'photo', ecran);
   const fichier = f.get('photo');
   if (!(fichier instanceof File) || fichier.size === 0) echec('choisissez une photo');
@@ -119,7 +120,7 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string) {
   const brute = new Uint8Array(await photo.arrayBuffer());
   const format = leFormatDUnePhoto(brute);
   if (!format) echec('la photo doit être un JPEG, un PNG ou un WebP');
-  const d = await lesDependances(id);
+  const d = await lesDependances(id, images);
   // Le projet est au compte avant que rien ne soit gardé.
   const p = await d.projets.lire(d.compte, id);
   if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'photo', ecran);
@@ -165,7 +166,7 @@ export async function retirerLeLogo(id: string) {
 /** « Revenir à la photo de la banque » : la photo fournie n'est plus montrée ; l'aperçu est rebâti. */
 export async function rendreLaPhotoALaBanque(id: string, nom: string) {
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
-  const r = await changerLaPhotoFournie(await lesDependances(id), id, nom, null);
+  const r = await changerLaPhotoFournie(await lesDependances(id, true), id, nom, null);
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} rendue à la banque (version ${r.version}, aperçu ${r.apercu})`);
   retour(id, r, 'photo', 'gerer');
 }

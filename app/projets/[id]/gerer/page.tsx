@@ -11,6 +11,8 @@ import { Apparence } from './l-apparence';
 import { Directions } from './les-directions';
 import { leProjet } from '../le-projet';
 import { chercherDesPhotos, choisirUnePhoto, fournirUnePhoto, rendreLaPhotoALaBanque } from '../contenu/gestes';
+import { inviterUnClient, retirerUnInvite } from './gestes';
+import { INVITES_PAR_PROJET, lesInvites } from '@/lib/projets/les-invites';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +24,7 @@ const MOTS = {
     banque: 'Image de la banque', par: 'Photo :', remplacer: 'Remplacer…', sujet: 'Ce que la photo doit montrer (en anglais, c’est plus précis)',
     choisir: 'Choisissez la nouvelle photo', alt: 'Ce que la photo montre (lu par les lecteurs d’écran et les moteurs)', utiliser: 'Utiliser cette photo',
     rien: 'La banque n’a rien trouvé : essayez un ou deux mots plus concrets.', panneBanque: 'La banque de photos n’a pas répondu ; réessayez.',
-    fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
+    fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
     votre: 'Votre photo', fournir: 'Ou mettez la vôtre (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)', mettre: 'Mettre ma photo',
     altFournie: 'Ce que montre votre photo', revenir: 'Revenir à la photo de la banque',
     erreurs: { chantier_ouvert: 'Claude travaille sur ce projet : réessayez quand il a fini.', conflit: 'Le projet a changé entre-temps : rechargez la page.', panne: 'vavi n’a pas répondu ; réessayez.', mal_forme: 'À corriger :' } as Record<string, string> },
@@ -33,7 +35,7 @@ const MOTS = {
     banque: 'Bank image', par: 'Photo:', remplacer: 'Replace…', sujet: 'What the photo should show',
     choisir: 'Pick the new photo', alt: 'What the photo shows (read by screen readers and search engines)', utiliser: 'Use this photo',
     rien: 'The bank found nothing: try one or two more concrete words.', panneBanque: 'The photo bank did not answer; try again.',
-    fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
+    fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
     votre: 'Your photo', fournir: 'Or use your own (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)', mettre: 'Use my photo',
     altFournie: 'What your photo shows', revenir: 'Back to the bank photo',
     erreurs: { chantier_ouvert: 'Claude is working on this project: try again when it is done.', conflit: 'The project changed meanwhile: reload the page.', panne: 'vavi did not answer; try again.', mal_forme: 'To fix:' } as Record<string, string> },
@@ -44,7 +46,7 @@ const GRILLE = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, p } = await leProjet(id, 'gerer');
+  const { c, t, p } = await leProjet(id, 'gerer', { contenu: true });
   const m = MOTS[c.langue];
   if (!p.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{t.erreur} {p.pourquoi}</p></main>;
   const f = await c.projets.fichiers(c.compte, id);
@@ -53,7 +55,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Les photos proposées pour la photo en cours de remplacement : relues dans la banque à chaque affichage.
   let proposees: readonly ImageTrouvee[] | 'panne' = [];
   if (banque && q.photo && q.sujet && photos.some(([n]) => n === q.photo)) proposees = await banque.chercher(q.sujet.slice(0, 120), 8, new Set()).catch(() => 'panne' as const);
-  const message = q.fait ? `${m.fait[q.fait] ?? ''} ${q.apercu ? m.apercu[q.apercu] ?? '' : ''}` : q.erreur ? `${m.erreurs[q.erreur] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
+  const invites = c.invite ? null : await lesInvites(c.base, id);
+  const message = q.fait ? `${m.fait[q.fait] ?? ''} ${q.fait === 'invite_sans_courriel' && q.lien ? q.lien : ''}${q.apercu ? m.apercu[q.apercu] ?? '' : ''}` : q.erreur ? `${m.erreurs[q.erreur] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   const lu = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   return (
     <main className="console">
@@ -123,8 +126,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
       </section>
 
-      {lu?.lu && <Directions id={id} direction={lu.manifeste.direction} autres={lu.manifeste.autresDirections} langue={c.langue} />}
-      {lu?.lu && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} />}
+      {lu?.lu && !c.invite && <Directions id={id} direction={lu.manifeste.direction} autres={lu.manifeste.autresDirections} langue={c.langue} />}
+      {lu?.lu && !c.invite && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} />}
+
+      {/* INVITER SON CLIENT (30/11) : il modifie textes et images, rien d'autre ; le propriétaire seul voit cette carte. */}
+      {invites && (
+        <section className="carte" id="inviter">
+          <h2>{c.langue === 'fr' ? 'Inviter votre client' : 'Invite your client'}</h2>
+          <p className="attenue">{c.langue === 'fr'
+            ? `Il reçoit un lien par courriel, se connecte avec son adresse, et peut modifier les textes et les images de ce projet. Rien d’autre : ni publier, ni les données, ni les réglages. ${INVITES_PAR_PROJET} personnes au plus.`
+            : `They get a link by e-mail, sign in with their address, and can edit this project’s texts and images. Nothing else: no publishing, no data, no settings. ${INVITES_PAR_PROJET} people at most.`}</p>
+          {!invites.lu ? <p role="alert">{t.erreur}</p> : (
+            <>
+              {invites.valeur.length > 0 && <ul className="liste">{invites.valeur.map((a) => (
+                <li key={a} className="ligne"><span style={{ flex: 1 }}>{a}</span>
+                  <form action={retirerUnInvite.bind(null, id, a)}><button type="submit" className="discret petit">{c.langue === 'fr' ? 'Retirer l’accès' : 'Remove access'}</button></form></li>
+              ))}</ul>}
+              {invites.valeur.length < INVITES_PAR_PROJET && (
+                <form action={inviterUnClient.bind(null, id)} className="ligne" autoComplete="off">
+                  <input type="email" name="courriel" required maxLength={254} placeholder={c.langue === 'fr' ? 'adresse@de-votre-client.fr' : 'your-client@example.com'} aria-label={c.langue === 'fr' ? 'Adresse de votre client' : 'Your client’s address'} style={{ flex: 1 }} />
+                  <button type="submit">{c.langue === 'fr' ? 'Inviter' : 'Invite'}</button>
+                </form>
+              )}
+            </>
+          )}
+        </section>
+      )}
     </main>
   );
 }
