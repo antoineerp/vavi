@@ -18,7 +18,7 @@
 
 export const FORMES_RELEVEES = [
   'bande-d-appel', 'bandes-alternees', 'heros-centre', 'chiffres-nus', 'chiffres-geants', 'carrousel-d-ouverture',
-  'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout',
+  'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout', 'ligne-legale-absente',
 ] as const;
 export type FormeRelevee = (typeof FORMES_RELEVEES)[number];
 /** `dessin` (26/11) : le dessin le plus travaillé de l'accueil, `n` ses formes (0 : aucun dessin), `exemple` son titre. */
@@ -187,6 +187,13 @@ export const RELEVER_LA_PAGE = `(() => {
       if (b.width < 160 || b.height < 100 || !st.boxShadow || st.boxShadow === 'none' || px(st.borderTopLeftRadius) < 16) continue;
       const k = st.borderTopLeftRadius + '|' + st.boxShadow; const l = groupes.get(k) || []; l.push(el); groupes.set(k, l); }
     for (const l of groupes.values()) if (l.length >= 6) garder('meme-carte-partout', l.length, texteDe(titreDe(l[0]) || l[0])); }
+
+  // ── LA LIGNE LÉGALE (30/11 : le pied est composé par l'agent, la ligne légale seule est imposée) : combien des pages
+  // légales que le cadre sert (mentions, confidentialité) n'ont aucun lien sur l'accueil. Une adresse, aucun mot lu.
+  for (const page of ['mentions-legales', 'confidentialite']) {
+    const lie = [...document.querySelectorAll('a[href]')].some((a) => { try { return new URL(a.href, location.href).pathname.replace(/[/]+$/, '').endsWith('/' + page); } catch (e) { return false; } });
+    if (!lie) noter('ligne-legale-absente', page);
+  }
 
   // ── LE DESSIN (26/11) : combien de formes porte le plus travaillé des dessins de l'accueil (les trames de la brique à part).
   releve['dessin'] = { n: 0, exemple: '' };

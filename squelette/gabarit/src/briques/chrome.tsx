@@ -2,7 +2,7 @@
  * Ce que le cadre tend au chrome de l'agent (`src/Chrome.tsx`) : le menu de la personne et la commande du compte.
  * Le chrome est à l'agent : en-tête, menu, pied. Il monte `<CommandeDuCompte />` et rend chaque entrée de `menu` ;
  * une app qui vend monte aussi `<LienDuPanier />` ; une app à plusieurs langues, `<ChoixDeLaLangue />` ; la vitrine
- * ferme sur `<PiedDePage />`. La marque se montre par `<Marque />` : le logo que le propriétaire dépose, sinon le nom. Un `menu` vide (une app d'une seule page) : l'en-tête ne porte que la marque, sans barre de
+ * ferme sur un pied que l'agent compose, qui finit par `<LigneLegale />` (ou sur `<PiedDePage />`, un pied tout fait). La marque se montre par `<Marque />` : le logo que le propriétaire dépose, sinon le nom. Un `menu` vide (une app d'une seule page) : l'en-tête ne porte que la marque, sans barre de
  * navigation ni bouton de menu au téléphone.
  *
  * Ce qu'il remplace : le compte et le panier écrits en texte (« Se connecter », « Panier ») ; un pied laissé à l'écriture
@@ -137,9 +137,6 @@ export function PiedDePage({ menu, marque, phrase, colonnes }: {
   const e = APP.editeur ?? {};
   const lesColonnes = colonnes ?? [{ titre: '', liens: menu.filter((x) => x.surface === 'public').map((x) => ({ libelle: x.libelle, vers: x.vers })) }];
   const coordonnees = [e.adresse, e.telephone, e.courriel].some(Boolean) || (e.horaires ?? []).length > 0;
-  const servies = [{ libelle: L.mentionsLegales, vers: '/mentions-legales' }, { libelle: L.confidentialite, vers: '/confidentialite' },
-    ...(APP.fonctions.panier ? [{ libelle: L.conditionsDeVente, vers: '/conditions-de-vente' }] : []),
-    ...(Object.keys(IMAGES).length > 0 ? [{ libelle: L.creditsDesPhotos, vers: '/credits-photos' }] : [])];
   const lien = 'text-sur-ancre/75 transition-colors hover:text-sur-ancre';
   const intitule = 'mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-sur-ancre/55';
   return (
@@ -171,14 +168,31 @@ export function PiedDePage({ menu, marque, phrase, colonnes }: {
           ) : null}
         </div>
         <div className="border-t border-sur-ancre/15">
-          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-sur-ancre/60 md:flex-row md:items-center md:justify-between">
-            <p>© {new Date().getFullYear()} {e.nom ?? APP.nom}{e.immatriculation ? <span className="md:ms-3">{e.immatriculation}</span> : null}</p>
-            <nav aria-label={L.mentions} className="flex flex-wrap gap-x-6 gap-y-2">
-              {servies.map((l) => <Link key={l.vers} to={l.vers} className={lien}>{l.libelle}</Link>)}
-            </nav>
-          </div>
+          <LigneLegale className="mx-auto max-w-6xl px-4 py-6 text-sur-ancre/60" />
         </div>
       </footer>
+    </div>
+  );
+}
+
+/**
+ * LA LIGNE LÉGALE, seule pièce imposée du pied (Antoine, 30/11 : « les headers et footers sont toujours pareils ») : le ©
+ * de l'éditeur et les pages que le cadre sert (mentions légales, confidentialité, conditions de vente d'une app qui vend,
+ * crédits des photos de la banque). Le reste du pied est composé par l'agent pour CE site ; ses couleurs suivent le pied
+ * qui la porte (`className`). Ce qu'elle remplace : `<PiedDePage>` imposé à toute vitrine, la même mise en page partout.
+ */
+export function LigneLegale({ className }: { readonly className?: string }) {
+  const L = libellesPour(langueCourante());
+  const e = APP.editeur ?? {};
+  const servies = [{ libelle: L.mentionsLegales, vers: '/mentions-legales' }, { libelle: L.confidentialite, vers: '/confidentialite' },
+    ...(APP.fonctions.panier ? [{ libelle: L.conditionsDeVente, vers: '/conditions-de-vente' }] : []),
+    ...(Object.keys(IMAGES).length > 0 ? [{ libelle: L.creditsDesPhotos, vers: '/credits-photos' }] : [])];
+  return (
+    <div data-cadre="ligne-legale" className={`flex flex-col gap-3 text-sm md:flex-row md:items-center md:justify-between ${className ?? ''}`}>
+      <p>© {new Date().getFullYear()} {e.nom ?? APP.nom}{e.immatriculation ? <span className="md:ms-3">{e.immatriculation}</span> : null}</p>
+      <nav aria-label={L.mentions} className="flex flex-wrap gap-x-6 gap-y-2">
+        {servies.map((l) => <Link key={l.vers} to={l.vers} className="opacity-90 underline-offset-4 transition-opacity hover:underline hover:opacity-100">{l.libelle}</Link>)}
+      </nav>
     </div>
   );
 }

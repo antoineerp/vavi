@@ -262,6 +262,7 @@ export const Intention = z.object({
   matiere: Phrase.optional().describe('surfaces, textures, photos (real subjects, framing, treatment)'),
   voix: Phrase.optional().describe('the voice of the texts: register, sentence length, what is never said'),
   pourquoiDesCouleurs: Phrase.optional().describe('why THESE colours for THIS subject, in one sentence'),
+  chrome: Phrase.optional().describe('the header and the footer of THIS site: the form of the header (where the brand and the menu sit, above or over the first photo, a top bar of practical details, a menu folded even on a computer) and what the footer holds before the legal line'),
 }).describe('the art direction written for this request: each line says what holds for THIS site and not another');
 
 const LaDirection = z.object({
