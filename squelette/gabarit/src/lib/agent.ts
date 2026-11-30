@@ -60,6 +60,14 @@
  *   const meteo = await ctx.web.appeler('https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&daily=precipitation_sum');
  *   if (meteo.ok) ctx.journal(`Pluie demain : ${meteo.donnees.daily.precipitation_sum[1]} mm`);
  *
+ * N'importe quelle PAGE publique se LIT, sans rien déclarer (le site d'une entreprise trouvée au registre, sa page
+ * Contact) : vavi rend son titre, son texte, ses liens et les adresses électroniques qu'elle publie, chacune avec sa
+ * source. vavi suit le robots.txt du site, lit une page par seconde au plus sur un même site, 500 pages par jour :
+ *
+ *   const page = await ctx.web.lire('https://www.exemple.fr/contact');
+ *   const pro = page.courriels.find((c) => c.du_site); // contact@exemple.fr, publié par le site lui-même
+ *   if (pro) await ctx.base.modifier('prospects', p.id, { courriel: pro.adresse, source_du_courriel: pro.source });
+ *
  * Un service à clé (une API payante, une plateforme de factures, un logiciel) est un connecteur, jamais une adresse.
  *
  * Une VOIX et une VIDÉO, faites sur le serveur de vavi (aucun tiers ne reçoit rien) : un texte dit en MP3 (fr, en, es, it,
@@ -207,6 +215,18 @@ export interface ContexteDAgent {
       /** Un objet part en JSON ; un texte part tel quel. */
       readonly requete?: unknown;
     }): Promise<ReponseDUnConnecteur>;
+    /**
+     * Lit N'IMPORTE QUELLE page publique https:// (http:// est lu en https://), sans la déclarer : son titre, son texte
+     * visible (20 000 caractères), ses liens (ceux du même site d'abord : Contact, Mentions légales) et chaque adresse
+     * électronique qu'elle publie (lien mailto, texte, adresse cachée par Cloudflare), avec sa `source` (la page) et
+     * `du_site` (l'adresse est du domaine du site : celle de l'entreprise). Le robots.txt du site est suivi (une page
+     * qu'il ferme lance une erreur qui le dit), une page par seconde au plus par site, 500 pages par jour et par agent.
+     */
+    lire(url: string): Promise<{
+      readonly url: string; readonly statut: number; readonly titre: string | null; readonly texte: string;
+      readonly liens: readonly { readonly url: string; readonly texte: string }[];
+      readonly courriels: readonly { readonly adresse: string; readonly source: string; readonly du_site: boolean }[];
+    }>;
   };
   readonly voix: {
     /**

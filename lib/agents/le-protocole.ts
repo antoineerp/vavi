@@ -2,7 +2,7 @@
  * LE PROTOCOLE D'UN AGENT — ce que le code d'un agent peut demander à la plateforme, ligne par ligne, depuis son bac à
  * sable (`le-moteur.ts`) : l'IA, lire, créer, modifier une ligne, appeler un logiciel branché (un connecteur de l'app, par
  * son nom : la plateforme sort, l'agent ne voit jamais ni clé ni jeton ; 28/11), lire ou appeler une adresse publique que
- * l'agent déclare (`agents[].internet`, sans clé ; 29/11), envoyer un courriel ou un SMS par le fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), ranger un fichier qu'il a
+ * l'agent déclare (`agents[].internet`, sans clé ; 29/11), lire toute page publique (`web.lire`, 30/11), envoyer un courriel ou un SMS par le fournisseur du propriétaire, lire le fichier joint à une ligne (son texte, ou l'image donnée à l'IA ; 28/11), ranger un fichier qu'il a
  * fait (un PDF) dans une ligne et le joindre à un courriel (29/11), écrire au journal. Rien d'autre n'existe
  * pour lui : ni réseau, ni disque, ni secret. Chaque demande est relue ici avant d'atteindre une brique ; une forme fausse est un
  * refus dit à l'agent (son code lance alors une erreur lisible), jamais une exception du serveur. PUR.
@@ -17,6 +17,7 @@ import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-factur
 import { lireLaDemandeDeVoix, type DemandeDeVoix } from '@/lib/capacites/la-voix';
 import { leFormat, PLANS_AU_PLUS, TEXTE_PAR_PLAN, type FormatDeVideo } from '@/lib/capacites/le-montage';
 import { lireLaPreparation, type Preparation } from '@/lib/demarchage/la-file-a-valider';
+import type { PageLue } from './la-page-lue';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -50,6 +51,8 @@ export interface Briques {
   facture(f: FactureDUneApp, pdf: Uint8Array | null): Promise<Issue<FactureFaite>>;
   /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
   web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
+  /** N'importe quelle page publique, en GET, robots.txt suivi, une page par seconde par site (`la-page-lue.ts`, 30/11). */
+  page(url: string): Promise<Issue<PageLue>>;
   /** Un texte dit par une voix libre qui tourne sur le serveur de vavi (`la-voix.ts`) : un MP3 (29/11). */
   voix(d: DemandeDeVoix): Promise<Issue<FichierFait>>;
   /** Des photos, un texte par photo et une voix, montés sur le serveur en MP4 (`le-montage.ts`, 29/11). */
@@ -275,6 +278,15 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       const r = c.essai && methode !== 'GET' ? { lu: true as const, valeur: SIMULE } : await b.web({ url: url.toString(), methode, entetes, corps: methode === 'GET' ? null : corps });
       // Chaque appel au journal : le propriétaire voit où son agent est allé.
       inscrire(c, `web ${methode} ${url.toString().slice(0, 160)} → ${r.lu ? `${r.valeur.simule ? 'not sent (try)' : r.valeur.statut}` : r.pourquoi}`);
+      return r;
+    }
+    case 'page': {
+      // Toute page publique, sans liste : une adresse http:// est RÉPARÉE en https:// (la porte ne sort qu'en https), dit au journal.
+      let url: URL | null = null;
+      try { url = typeof a.url === 'string' ? new URL(a.url.trim().replace(/^http:\/\//i, 'https://')) : null; } catch { url = null; }
+      if (!url || url.protocol !== 'https:') return refus('web.lire: give the full address of a public page (« https://www.exemple.fr/contact »)');
+      const r = await b.page(url.toString());
+      inscrire(c, `web lire ${url.toString().slice(0, 160)} → ${r.lu ? `${r.valeur.statut}, ${r.valeur.courriels.length} email${r.valeur.courriels.length > 1 ? 's' : ''}` : r.pourquoi}`);
       return r;
     }
     case 'joindre': {
