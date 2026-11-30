@@ -20,6 +20,7 @@ import { lancerUnAgent, type Course } from './le-moteur';
 import { lIssue } from './les-courses';
 import { ceQuiArreteLaCourse, lePlafondDuMois, lesJetonsDe, lireLaConso, type Conso } from './la-conso';
 import { lesBriquesReelles, lesHotesDeLAgent } from './les-briques';
+import { PAGES_PAR_JOUR } from './la-page-lue';
 
 export interface AgentAFaireTourner {
   readonly base: SupabaseClient; readonly magasin: Magasin;
@@ -41,7 +42,7 @@ async function laConso(base: SupabaseClient, projet: string): Promise<{ readonly
 }
 
 /** Les envois d'un agent par jour, par canal : un agent qui boucle ne vide pas le compte du propriétaire chez son fournisseur, ni le processeur du serveur (voix, vidéos). */
-export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50, appel: 20, voix: 100, video: 20 } as const;
+export const ENVOIS_PAR_JOUR = { courriel: 200, sms: 50, appel: 20, voix: 100, video: 20, page: PAGES_PAR_JOUR } as const;
 
 /** Les pièces jointes, lues et rangées, dans le schéma où l'agent agit (celui de l'app, ou sa copie pendant un essai). */
 function lesPiecesDeLAgent(base: SupabaseClient, schema: string): DependancesDesPieces {

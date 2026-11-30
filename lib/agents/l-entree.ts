@@ -80,7 +80,7 @@ async function lancer() {
     video: Object.freeze({ monter: (o) => demander('video', { format: o && o.format, nom: o && o.nom,
       plans: o && Array.isArray(o.plans) ? o.plans.map((p) => p && typeof p === 'object' ? { image: unMedia(p.image), texte: p.texte, secondes: p.secondes } : p) : o && o.plans,
       voix: o && o.voix && typeof o.voix === 'object' && typeof o.voix.texte === 'string' ? { texte: o.voix.texte, langue: o.voix.langue, voix: o.voix.voix, vitesse: o.voix.vitesse } : o && o.voix ? unMedia(o.voix) : null }).then(unFichierRendu) }),
-    web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }) }),
+    web: Object.freeze({ appeler: (url, o) => demander('web', { url, methode: o && o.methode, entetes: o && o.entetes, requete: o && o.requete }), lire: (url) => demander('page', { url }) }),
     journal,
   });
   try {

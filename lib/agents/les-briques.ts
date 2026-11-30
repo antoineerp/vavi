@@ -26,6 +26,7 @@ import { envoyerUnCourriel, leNumeroPeutRecevoir, lOppositionSurSupabase, type L
 import { laCleDesLiens, laLangueDe, laPlateforme } from '@/lib/demarchage/la-desinscription';
 import { ranger } from '@/lib/demarchage/la-file-a-valider';
 import type { Briques, Issue } from './le-protocole';
+import { AGENT_DU_ROBOT, laPageLue, lesReglesDuRobot, PAUSE_PAR_SITE_MS } from './la-page-lue';
 
 /** Les images que le modèle lit (`lib/capacites/l-ia.ts`). */
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
@@ -45,8 +46,8 @@ const cibleDite = (c: CibleDUnePiece): string => `${c.table} ${c.id} ${c.colonne
 const refus = (pourquoi: string): Issue<never> => ({ lu: false, pourquoi });
 
 /** Ce qu'un agent fait chaque jour, compté par canal : envois chez le fournisseur du propriétaire, voix et vidéos sur le serveur. */
-export type CanalCompte = 'courriel' | 'sms' | 'appel' | 'voix' | 'video';
-const NOMS_DES_CANAUX: Readonly<Record<CanalCompte, string>> = { courriel: 'emails', sms: 'SMS', appel: 'calls', voix: 'voices', video: 'videos' };
+export type CanalCompte = 'courriel' | 'sms' | 'appel' | 'voix' | 'video' | 'page';
+const NOMS_DES_CANAUX: Readonly<Record<CanalCompte, string>> = { courriel: 'emails', sms: 'SMS', appel: 'calls', voix: 'voices', video: 'videos', page: 'web pages read' };
 
 /** PURE — les hôtes d'un agent, lus du build vert ; une entrée illisible n'ouvre rien. */
 export function lesHotesDeLAgent(texte: string | null, nom: string): string[] {
@@ -102,6 +103,8 @@ export function lesBriquesReelles(o: {
   readonly cleDesLiens?: Buffer | null;
   /** La porte de sortie (`fetchSortant`) ; injectable pour les essais. */
   readonly sortir?: (url: string, o: OptionsSortie) => Promise<ReponseSortante | SortieRefusee>;
+  /** L'attente entre deux pages d'un même site ; injectable pour les essais. */
+  readonly attendre?: (ms: number) => Promise<void>;
 }): Briques {
   const ouvrir = async (c: CibleDUnePiece) => {
     const r = await ouvrirUnePiece(o.projet, o.compte, c, o.pieces);
@@ -110,11 +113,36 @@ export function lesBriquesReelles(o: {
   const plafond = async (canal: CanalCompte): Promise<string | null> => {
     const p = await o.plafondDEnvoi(canal);
     if (!p.lu) return `the database did not answer (${p.pourquoi})`;
-    return p.valeur ? null : `the daily cap of ${NOMS_DES_CANAUX[canal]} of this agent is reached: it ${canal === 'voix' || canal === 'video' ? 'makes more' : 'sends again'} tomorrow`;
+    return p.valeur ? null : `the daily cap of ${NOMS_DES_CANAUX[canal]} of this agent is reached: it ${canal === 'page' ? 'reads more' : canal === 'voix' || canal === 'video' ? 'makes more' : 'sends again'} tomorrow`;
   };
   const dire = async (d: Parameters<Briques['voix']>[0]) => {
     const r = await direUnTexte(d, { modeles: o.voix });
     return r.lu ? r : refus(r.pourquoi.replace(/^voix\.dire: /, ''));
+  };
+  // Une page web (30/11) : le robots.txt de chaque site lu une fois par course, la dernière page de chaque site datée.
+  const robots = new Map<string, Issue<(chemin: string) => boolean>>();
+  const derniere = new Map<string, number>();
+  const attendre = o.attendre ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const versLeWeb = (url: string, tailleMaxOctets?: number) => (o.sortir ?? fetchSortant)(url, { hotesAutorises: [], toutHotePublic: true, methode: 'GET',
+    entetes: { accept: 'text/html, text/plain;q=0.9, */*;q=0.5', 'user-agent': `${AGENT_DU_ROBOT} (+https://www.vavi.dev)` }, ...(tailleMaxOctets ? { tailleMaxOctets } : {}) })
+    .catch((e: unknown) => ({ ok: false as const, raison: 'injoignable' as const, detail: String((e as Error)?.message ?? e).slice(0, 160) }));
+  const pause = async (hote: string) => {
+    const reste = (derniere.get(hote) ?? 0) + PAUSE_PAR_SITE_MS - Date.now();
+    if (reste > 0) await attendre(reste);
+    derniere.set(hote, Date.now());
+  };
+  const leRobot = async (u: URL): Promise<Issue<(chemin: string) => boolean>> => {
+    const deja = robots.get(u.hostname);
+    if (deja) return deja;
+    await pause(u.hostname);
+    const r = await versLeWeb(`https://${u.hostname}/robots.txt`, 512 * 1024);
+    // RFC 9309 : absent (4xx) n'interdit rien ; injoignable ou en panne (5xx), on ne lit pas le site maintenant.
+    const regles: Issue<(chemin: string) => boolean> = 'raison' in r
+      ? (r.raison === 'injoignable' ? refus(`web.lire: ${u.hostname} did not answer`) : refus(`web.lire: ${r.raison} (${r.detail.slice(0, 200)})`))
+      : r.statut >= 500 ? refus(`web.lire: ${u.hostname} is failing (robots.txt answers ${r.statut}); try later`)
+        : { lu: true, valeur: lesReglesDuRobot(r.ok ? r.corps : null) };
+    robots.set(u.hostname, regles);
+    return regles;
   };
   const sortie: AppelDuCourriel = o.envoi ?? ((u, i) => fetch(u, i));
   const opposition = o.opposition ?? lOppositionSurSupabase(o.base);
@@ -249,6 +277,20 @@ export function lesBriquesReelles(o: {
       let donnees: unknown;
       try { donnees = JSON.parse(r.corps); } catch { donnees = undefined; }
       return { lu: true, valeur: { ok: r.ok, statut: r.statut, corps: r.corps, ...(donnees !== undefined ? { donnees } : {}) } };
+    },
+    async page(url) {
+      const u = new URL(url);
+      const regles = await leRobot(u);
+      if (!regles.lu) return regles;
+      if (!regles.valeur(u.pathname + u.search)) return refus(`web.lire: the robots.txt of ${u.hostname} asks robots not to read ${u.pathname}; read another page of the site (its home page, Contact) or leave it`);
+      const p = await plafond('page');
+      if (p) return refus(`web.lire: ${p}`);
+      await pause(u.hostname);
+      const r = await versLeWeb(u.toString());
+      if ('raison' in r) return refus(`web.lire: ${r.raison === 'injoignable' ? `${u.hostname} did not answer` : r.raison} (${r.detail.slice(0, 200)})`);
+      // L'adresse finale (après redirections) est la source des adresses lues.
+      const finale = r.hote === u.hostname ? u.toString() : new URL(u.pathname + u.search, `https://${r.hote}`).toString();
+      return { lu: true, valeur: laPageLue(r.corps, finale, r.statut) };
     },
     async voix(d) {
       const p = await plafond('voix');
