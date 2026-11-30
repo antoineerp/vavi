@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = 'bfdcd3b02e';
+export const EMPREINTE_DE_LA_VUE = '0413bc488d';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -120,32 +120,34 @@ main{padding:12px 14px;display:grid;gap:10px}
   // écouteurs de la fenêtre : celui des messages de l'hôte est reposé après chaque écriture. La barre vit dans une ombre
   // (shadow DOM) : ni le style de l'app ne la touche, ni le sien ne touche l'app.
   // L'APERÇU EN ORDINATEUR (Antoine, 30/11 : le panneau de Claude.ai fait la moitié de l'écran, le site s'y voyait en
-  // téléphone) : l'app est dessinée dans un cadre de 1280 px, réduit à la largeur du panneau, sa mise en page d'ordinateur
-  // gardée ; « Vue téléphone » la remet à 390 px. La largeur du panneau reste à l'hôte. Un hôte qui refuserait le cadre
-  // (srcdoc) : l'app est écrite dans la vue elle-même, comme avant, et le journal le dit.
-  var ECRAN=1280,forme=window.innerWidth<560?'telephone':'ordinateur',cadre=null,direct=false;
-  function ajuster(){if(!cadre||direct)return;var w=window.innerWidth,h=Math.max(window.innerHeight-hauteur,200);
-    var l=forme==='telephone'?Math.min(w,390):Math.max(w,ECRAN),r=forme==='telephone'?1:w/l;
-    cadre.style.width=l+'px';cadre.style.height=(h/r)+'px';cadre.style.top=hauteur+'px';cadre.style.left=forme==='telephone'?Math.max(0,(w-l)/2)+'px':'0';
-    cadre.style.transform=r<1?'scale('+r+')':'';}
+  // téléphone) : l'app est écrite dans la vue elle-même, ses règles de largeur (@media) lues comme sur un écran de
+  // 1280 px et la page réduite à la largeur du panneau (zoom du corps) ; « Vue téléphone » les lit à 390 px. Ni le
+  // fichier de l'app ni le site en ligne ne changent. Ce qu'il remplace : le cadre srcdoc du 30/11 (INCIDENT 30/11,
+  // Antoine : aperçu vide, « Rafraîchir » sans effet) : un document about:srcdoc refuse history.replaceState et
+  // pushState, le routeur de l'app tombait avant d'afficher quoi que ce soit.
+  var ECRAN=1280,forme=window.innerWidth<560?'telephone':'ordinateur',z=1,origines=new WeakMap();
+  function vrai(b){return b?'(min-width:0px)':'(max-width:0px)';}
+  function enPx(v,u){return +v*(u==='px'?1:16);}
+  function largeurs(css,l){return css.replace(/@media([^{]*)\\{/g,function(t,q){return '@media'+q
+    .replace(/\\(\\s*(min|max)-width\\s*:\\s*([\\d.]+)(px|rem|em)\\s*\\)/g,function(_,m,v,u){var x=enPx(v,u);return vrai(m==='min'?l>=x:l<=x);})
+    .replace(/\\(\\s*width\\s*(>=|<=|>|<)\\s*([\\d.]+)(px|rem|em)\\s*\\)/g,function(_,o,v,u){var x=enPx(v,u);return vrai(o==='>='?l>=x:o==='<='?l<=x:o==='>'?l>x:l<x);})+'{';});}
+  function peindre(){var b=document.body;if(!b||!ecrite)return;var w=window.innerWidth,tel=forme==='telephone',l=tel?Math.min(w,390):Math.max(w,ECRAN);z=tel?1:w/l;
+    [].forEach.call(document.querySelectorAll('style'),function(x){if(!origines.has(x))origines.set(x,x.textContent);var o=origines.get(x);var n=l===w?o:largeurs(o,l);if(x.textContent!==n)x.textContent=n;});
+    b.style.zoom=z<1?String(z):'';b.style.maxWidth=tel&&w>390?'390px':'';b.style.marginLeft=b.style.marginRight=tel&&w>390?'auto':'';caler();}
+  function caler(){if(!hauteur||!document.body)return;document.body.style.paddingTop=((hauteur+8)/z)+'px';decaler();}
   function ecrire(html){if(ecrite===html)return;ecrite=html;if(veille){veille.disconnect();veille=null;}document.open();
-    document.write(direct?html:'<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;background:#eef0f3}#vavi-ecran{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}</style></head><body><iframe id="vavi-ecran" title="vavi"></iframe></body></html>');document.close();
-    ecouter();journal.forEach(function(x){console.log.apply(console,x);});
-    if(!direct){cadre=document.getElementById('vavi-ecran');cadre.srcdoc=html;ajuster();
-      setTimeout(function(){if(ecrite!==html||direct)return;var lu=false;try{var d=cadre.contentDocument;lu=!!(d&&d.body&&d.body.childElementCount);}catch(x){}
-        if(!lu){noter('cadre de l’aperçu refusé : app écrite dans la vue');direct=true;ecrite=null;ecrire(html);if(derniere)laBarre(derniere);}},2500);}
+    document.write(html);document.close();
+    ecouter();journal.forEach(function(x){console.log.apply(console,x);});peindre();
     envoyer('ui/notifications/size-changed',{width:document.body?document.body.scrollWidth:640,height:720},true);}
   // L'APERÇU REVIENT (Antoine, 30/11 : sorti de l'onglet de Claude puis revenu, l'aperçu restait une zone vide) : au retour
-  // sur l'onglet, la fiche est relue et un aperçu resté vide (ni texte ni image) est rechargé ; « Rafraîchir » le
-  // recharge à la demande. document.open efface les écouteurs de la page : ils sont reposés après chaque écriture.
+  // sur l'onglet, la fiche est relue et un aperçu resté vide (ni texte ni image) est réécrit ; « Rafraîchir » le
+  // réécrit à la demande. document.open efface les écouteurs de la page : ils sont reposés après chaque écriture.
   function ecouter(){window.removeEventListener('message',recevoir);window.addEventListener('message',recevoir);
-    window.removeEventListener('resize',ajuster);window.addEventListener('resize',ajuster);
+    window.removeEventListener('resize',peindre);window.addEventListener('resize',peindre);
     document.removeEventListener('visibilitychange',auRetour);document.addEventListener('visibilitychange',auRetour);
     window.removeEventListener('pageshow',auRetour);window.addEventListener('pageshow',auRetour);}
-  function vide(){if(!cadre||direct)return false;try{var d=cadre.contentDocument;if(!d||!d.body)return true;
-    return !(d.body.innerText||'').trim()&&!d.body.querySelector('img,svg,canvas,video,iframe,picture');}catch(x){return false;}}
-  function recharger(){if(!derniere||!derniere.app_html){relire();return;}noter('aperçu rechargé');
-    if(cadre&&!direct){cadre.srcdoc=derniere.app_html;ajuster();}else{ecrite=null;ecrire(derniere.app_html);laBarre(derniere);}}
+  function vide(){var b=document.body;if(!ecrite||!b)return false;return !(b.innerText||'').trim()&&!b.querySelector('img,svg,canvas,video,iframe,picture');}
+  function recharger(){if(!derniere||!derniere.app_html){relire();return;}noter('aperçu réécrit');ecrite=null;ecrire(derniere.app_html);laBarre(derniere);}
   var retourMinuteur=null;
   function auRetour(){if(document.visibilityState==='hidden')return;clearTimeout(retourMinuteur);
     debutDuSuivi=Date.now();retourMinuteur=setTimeout(function(){if(vide())recharger();relire();},700);}
@@ -191,7 +193,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     y.appendChild(el('span',{texte:t}));return y;}
   function laBarre(f,message,alerte){
     if(!document.body)document.documentElement.appendChild(document.createElement('body'));
-    var hote=document.getElementById('vavi-barre');if(!hote){hote=el('div',{id:'vavi-barre'});document.body.appendChild(hote);hote.attachShadow({mode:'open'});}
+    var hote=document.getElementById('vavi-barre');if(!hote){hote=el('div',{id:'vavi-barre'});document.documentElement.appendChild(hote);hote.attachShadow({mode:'open'});}
     var ombre=hote.shadowRoot;ombre.textContent='';ombre.appendChild(el('style',{texte:STYLE}));
     var b=el('div',{class:'barre',role:'toolbar','aria-label':'vavi'});
     // Un refus se lit d'abord (Antoine, 27/11 : « pas assez visible ») : en gras, plus grand, en rouge.
@@ -203,7 +205,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     // LES BOUTONS VIENNENT DE LA FICHE (lesBoutonsDeLaFiche, 26/11) : l'hôte garde cette page, le serveur décide.
     var rang=el('div',{class:'rang'}),groupe=el('div',{class:'groupe'}),action=el('div',{class:'action'});
     var seule=!(f.buttons||[]).some(estPublier);
-    if(cadre&&!direct)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';ajuster();laBarre(derniere);},seule));
+    if(ecrite)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';peindre();laBarre(derniere);},seule));
     if(f.app_html)groupe.appendChild(bouton({icon:'rafraichir'},T.rafraichir,recharger,seule));
     (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';var ici=estPublier(x)?action:groupe;
       if(estPublier(x)&&x.note)action.appendChild(el('span',{class:'note',role:'note',texte:fr?x.note.fr:x.note.en}));
@@ -218,7 +220,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     // Ce que l'hôte a répondu à la demande du panneau, lisible sans la console du navigateur (26/11).
     if(panneauRefuse)b.appendChild(el('span',{class:'doux',texte:'Claude: '+panneauRefuse}));
     ombre.appendChild(b);
-    setTimeout(function(){hauteur=b.offsetHeight;document.body.style.paddingTop=(hauteur+8)+'px';decaler();ajuster();},30);
+    setTimeout(function(){hauteur=b.offsetHeight;caler();},30);
     if(!veille&&window.MutationObserver){veille=new MutationObserver(function(){clearTimeout(veilleMinuteur);veilleMinuteur=setTimeout(decaler,150);});
       veille.observe(document.body,{childList:true,subtree:true});}
   }
@@ -228,7 +230,7 @@ main{padding:12px 14px;display:grid;gap:10px}
   var hauteur=0,veille=null,veilleMinuteur=null;
   function decaler(){if(!hauteur||!document.body)return;var n=document.body.getElementsByTagName('*');
     for(var i=0;i<n.length&&i<4000;i++){var x=n[i];if(x.id==='vavi-barre')continue;var c=getComputedStyle(x);
-      if((c.position==='sticky'||c.position==='fixed')&&(x.dataset.vaviTop||parseFloat(c.top)===0)){x.dataset.vaviTop='1';x.style.top=hauteur+'px';}}}
+      if((c.position==='sticky'||c.position==='fixed')&&(x.dataset.vaviTop||parseFloat(c.top)===0)){x.dataset.vaviTop='1';x.style.top=(hauteur/z)+'px';}}}
   // PENDANT QUE CLAUDE CONSTRUIT (Antoine, 26/11 : la vue s'ouvre dès la création, dit l'avancement, puis devient
   // l'aperçu) : avant le premier aperçu, ce que le chantier a déjà fait, version par version ; la fiche est relue toutes
   // les 5 s tant que le chantier est ouvert (45 min au plus), et l'aperçu nouveau remplace l'ancien de lui-même.
