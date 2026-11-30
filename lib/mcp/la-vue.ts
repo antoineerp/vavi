@@ -1,9 +1,9 @@
 /**
  * LA VUE DE VAVI DANS CLAUDE (MCP Apps, spécification 2026-01-26) — sous la réponse de Claude, ou dans le panneau à
- * droite : l'aperçu de l'app lui-même, qui reste affiché, et sous lui une barre fixe de boutons (voir l'aperçu dans un
+ * droite : l'aperçu de l'app lui-même, qui reste affiché, et au-dessus une barre fixe de boutons (voir l'aperçu dans un
  * onglet, l'app à côté ou en grand si l'hôte l'offre, « Publier » que la personne seule clique, le site en ligne, l'offre,
  * la console). Décisions d'Antoine : un maximum dans Claude, Publier aussi (24/11) ; l'aperçu gardé et les boutons seuls,
- * fixes sous lui (25/11) — versions, messages et visites restent dans la console.
+ * fixes au-dessus de lui (25/11, en haut depuis le 30/11) — versions, messages et visites restent dans la console.
  *
  * La vue est une page HTML sans dépendance, servie par `resources/read` de `ui://vavi/projet`. Elle parle à l'hôte en
  * JSON-RPC par postMessage : `ui/initialize`, puis le résultat de l'outil (`ui/notifications/tool-result`), puis ses
@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = '52404e503b';
+export const EMPREINTE_DE_LA_VUE = 'afdf5dafe4';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -116,10 +116,10 @@ main{padding:12px 14px;display:grid;gap:10px}
   function outil(nom,args){return envoyer('tools/call',{name:nom,arguments:args}).then(function(r){var s=r&&r.structuredContent;if(!s||s.refuse)throw new Error((s&&s.fait)||'refus');return s;});}
   var projet=null,entree=null,modes=[],ecrite=null,derniere=null,panneauRefuse=null;
   // L'APERÇU RESTE AFFICHÉ (Antoine, 25/11) : dès qu'il y a un aperçu, la vue devient l'app (son code chargé de vavi,
-  // sa base jointe, sans cadre extérieur) ; les boutons tiennent dans une barre fixe sous elle. document.open efface les
+  // sa base jointe, sans cadre extérieur) ; les boutons tiennent dans une barre fixe au-dessus d'elle. document.open efface les
   // écouteurs de la fenêtre : celui des messages de l'hôte est reposé après chaque écriture. La barre vit dans une ombre
   // (shadow DOM) : ni le style de l'app ne la touche, ni le sien ne touche l'app.
-  function ecrire(html){if(ecrite===html)return;ecrite=html;document.open();document.write(html);document.close();
+  function ecrire(html){if(ecrite===html)return;ecrite=html;if(veille){veille.disconnect();veille=null;}document.open();document.write(html);document.close();
     window.removeEventListener('message',recevoir);window.addEventListener('message',recevoir);journal.forEach(function(x){console.log.apply(console,x);});
     envoyer('ui/notifications/size-changed',{width:document.body?document.body.scrollWidth:640,height:720},true);}
   function mode(m){noter('panneau demandé',m);var repondu=false;setTimeout(function(){if(repondu)return;noter('panneau : pas de réponse de l’hôte');panneauRefuse='no answer to '+m;if(derniere)laBarre(derniere);},5000);
@@ -129,8 +129,8 @@ main{padding:12px 14px;display:grid;gap:10px}
   // « Publier » plein, orange, seul à droite, son état (note) dit en petit à côté ; « Afficher à droite » sarcelle
   // plein quand rien n'est à publier, teinté sinon ; les autres bordés ; la console discrète. Sur téléphone, Publier sur
   // toute la largeur, les autres en trois cases, l'icône au-dessus du mot.
-  var STYLE=':host{all:initial}.barre{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-direction:column;gap:8px;padding:10px 12px;'
-    +'font:14px/1.3 system-ui,-apple-system,sans-serif;background:#fff;color:#1c1c1c;border-top:1px solid #e3e3e3;box-shadow:0 -2px 12px rgba(0,0,0,.07)}'
+  var STYLE=':host{all:initial}.barre{position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;flex-direction:column;gap:8px;padding:10px 12px;'
+    +'font:14px/1.3 system-ui,-apple-system,sans-serif;background:#fff;color:#1c1c1c;border-bottom:1px solid #e3e3e3;box-shadow:0 2px 12px rgba(0,0,0,.07)}'
     +'.rang{display:flex;align-items:flex-end;gap:8px}.groupe{display:flex;align-items:center;gap:8px;flex:none}'
     +'.action{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}'
     +'.note{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;line-height:1.25;color:#9a3412}.note::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#f97316}'
@@ -187,8 +187,17 @@ main{padding:12px 14px;display:grid;gap:10px}
     // Ce que l'hôte a répondu à la demande du panneau, lisible sans la console du navigateur (26/11).
     if(panneauRefuse)b.appendChild(el('span',{class:'doux',texte:'Claude: '+panneauRefuse}));
     ombre.appendChild(b);
-    setTimeout(function(){document.body.style.paddingBottom=(b.offsetHeight+8)+'px';},30);
+    setTimeout(function(){hauteur=b.offsetHeight;document.body.style.paddingTop=(hauteur+8)+'px';decaler();},30);
+    if(!veille&&window.MutationObserver){veille=new MutationObserver(function(){clearTimeout(veilleMinuteur);veilleMinuteur=setTimeout(decaler,150);});
+      veille.observe(document.body,{childList:true,subtree:true});}
   }
+  // LA BARRE AU-DESSUS DE L'APERÇU (Antoine, 30/11 : en bas, la zone de réponse de Claude la recouvrait) : fixe en haut,
+  // la page poussée dessous ; un en-tête collé en haut par l'app (sticky ou fixed, top 0) est descendu sous la barre,
+  // dans la vue seule (le fichier de l'app n'est pas touché, le site en ligne non plus).
+  var hauteur=0,veille=null,veilleMinuteur=null;
+  function decaler(){if(!hauteur||!document.body)return;var n=document.body.getElementsByTagName('*');
+    for(var i=0;i<n.length&&i<4000;i++){var x=n[i];if(x.id==='vavi-barre')continue;var c=getComputedStyle(x);
+      if((c.position==='sticky'||c.position==='fixed')&&(x.dataset.vaviTop||parseFloat(c.top)===0)){x.dataset.vaviTop='1';x.style.top=hauteur+'px';}}}
   // PENDANT QUE CLAUDE CONSTRUIT (Antoine, 26/11 : la vue s'ouvre dès la création, dit l'avancement, puis devient
   // l'aperçu) : avant le premier aperçu, ce que le chantier a déjà fait, version par version ; la fiche est relue toutes
   // les 5 s tant que le chantier est ouvert (45 min au plus), et l'aperçu nouveau remplace l'ancien de lui-même.
