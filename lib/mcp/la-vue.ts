@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = 'afdf5dafe4';
+export const EMPREINTE_DE_LA_VUE = '50776a33b7';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -98,11 +98,11 @@ main{padding:12px 14px;display:grid;gap:10px}
   var T=fr?{attente:'Chargement de l’aperçu…',enLigne:'En ligne',aPublier:'Changements à publier',rien:'Pas encore d’aperçu',
     publierQ:'Confirmer la mise en ligne',publie:'C’est en ligne.',
     erreur:'Cela n’a pas marché :',sansApercu:'Demandez à Claude de construire l’aperçu.',
-    construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
+    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
   :{attente:'Loading the preview…',enLigne:'Online',aPublier:'Changes to publish',rien:'No preview yet',
     publierQ:'Confirm: put it online',publie:'It is online.',
     erreur:'That did not work:',sansApercu:'Ask Claude to build the preview.',
-    construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
+    ordinateur:'Desktop view',telephone:'Phone view',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
   document.getElementById('attente').textContent=T.attente;
   var n=0,attendus={};
   // Ce que l'hôte répond (modes, panneau), redit après chaque écriture de l'app : document.open efface la console du cadre.
@@ -119,8 +119,21 @@ main{padding:12px 14px;display:grid;gap:10px}
   // sa base jointe, sans cadre extérieur) ; les boutons tiennent dans une barre fixe au-dessus d'elle. document.open efface les
   // écouteurs de la fenêtre : celui des messages de l'hôte est reposé après chaque écriture. La barre vit dans une ombre
   // (shadow DOM) : ni le style de l'app ne la touche, ni le sien ne touche l'app.
-  function ecrire(html){if(ecrite===html)return;ecrite=html;if(veille){veille.disconnect();veille=null;}document.open();document.write(html);document.close();
+  // L'APERÇU EN ORDINATEUR (Antoine, 30/11 : le panneau de Claude.ai fait la moitié de l'écran, le site s'y voyait en
+  // téléphone) : l'app est dessinée dans un cadre de 1280 px, réduit à la largeur du panneau, sa mise en page d'ordinateur
+  // gardée ; « Vue téléphone » la remet à 390 px. La largeur du panneau reste à l'hôte. Un hôte qui refuserait le cadre
+  // (srcdoc) : l'app est écrite dans la vue elle-même, comme avant, et le journal le dit.
+  var ECRAN=1280,forme=window.innerWidth<560?'telephone':'ordinateur',cadre=null,direct=false;
+  function ajuster(){if(!cadre||direct)return;var w=window.innerWidth,h=Math.max(window.innerHeight-hauteur,200);
+    var l=forme==='telephone'?Math.min(w,390):Math.max(w,ECRAN),r=forme==='telephone'?1:w/l;
+    cadre.style.width=l+'px';cadre.style.height=(h/r)+'px';cadre.style.top=hauteur+'px';cadre.style.left=forme==='telephone'?Math.max(0,(w-l)/2)+'px':'0';
+    cadre.style.transform=r<1?'scale('+r+')':'';}
+  function ecrire(html){if(ecrite===html)return;ecrite=html;if(veille){veille.disconnect();veille=null;}document.open();
+    document.write(direct?html:'<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;background:#eef0f3}#vavi-ecran{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}</style></head><body><iframe id="vavi-ecran" title="vavi"></iframe></body></html>');document.close();
     window.removeEventListener('message',recevoir);window.addEventListener('message',recevoir);journal.forEach(function(x){console.log.apply(console,x);});
+    if(!direct){cadre=document.getElementById('vavi-ecran');cadre.srcdoc=html;ajuster();window.addEventListener('resize',ajuster);
+      setTimeout(function(){if(ecrite!==html||direct)return;var lu=false;try{var d=cadre.contentDocument;lu=!!(d&&d.body&&d.body.childElementCount);}catch(x){}
+        if(!lu){noter('cadre de l’aperçu refusé : app écrite dans la vue');direct=true;ecrite=null;ecrire(html);if(derniere)laBarre(derniere);}},2500);}
     envoyer('ui/notifications/size-changed',{width:document.body?document.body.scrollWidth:640,height:720},true);}
   function mode(m){noter('panneau demandé',m);var repondu=false;setTimeout(function(){if(repondu)return;noter('panneau : pas de réponse de l’hôte');panneauRefuse='no answer to '+m;if(derniere)laBarre(derniere);},5000);
     return envoyer('ui/request-display-mode',{mode:m}).then(function(r){repondu=true;modeCourant=(r&&r.mode)||modeCourant;noter('mode accordé',r&&r.mode);if(derniere)laBarre(derniere);},function(x){repondu=true;noter('mode refusé',x&&x.message);panneauRefuse=(x&&x.message)||'refused';if(derniere)laBarre(derniere);});}
@@ -153,6 +166,7 @@ main{padding:12px 14px;display:grid;gap:10px}
   var ICONES={panneau:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',apercu:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     publier:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>',offre:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
     site:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',domaine:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    ordinateur:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',telephone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
     console:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
   var estPublier=function(x){return x.do==='publish'||x.icon==='offre';};
   function bouton(x,t,clic,seule){var c=estPublier(x)?'publier':x.icon==='console'?'discret':x.main?(seule?'principal':'teinte'):'';
@@ -174,6 +188,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     // LES BOUTONS VIENNENT DE LA FICHE (lesBoutonsDeLaFiche, 26/11) : l'hôte garde cette page, le serveur décide.
     var rang=el('div',{class:'rang'}),groupe=el('div',{class:'groupe'}),action=el('div',{class:'action'});
     var seule=!(f.buttons||[]).some(estPublier);
+    if(cadre&&!direct)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';ajuster();laBarre(derniere);},seule));
     (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';var ici=estPublier(x)?action:groupe;
       if(estPublier(x)&&x.note)action.appendChild(el('span',{class:'note',role:'note',texte:fr?x.note.fr:x.note.en}));
       if(x.do==='link'&&x.url)ici.appendChild(bouton(x,t,function(){lien(x.url);},seule));
@@ -187,7 +202,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     // Ce que l'hôte a répondu à la demande du panneau, lisible sans la console du navigateur (26/11).
     if(panneauRefuse)b.appendChild(el('span',{class:'doux',texte:'Claude: '+panneauRefuse}));
     ombre.appendChild(b);
-    setTimeout(function(){hauteur=b.offsetHeight;document.body.style.paddingTop=(hauteur+8)+'px';decaler();},30);
+    setTimeout(function(){hauteur=b.offsetHeight;document.body.style.paddingTop=(hauteur+8)+'px';decaler();ajuster();},30);
     if(!veille&&window.MutationObserver){veille=new MutationObserver(function(){clearTimeout(veilleMinuteur);veilleMinuteur=setTimeout(decaler,150);});
       veille.observe(document.body,{childList:true,subtree:true});}
   }
