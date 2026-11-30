@@ -181,6 +181,27 @@ describe('« Publier » dans Claude, cliqué par la personne seule', () => {
   });
 });
 
+describe('« Revenir en arrière » dans Claude, cliqué par la personne seule (30/11)', () => {
+  it('sans le jeton de la vue : refusé ; avec lui : une version nouvelle, l’état ramené, l’aperçu de son build désigné', async () => {
+    const id = await unApercu();
+    const avant = await c.projets.lire(MOI, id);
+    const v1 = avant.lu ? avant.valeur!.version : 0, e1 = avant.lu ? avant.valeur!.apercuEmpreinte : null;
+    const ch = await appel('ouvrir_chantier', { project: id, intention: 'changer l’accueil' });
+    const page = (await appel('read_files', { project: id, paths: ['app.json'] }));
+    expect(page).toMatchObject({ ok: true });
+    await appel('apply_changes', { project: id, work_session: ch.work_session, why: 'un titre', changes: [{ path: 'src/pages/Accueil.tsx', content: "import { PUBLIC } from '@/lib/acces';\nexport const acces = PUBLIC;\nexport default function Accueil() { return <h1>Autre</h1>; }\n" }] });
+    await appel('build_preview', { project: id, work_session: ch.work_session });
+    const pendant = await c.projets.lire(MOI, id);
+    expect(pendant.lu && pendant.valeur!.apercuEmpreinte).not.toBe(e1);
+    expect(await appel('vavi_revenir', { project: id, geste: 'x', version: v1 })).toMatchObject({ refuse: true, code: 'confirmation_requise' });
+    const r = await appel('vavi_revenir', { project: id, geste: ecrireUnJetonDeVue(MOI), version: v1 });
+    expect(r).toMatchObject({ ok: true, restored: v1, preview: 'designe', fiche: { ok: true } });
+    const apres = await c.projets.lire(MOI, id);
+    expect(apres.lu && apres.valeur!.apercuEmpreinte).toBe(e1);
+    expect(apres.lu && apres.valeur!.version).toBeGreaterThan(pendant.lu ? pendant.valeur!.version : 0);
+  });
+});
+
 describe('l’adresse de la vue suit sa page (26/11 : l’hôte gardait l’ancienne)', () => {
   it('porte l’empreinte de la page servie : changez EMPREINTE_DE_LA_VUE avec la page', async () => {
     const { createHash } = await import('node:crypto');
