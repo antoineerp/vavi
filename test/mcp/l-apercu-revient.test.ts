@@ -1,13 +1,14 @@
 /**
- * L'aperçu revient (Antoine, 30/11 : sorti de l'onglet de Claude puis revenu, l'aperçu de la fiche restait une zone vide) :
- * au retour sur l'onglet, un aperçu resté vide est rechargé ; le bouton « Rafraîchir » le recharge à la demande. Joué
+ * L'aperçu revient (Antoine, 30/11 : l'aperçu de la fiche restait une zone vide, « Rafraîchir » sans effet) : une app
+ * dont le routeur appelle history.replaceState s'affiche (un cadre srcdoc le refusait), un aperçu resté vide est
+ * réécrit au retour sur l'onglet, et « Rafraîchir » le réécrit à la demande. Joué
  * dans un vrai Chromium (VAVI_NAVIGATEUR=oui), l'hôte simulé par postMessage.
  */
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { laRessourceDeLaVue } from '@/lib/mcp/la-vue';
 
-interface Page { setContent(h: string): Promise<void>; evaluate<T>(js: string): Promise<T>; waitForTimeout(ms: number): Promise<void>; setViewportSize(v: { width: number; height: number }): Promise<void> }
+interface Page { route(u: string, f: (r: { fulfill(o: { contentType: string; body: string }): Promise<void> }) => Promise<void>): Promise<void>; goto(u: string): Promise<unknown>; setContent(h: string): Promise<void>; evaluate<T>(js: string): Promise<T>; waitForTimeout(ms: number): Promise<void>; setViewportSize(v: { width: number; height: number }): Promise<void> }
 
 describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('l’aperçu de la fiche', () => {
   it('se recharge au retour sur l’onglet s’il est resté vide, et sur « Rafraîchir »', async () => {
@@ -16,9 +17,13 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('l’aperçu de la fiche',
     try {
       const p = await n.newPage();
       await p.setViewportSize({ width: 900, height: 600 });
+      // La vue de Claude.ai a une vraie adresse : la page de la vue est servie par http.
+      await p.route('http://vue.test/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body></body></html>' }));
+      await p.goto('http://vue.test/');
       const patch = "<script>window.__envoyes=[];window.__visible='visible';Object.defineProperty(document,'visibilityState',{get:function(){return window.__visible;}});Object.defineProperty(window,'parent',{value:{postMessage:function(m){window.__envoyes.push(m);}}});</script>";
       await p.setContent(laRessourceDeLaVue({ jeton: 'j', cadres: [] }).contents[0]!.text.replace('<head>', `<head>${patch}`));
-      const app = '<!doctype html><html><body><main id="m">Choisissez vos dates.</main></body></html>';
+      // Comme le routeur de l'app (react-router) : history.replaceState au chargement, puis la page écrite.
+      const app = '<!doctype html><html><body><main id="m"></main><script>history.replaceState({ idx: 0 }, \'\');document.getElementById(\'m\').textContent=\'Choisissez vos dates.\';</script></body></html>';
       const repondre = () => p.evaluate(`(() => {
         const fiche = { ok: true, id: 'p1', project: 'p1', name: 'Parc', state: 'a_publier', building: false, versions: [], preview_fingerprint: 'e1', app_html: ${JSON.stringify(app)},
           buttons: [{ do: 'publish', label: { fr: 'Publier', en: 'Publish' } }] };
@@ -34,16 +39,16 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('l’aperçu de la fiche',
       await p.waitForTimeout(50); await repondre();
       await p.evaluate(`window.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { project: 'p1' } } }, '*')`);
       await servir(6);
-      const texte = () => p.evaluate<string>(`document.getElementById('vavi-ecran').contentDocument.body.innerText.trim()`);
+      const texte = () => p.evaluate<string>(`document.getElementById('m').innerText.trim()`);
       expect(await texte()).toBe('Choisissez vos dates.');
       // L'aperçu se vide pendant que la personne est ailleurs, puis elle revient sur l'onglet.
-      await p.evaluate(`document.getElementById('vavi-ecran').contentDocument.body.textContent=''; window.__visible='hidden'; document.dispatchEvent(new Event('visibilitychange'))`);
+      await p.evaluate(`document.getElementById('m').textContent=''; window.__visible='hidden'; document.dispatchEvent(new Event('visibilitychange'))`);
       expect(await texte()).toBe('');
       await p.evaluate(`window.__visible='visible'; document.dispatchEvent(new Event('visibilitychange'))`);
       await p.waitForTimeout(800); await servir(4);
       expect(await texte()).toBe('Choisissez vos dates.');
       // « Rafraîchir », à la demande.
-      await p.evaluate(`document.getElementById('vavi-ecran').contentDocument.body.textContent=''`);
+      await p.evaluate(`document.getElementById('m').textContent=''`);
       await p.evaluate(`[...document.getElementById('vavi-barre').shadowRoot.querySelectorAll('button')].find((b) => /Rafraîchir|Refresh/.test(b.textContent)).click()`);
       await servir(4);
       expect(await texte()).toBe('Choisissez vos dates.');

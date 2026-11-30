@@ -18,7 +18,8 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('la barre de la fiche', ()
       await p.setViewportSize({ width: 700, height: 600 });
       const patch = "<script>window.__envoyes=[];Object.defineProperty(window,'parent',{value:{postMessage:function(m){window.__envoyes.push(m);}}});</script>";
       await p.setContent(laRessourceDeLaVue({ jeton: 'j', cadres: [] }).contents[0]!.text.replace('<head>', `<head>${patch}`));
-      const app = '<!doctype html><html><head><style>body{margin:0;font:16px sans-serif}header{position:sticky;top:0;background:#f6efe6;padding:16px}main{height:2000px;padding:16px}</style></head><body><header id="tete">Mon appartement</header><main>Choisissez vos dates.</main></body></html>';
+      // Une règle d'ordinateur à la façon de Tailwind 4 (width >= 64rem) et une autre en min-width : lues à 1280 px.
+      const app = '<!doctype html><html><head><style>body{margin:0;font:16px sans-serif}header{position:sticky;top:0;background:#f6efe6;padding:16px}main{height:2000px;padding:16px}@media (width >= 64rem){#tete{color:rgb(1, 2, 3)}}@media screen and (min-width: 900px){main{color:rgb(4, 5, 6)}}</style></head><body><header id="tete">Mon appartement</header><main id="m">Choisissez vos dates.</main></body></html>';
       const repondre = () => p.evaluate(`(() => {
         const fiche = { ok: true, id: 'p1', project: 'p1', name: 'Appartement', state: 'a_publier', building: false, versions: [], app_html: ${JSON.stringify(app)},
           buttons: [{ do: 'link', icon: 'apercu', label: { fr: 'Voir l’aperçu', en: 'Preview' }, url: 'https://x.test/p' }, { do: 'link', icon: 'console', label: { fr: 'Console vavi', en: 'vavi console' }, url: 'https://x.test/c' }, { do: 'publish', label: { fr: 'Publier', en: 'Publish' } }] };
@@ -32,26 +33,31 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('la barre de la fiche', ()
       await p.evaluate(`window.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { project: 'p1' } } }, '*')`);
       for (let i = 0; i < 6; i++) { await p.waitForTimeout(80); await repondre(); }
       await p.waitForTimeout(300);
-      await p.evaluate('window.scrollTo(0, 500)'); await p.waitForTimeout(100); // la vue ne défile pas : l'app défile dans son cadre
-      const mesurer = () => p.evaluate<{ barre: { top: number; bottom: number }; cadre: { top: number; left: number; width: number }; largeurDeLApp: number; texte: string }>(`(() => {
+      const mesurer = () => p.evaluate<{ barre: { top: number; bottom: number }; tete: number; couleur: string; couleurDuTexte: string; zoom: string; texte: string }>(`(() => {
         const b = document.getElementById('vavi-barre').shadowRoot.querySelector('.barre').getBoundingClientRect();
-        const c = document.getElementById('vavi-ecran'); const r = c.getBoundingClientRect();
-        return { barre: { top: b.top, bottom: b.bottom }, cadre: { top: r.top, left: r.left, width: r.width }, largeurDeLApp: c.contentWindow.innerWidth, texte: document.getElementById('vavi-barre').shadowRoot.textContent };
+        return { barre: { top: b.top, bottom: b.bottom }, tete: document.getElementById('tete').getBoundingClientRect().top,
+          couleur: getComputedStyle(document.getElementById('tete')).color, couleurDuTexte: getComputedStyle(document.getElementById('m')).color,
+          zoom: document.body.style.zoom, texte: document.getElementById('vavi-barre').shadowRoot.textContent };
       })()`);
       const m = await mesurer();
       if (process.env.VAVI_CAPTURE) await p.screenshot({ path: process.env.VAVI_CAPTURE });
       expect(m.texte).toMatch(/Publi(er|sh)/);
       expect(m.barre.top).toBe(0);
-      expect(m.cadre.top).toBeGreaterThanOrEqual(m.barre.bottom - 1);
+      expect(m.tete).toBeGreaterThanOrEqual(m.barre.bottom - 1);
       // 30/11 : le panneau est étroit (700 px), l'app se dessine pourtant en ordinateur (1280 px), réduite à sa largeur.
-      expect(m.largeurDeLApp).toBe(1280);
-      expect(Math.round(m.cadre.width)).toBe(700);
+      expect(m.couleur).toBe('rgb(1, 2, 3)');
+      expect(m.couleurDuTexte).toBe('rgb(4, 5, 6)');
+      expect(Number(m.zoom)).toBeCloseTo(700 / 1280, 3);
       expect(m.texte).toMatch(/Vue téléphone|Phone view/);
+      // L'en-tête collé reste sous la barre une fois la page défilée.
+      await p.evaluate('window.scrollTo(0, 500)'); await p.waitForTimeout(100);
+      expect((await mesurer()).tete).toBeGreaterThanOrEqual(m.barre.bottom - 1);
       await p.evaluate(`[...document.getElementById('vavi-barre').shadowRoot.querySelectorAll('button')].find((b) => /téléphone|Phone/.test(b.textContent)).click()`);
       await p.waitForTimeout(100);
       const t = await mesurer();
       if (process.env.VAVI_CAPTURE) await p.screenshot({ path: process.env.VAVI_CAPTURE.replace(/\.png$/, '-telephone.png') });
-      expect(t.largeurDeLApp).toBe(390);
+      expect(t.couleur).not.toBe('rgb(1, 2, 3)');
+      expect(t.zoom).toBe('');
       expect(t.texte).toMatch(/Vue ordinateur|Desktop view/);
     } finally { await n.close(); }
   }, 30_000);
