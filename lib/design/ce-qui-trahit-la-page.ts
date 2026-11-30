@@ -38,6 +38,8 @@ export const FORMES_QUI_TRAHISSENT = [
     auLieu: 'the direction’s depth: `ombre-teintee` where something floats, `maillage` behind one opening or call' },
   { id: 'degrade-etendu', auMoins: 1, quoi: 'a gradient over the page background, or on a whole headline or paragraph',
     auLieu: 'the direction’s palette, and a gradient on one or two words at most (`texte-degrade`)' },
+  { id: 'ligne-legale-absente', auMoins: 1, quoi: 'no link to the legal pages that vavi serves (legal notice, privacy)',
+    auLieu: 'end the footer you compose with `<LigneLegale />` of `@/briques/chrome`' },
   { id: 'meme-carte-partout', auMoins: 6, quoi: 'the same large rounded card with the same soft shadow on every block',
     auLieu: 'the direction’s radius, and depth only where something floats or is highlighted' },
 ] as const;

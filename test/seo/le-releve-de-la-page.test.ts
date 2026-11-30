@@ -39,7 +39,7 @@ const COMPOSEE = `<html><head>${STYLE}</head><body><header><nav><a href="/">Marq
 <section style="background:#1c1917;color:#fafaf9"><h2>Une essence, une saison</h2><p>Le frêne de la vallée, coupé l'hiver.</p></section>
 <section style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center"><div><div class="n">1 200</div><p>bols tournés en 2025, chacun signé.</p></div>${photo(480, 360)}</section>
 <section style="display:grid;grid-template-columns:1.1fr 1fr;gap:48px;border-top:1px solid #e7e5e4"><div><h2>Passer à l'atelier</h2><p>Le samedi, sur rendez-vous.</p><a class="btn" href="/c" style="background:#c2410c;color:#fff">Prendre rendez-vous</a></div>${photo(480, 360)}</section>
-</main><footer><p>pied</p></footer></body></html>`;
+</main><footer><p>pied</p><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></footer></body></html>`;
 
 describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page rendue, dans un vrai navigateur', () => {
   const relever = async (html: string) => {
@@ -56,9 +56,9 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     const vues = ceQuiTrahitLaPage(unManifeste({ nature: 'site' }), g).map((x) => x.what);
     expect(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.n > 0]))).toEqual({
       'bande-d-appel': true, 'bandes-alternees': true, 'heros-centre': true, 'chiffres-nus': true, 'chiffres-geants': true,
-      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, dessin: false,
+      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, dessin: false,
     });
-    expect(vues.length).toBe(10);
+    expect(vues.length).toBe(11);
     const c = await relever(COMPOSEE);
     expect(Object.entries(c).filter(([k, v]) => k !== 'dessin' && v.n > 0)).toEqual([]);
     // Le dessin (26/11) : ses formes comptées, les trames de la brique à part.
