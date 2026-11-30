@@ -4,7 +4,9 @@
  * faire ensuite) et la carte qui range un bloc. Le chrome de l'agent monte la coquille quand `surface` vaut `travail`.
  * Leur allure suit la direction (`direction.travail`, 10/11) : `affirme`, la colonne sombre et les grands titres ; `sobre`,
  * la colonne claire et des titres courants. Ce qu'elle remplace : une seule allure, sombre, qu'aucune app à colonne claire
- * (Qualite.cloud, jointe en ZIP) ne pouvait garder.
+ * (Qualite.cloud, jointe en ZIP) ne pouvait garder. Depuis le 30/11 (Antoine : « suivre juste la direction artistique »), la
+ * coquille est UNE forme de `intention.chrome` parmi d'autres, sa colonne sombre dans l'`ancre` de la direction, et la carte
+ * n'impose plus d'ombre ni de grand arrondi : `Chrome` compose la sienne quand la direction en dit une autre.
  *
  * Ce qu'il remplace (interdit 9, la même app faite à la main à côté) : une colonne claire où le nom de l'app
  * s'écrivait en texte courant, des titres maigres, et une page bornée à 72 rem où un tableau à côté d'un encadré défilait
@@ -22,16 +24,16 @@ import { cn } from '../ui/cn';
 
 const SOBRE = APP.direction?.travail === 'sobre';
 /** La colonne du menu, et ses entrées (ouverte, puis les autres). */
-const COLONNE = SOBRE ? 'border-r border-border bg-card text-foreground' : 'bg-foreground text-background';
+const COLONNE = SOBRE ? 'border-r border-border bg-card text-foreground' : 'bg-ancre text-sur-ancre';
 const ENTREE = SOBRE ? ['bg-secondary font-semibold text-accent-texte', 'text-muted-foreground hover:bg-secondary hover:text-foreground']
-  : ['bg-background/15 font-semibold text-background', 'text-background/75 hover:bg-background/10 hover:text-background'];
+  : ['bg-sur-ancre/15 font-semibold text-sur-ancre', 'text-sur-ancre/75 hover:bg-sur-ancre/10 hover:text-sur-ancre'];
 
 function EntreesDeTravail({ menu, quand }: { readonly menu: readonly EntreeDuMenu[]; readonly quand?: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
       {menu.map((e) => (
         <NavLink key={e.vers} to={e.vers} end={e.vers === '/'} onClick={quand} data-piece="entree-du-menu"
-          className={({ isActive }) => cn('flex gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+          className={({ isActive }) => cn('flex gap-3 rounded-bouton px-3 py-2.5 text-sm transition-colors',
             isActive ? ENTREE[0] : ENTREE[1])}>
           {e.libelle}
         </NavLink>
@@ -66,7 +68,7 @@ export function CoquilleDeTravail({ marque, menu, children, outils }: {
   const { pathname } = useLocation();
   const ici = [...menu].sort((a, b) => b.vers.length - a.vers.length).find((e) => (e.vers === '/' ? pathname === '/' : pathname.startsWith(e.vers)));
   return (
-    <div data-piece="coquille" className="flex min-h-screen bg-muted/40">
+    <div data-piece="coquille" className="flex min-h-screen bg-background">
       <aside className={`sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-10 overflow-y-auto px-4 py-8 md:flex ${COLONNE}`}>
         <Link to="/" className="px-3"><Marque marque={marque} /></Link>
         <EntreesDeTravail menu={menu} />
@@ -104,7 +106,7 @@ export function EnTeteDEcran({ surtitre, titre, chapeau, alerte, children }: {
         </div>
         {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
       </div>
-      {alerte ? <div role="status" className="rounded-xl border border-border bg-secondary px-5 py-4 text-sm">{alerte}</div> : null}
+      {alerte ? <div role="status" className="rounded-lg border border-border bg-secondary px-5 py-4 text-sm">{alerte}</div> : null}
     </header>
   );
 }
@@ -114,7 +116,7 @@ export function Carte({ surtitre, titre, children, plus, className }: {
   readonly surtitre?: string; readonly titre?: string; readonly children: ReactNode; readonly plus?: { readonly libelle: string; readonly vers: string }; readonly className?: string;
 }) {
   return (
-    <section data-piece="carte-d-ecran" className={cn('space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm', className)}>
+    <section data-piece="carte-d-ecran" className={cn('space-y-4 rounded-lg border border-border/60 bg-card p-6', className)}>
       {surtitre || titre ? (
         <div className="space-y-1">
           {surtitre ? <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{surtitre}</p> : null}

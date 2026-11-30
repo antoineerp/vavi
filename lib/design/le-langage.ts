@@ -19,7 +19,7 @@ type Registre = NonNullable<Manifeste['direction']['registre']>;
 
 /** Comment écrire la direction d'app.json, avant `create_project` : le directeur artistique, c'est Claude. */
 export const ECRIRE_LA_DIRECTION: readonly string[] = [
-  'You are the art director of this request. Before `create_project`, write `direction` for THIS subject, its public and its words, never a default: its `intention` (signature, first screen, composition, header and footer in `chrome`, typography, material, voice, why these colours), its `registre`, its `mouvement`, its `signatureVisuelle`, and whether it takes `verre` and `degrade`; name in `intention.signature` the one or two ornaments of `@/briques/ornements` that belong to this direction, if any.',
+  'You are the art director of this request. Before `create_project`, write `direction` for THIS subject, its public and its words, never a default: its `intention` (signature, first screen, composition, header and footer in `chrome` (for an app, also the shell of its work screens), typography, material, voice, why these colours), its `registre`, its `mouvement`, its `signatureVisuelle`, and whether it takes `verre` and `degrade`; name in `intention.signature` the one or two ornaments of `@/briques/ornements` that belong to this direction, if any.',
   'Colours come from the subject and its mood, never from a default. Warm and welcoming: earth, terracotta, amber, sand. Natural: forest, sage, olive with a light warm accent. Raw and rugged: rust, copper or steel blue on charcoal. Luxurious: deep burgundy or bottle green with gold on ivory or black. Serious and trustworthy: navy, slate or teal. Playful: one saturated signature hue and its complement. Minimal: near black and white with ONE frank accent. Bold: a saturated contrasting duo, a dark background allowed. Say why in `intention.pourquoiDesCouleurs`.',
   'The accent carries colour (clearly saturated, never grey); `second` is its accomplice (close on the colour wheel, or opposite); `ancre` is the deep colour of the dark bands (the footer may be one), taken from the subject. Never violet, mauve or indigo unless the request names them; never the default blue of software; never an all-grey palette.',
   'Fonts carry the character: a serif with personality for headlines when the subject is crafted, sensory or editorial (Fraunces, Playfair Display, Cormorant, EB Garamond, Newsreader, Lora); a characterful sans for a bold, modern or technical subject (Bricolage Grotesque, Syne, Archivo, Sora, Outfit); body text in a readable sans (Inter, DM Sans, Manrope, Plus Jakarta Sans, Figtree, Instrument Sans, Work Sans). Space Grotesk is not proposed.',
@@ -74,6 +74,28 @@ export const PAR_REGISTRE: Readonly<Record<Registre, string>> = {
   brut: 'Register brut: ultra-large type (`text-8xl` and more), maximum contrast, asymmetric padding, thick rules (`border-y-4`), saturated colours or radical black and white, an irregular grid, a slight rotation on one element (`-rotate-1`), no compromise.',
   outil: 'Register outil (the screen is the product): the form, the result or the product\'s own screen visible from the first screen, a thin horizontal navigation, sections that follow the steps of the work rather than marketing blocks, colour as a functional signal (states, actions), figures with their trend and period.',
 };
+
+/**
+ * LE LANGAGE DES ÉCRANS DE TRAVAIL (Antoine, 30/11 : « il y a des règles hardcodées de vavi alors qu'il faut suivre juste la
+ * direction artistique ») : derrière un compte, Claude ne recevait aucune ligne du langage, et les règles lui tendaient une
+ * seule coquille (colonne sombre à gauche) et la même carte blanche arrondie autour de chaque bloc ; toutes les apps métier
+ * avaient donc le même gabarit d'administration. Ce qu'il remplace : `langage: []` pour une app privée. Aucun métier. PUR.
+ */
+export const LE_LANGAGE_DU_TRAVAIL: readonly string[] = [
+  'The work screens behind an account follow the same direction as the public pages: its fonts and its one type scale (`titre-section` for the title of a screen, `titre-bloc` for a block, `surtitre` for an overline), its colours (`bg-ancre text-sur-ancre` for a dark column or bar, `text-seconde-texte` for the second hue), its radius and its register. They look like the tool of THIS trade, never like a generic admin template.',
+  'The shell of the work screens comes from `intention.chrome`: a column with the brand and the screens (`<CoquilleDeTravail>` of `@/briques/travail` is this form, ready-made), a top bar with the screens as tabs, a narrow rail of icons with their names, a bar that follows the stages of the work, or no menu at all when the app has one screen. Whatever its form: every entry of `menu`, `<CommandeDuCompte />` once, a menu that folds on a phone, and the name of the open screen.',
+  'Each screen is composed from its work, not from a dashboard template: the list beside the open row (list and detail), a board of the stages, a full-width dense table, a calendar, a document at reading width, the one figure the person acts on with its period, beside what it measures. `<EnTeteDEcran>` and `<Carte>` of `@/briques/travail` are ready pieces, not a must: a block may stand on a thin line, a band of `bg-secondary` or plain space rather than inside a card.',
+  'Density follows the register: `outil` and `brut` are dense (compact rows, `text-sm`, thin lines, figures in `tabular-nums`); `classique`, `editorial` and `narratif` breathe (titles in the headline font, generous rows, the photo of a row where it has one); `catalogue` shows the rows by their photo.',
+  'What betrays a generated admin, and what to do instead: a row of four counter cards on top of every screen, every block in the same white rounded card with the same shadow, a grey page with a dark sidebar by habit, an empty chart, a title that only repeats the menu; instead, the rows themselves, the figure that decides, the next gesture in view, a title that says what is waiting.',
+  'Icons from `lucide-react` only, functional and thin: `strokeWidth={1.5}` by default; `size-4` inline, `size-5` in buttons; never an emoji, never an icon in a coloured circle as the only content of a block.',
+  'Text is set with the conventions of its language: in French a no-break space (U+00A0) before : ; ! ? and inside « », typographic apostrophes; figures aligned in tables (`tabular-nums`), dates and amounts written as the person reads them.',
+];
+
+/** Le langage des écrans de travail d'une app sans vitrine : le leur, puis le style de son registre. PUR. */
+export function leLangageDuTravail(direction?: Manifeste['direction']): readonly string[] {
+  const registre = direction?.registre;
+  return [...LE_LANGAGE_DU_TRAVAIL, ...(registre ? [PAR_REGISTRE[registre]] : [])];
+}
 
 /** Les lignes du langage pour une direction : comment l'écrire, le langage commun, puis le style de son registre. PUR. */
 export function leLangageDe(direction?: Manifeste['direction']): readonly string[] {
