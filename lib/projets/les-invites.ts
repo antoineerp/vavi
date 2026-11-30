@@ -34,6 +34,35 @@ REVOKE ALL ON public.vavi_invites FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.vavi_invites TO service_role;
 `;
 
+/**
+ * CE QUE L'INVITÉ VOIT (Antoine, 30/11 : « le client du freelance ne doit avoir accès qu'à la partie qui le concerne ») —
+ * le propriétaire coche, pour chaque invité, les écrans qu'il lui ouvre dans l'espace du client (`/manage` du site,
+ * `l-espace-du-client.ts`) : le contenu (textes et photos), les visites, le référencement, la mise en ligne. Avant : le
+ * contenu seul, pour tous.
+ */
+export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier'] as const;
+export type DroitDUnInvite = (typeof DROITS_D_UN_INVITE)[number];
+
+/** PURE — les droits lus (une liste, un champ de formulaire), sans doublon, dans l'ordre de `DROITS_D_UN_INVITE`. */
+export function lesDroitsLus(brut: unknown): readonly DroitDUnInvite[] {
+  const lus = new Set((Array.isArray(brut) ? brut : [brut]).map((x) => String(x ?? '')));
+  return DROITS_D_UN_INVITE.filter((d) => lus.has(d));
+}
+
+export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_DES_INVITES = 'supabase/migrations/20261130160000_les_droits_des_invites.sql';
+export const SQL_DES_DROITS_DES_INVITES = String.raw`
+ALTER TABLE public.vavi_invites ADD COLUMN IF NOT EXISTS droits TEXT[] NOT NULL DEFAULT '{contenu}'
+  CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
+-- Réinviter une adresse change ses droits.
+GRANT UPDATE (droits) ON public.vavi_invites TO service_role;
+`;
+
+/** PURE — le texte de la migration des droits. */
+export function laMigrationDesDroitsDesInvites(): string {
+  return ['-- CE QUE CHAQUE INVITÉ VOIT — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/projets/les-invites.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DES_DROITS_DES_INVITES.trim(), ''].join('\n');
+}
+
 /** PURE — le texte de la migration. */
 export function laMigrationDesInvites(): string {
   return ['-- LES INVITÉS D\'UN PROJET — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/projets/les-invites.ts.',
@@ -42,20 +71,39 @@ export function laMigrationDesInvites(): string {
 
 type Base = Pick<SupabaseClient, 'from'>;
 
-/** Les adresses invitées d'un projet (le propriétaire les voit). */
-export async function lesInvites(base: Base, projet: string): Promise<Issue<readonly string[]>> {
-  const r = await base.from('vavi_invites').select('courriel').eq('projet', projet).order('invite_le').returns<{ courriel: string }[]>();
-  return r.error ? { lu: false, pourquoi: r.error.message } : lu(r.data.map((x) => x.courriel));
+export interface Invite { readonly courriel: string; readonly droits: readonly DroitDUnInvite[] }
+
+/** Les invités d'un projet et ce que chacun voit (le propriétaire les voit). */
+export async function lesInvites(base: Base, projet: string): Promise<Issue<readonly Invite[]>> {
+  const r = await base.from('vavi_invites').select('courriel, droits').eq('projet', projet).order('invite_le').returns<{ courriel: string; droits: string[] | null }[]>();
+  return r.error ? { lu: false, pourquoi: r.error.message } : lu(r.data.map((x) => ({ courriel: x.courriel, droits: lesDroitsLus(x.droits ?? ['contenu']) })));
 }
 
-/** Invite une adresse ; `false` : le projet a déjà tous ses invités. Inviter deux fois la même ne change rien. */
-export async function inviter(base: Base, projet: string, courriel: string): Promise<Issue<boolean>> {
+/**
+ * Invite une adresse avec ses droits ; `false` : le projet a déjà tous ses invités. Réinviter la même change ses droits.
+ */
+export async function inviter(base: Base, projet: string, courriel: string, droits: readonly DroitDUnInvite[] = ['contenu']): Promise<Issue<boolean>> {
   const deja = await lesInvites(base, projet);
   if (!deja.lu) return deja;
-  if (deja.valeur.includes(courriel)) return lu(true);
+  if (deja.valeur.some((x) => x.courriel === courriel)) {
+    const r = await base.from('vavi_invites').update({ droits }).eq('projet', projet).eq('courriel', courriel);
+    return r.error ? { lu: false, pourquoi: r.error.message } : lu(true);
+  }
   if (deja.valeur.length >= INVITES_PAR_PROJET) return lu(false);
-  const r = await base.from('vavi_invites').insert({ projet, courriel });
+  const r = await base.from('vavi_invites').insert({ projet, courriel, droits });
   return r.error ? { lu: false, pourquoi: r.error.message } : lu(true);
+}
+
+/** Les droits de cette adresse invitée au projet (hors corbeille) et le propriétaire ; `null` : elle n'y est pas invitée. */
+export async function lesDroitsDeLInvite(base: Base, projet: string, courriel: string): Promise<Issue<{ readonly proprietaire: string; readonly droits: readonly DroitDUnInvite[] } | null>> {
+  const a = lAdresseDeLInvite(courriel);
+  if (!a) return lu(null);
+  const i = await base.from('vavi_invites').select('droits').eq('projet', projet).eq('courriel', a).maybeSingle<{ droits: string[] | null }>();
+  if (i.error) return { lu: false, pourquoi: i.error.message };
+  if (!i.data) return lu(null);
+  const p = await base.from('vavi_projets').select('proprietaire').eq('id', projet).is('supprime_le', null).maybeSingle<{ proprietaire: string }>();
+  if (p.error) return { lu: false, pourquoi: p.error.message };
+  return lu(p.data ? { proprietaire: p.data.proprietaire, droits: lesDroitsLus(i.data.droits ?? ['contenu']) } : null);
 }
 
 export async function retirer(base: Base, projet: string, courriel: string): Promise<Issue<true>> {

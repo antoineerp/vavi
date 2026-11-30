@@ -12,7 +12,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const { jours: j } = await searchParams;
   const jours = PERIODES.find((x) => String(x) === j) ?? 7;
-  const { c, t } = await leProjet(id, 'visites');
+  const { c, t } = await leProjet(id, 'visites', { droit: 'visites' });
   const fr = c.langue === 'fr';
   // La période d'avant est lue aussi : l'écart se dit à côté du total.
   const visites = await lesVisites(c.base, id, 2 * jours);

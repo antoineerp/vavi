@@ -1,14 +1,16 @@
 'use server';
 /**
  * Inviter son client dans le projet (Antoine, 30/11 : des freelances qui livrent un site) : le PROPRIÉTAIRE seul invite ou
- * retire une adresse ; l'invitée reçoit un courriel avec le lien, se connecte à vavi avec cette adresse, et ne touche que
- * les textes et les images (`lib/projets/les-invites.ts`).
+ * retire une adresse, et coche ce qu'elle voit ; l'invitée reçoit un courriel au nom du site (ou de l'agence) avec
+ * l'adresse de l'administration du site (`<site>/manage`, l'espace du client), jamais celle de vavi
+ * (`lib/projets/les-invites.ts`, `lib/projets/l-espace-du-client.ts`).
  */
 import { redirect } from 'next/navigation';
 import { laConsole } from '@/app/_partage/la-console';
-import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
+import { adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
-import { inviter, lAdresseDeLInvite, retirer } from '@/lib/projets/les-invites';
+import { inviter, lAdresseDeLInvite, lesDroitsLus, retirer } from '@/lib/projets/les-invites';
+import { ADRESSE_DE_L_ESPACE } from '@/lib/projets/l-espace-du-client';
 import { laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
@@ -22,29 +24,31 @@ async function leProprietaire(id: string) {
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) retour(id, { erreur: 'panne' });
   if (!p.lu || !p.valeur) redirect('/projets');
-  return { c, nom: p.valeur.nom };
+  return { c, nom: p.valeur.nom, enLigne: Boolean(p.valeur.enLigneEmpreinte) };
 }
 
 export async function inviterUnClient(id: string, f: FormData) {
-  const { c, nom } = await leProprietaire(id);
+  const { c, nom, enLigne } = await leProprietaire(id);
   const a = lAdresseDeLInvite(f.get('courriel'));
   if (!a) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'cette adresse de courriel ne se lit pas.' : 'this e-mail address cannot be read.' });
   if (a === c.courriel.toLowerCase()) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'c’est votre propre adresse.' : 'this is your own address.' });
-  const r = await inviter(c.base, id, a!);
+  const droits = lesDroitsLus(f.getAll('droits'));
+  if (droits.length === 0) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'cochez au moins ce que votre client peut voir.' : 'tick at least one thing your client can see.' });
+  const r = await inviter(c.base, id, a!, droits);
   if (!r.lu) retour(id, { erreur: 'panne' });
   if (r.lu && !r.valeur) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'ce projet a déjà 10 invités.' : 'this project already has 10 guests.' });
-  const lien = `${adresseDeLaPlateforme()}/connexion?suite=${encodeURIComponent(`/projets/${id}/gerer`)}`;
+  // L'administration du site, à SON adresse (le site en ligne, sinon son aperçu) : le client ne voit jamais vavi.
+  const lien = `${(await adresseMontreeDeLApp(id, enLigne ? 'en_ligne' : 'apercu')).replace(/\/$/, '')}${ADRESSE_DE_L_ESPACE}`;
   const courrier = leCourrierDeLaPlateforme();
-  // Une agence (30/11) invite sous son nom ; sinon l'adresse du propriétaire.
+  // Une agence (30/11) invite sous son nom ; sinon au nom du site.
   const [n, e] = await Promise.all([laMarque(c.base, c.compte), lEtatDuCompte(lesAbonnementsReels(), c.compte)]);
   const marque = n.lu && n.valeur && e.lu && laMarqueSeMontre(e.valeur) ? n.valeur : null;
-  const qui = marque ?? (c.courriel || 'Le propriétaire du site');
-  const envoye = courrier ? await courrier({ a: a!, repondreA: c.courriel || null,
-    sujet: `${qui} vous invite à modifier « ${nom} »`,
-    texte: [`Bonjour,`, '', `${qui} vous invite à modifier les textes et les images de « ${nom} ».`, '',
-      `Ouvrez ce lien et connectez-vous avec cette adresse (${a}) : ${lien}`, '',
-      'Vous cliquez sur un texte du site pour le réécrire, ou sur une photo pour la remplacer ; le reste du site ne change pas.', '', `— ${marque ?? 'vavi'}`].join('\n') }).catch(() => false) : false;
-  console.log(`[console] ${id.slice(0, 8)} invité ajouté (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
+  const qui = marque ?? nom;
+  const envoye = courrier ? await courrier({ a: a!, repondreA: c.courriel || null, nom: qui,
+    sujet: `Votre espace pour gérer « ${nom} »`,
+    texte: [`Bonjour,`, '', `${marque ? `${marque} vous ouvre` : 'Voici'} votre espace pour gérer « ${nom} » : ${lien}`, '',
+      `Saisissez-y votre adresse (${a}) : vous recevez un lien pour entrer, sans mot de passe.`, '', `— ${qui}`].join('\n') }).catch(() => false) : false;
+  console.log(`[console] ${id.slice(0, 8)} invité ajouté, ${droits.join('+')} (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
   retour(id, { fait: envoye ? 'invite' : 'invite_sans_courriel', lien });
 }
 

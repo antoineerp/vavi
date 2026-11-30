@@ -72,6 +72,40 @@ export function lAppDeLHote(hote: string | null, domaine: string | null, noms?: 
 }
 
 /**
+ * L'ESPACE DU CLIENT (`lib/projets/l-espace-du-client.ts`, Antoine 30/11) : ce que l'hôte d'un site sert sous `/manage`,
+ * hors de l'app — ses pages à lui (l'entrée, le lien reçu, la sortie), ou l'écran de la console qu'il ouvre au client,
+ * rendu par la console à la mise en page de l'espace ; `null` : rien, l'app sert le chemin. L'écran où revient un geste
+ * (`/projets/<id>/<écran>`, `/espace/<id>`) y renvoie, à son adresse dans l'espace. PURE.
+ */
+/** Les hôtes d'un site : son aperçu, son adresse à l'identifiant, à son nom lisible, à son domaine à soi. PURE. */
+export function lesHotesDuSite(projet: string, domaine: string | null, domaines: DomainesActifs): readonly string[] {
+  const nom = domaines.nomParProjet?.get(projet), soi = domaines.parProjet.get(projet);
+  return [...(domaine ? [`apercu-${projet}.${domaine}`, `${projet}.${domaine}`, ...(nom ? [`${nom}.${domaine}`] : [])] : []), ...(soi ? [soi] : [])];
+}
+
+export const ECRANS_DE_L_ESPACE = { contenu: 'gerer', visites: 'visites', referencement: 'referencement' } as const;
+
+export function leCheminDeLEspace(projet: string, chemin: string): { readonly faire: 'reecrire' | 'rediriger'; readonly chemin: string } | null {
+  const m = /^\/manage(?:\/([a-z]+))?\/?$/.exec(chemin);
+  if (m) {
+    const ici = m[1] ?? '';
+    if (ici === '' || ici === 'entrer' || ici === 'sortir') return { faire: 'reecrire', chemin: `/espace/${projet}${ici ? `/${ici}` : ''}` };
+    const ecran = (ECRANS_DE_L_ESPACE as Record<string, string>)[ici];
+    return ecran ? { faire: 'reecrire', chemin: `/projets/${projet}/${ecran}` } : null;
+  }
+  // Un geste de l'espace revient à sa page par son chemin interne (`redirect` d'une action serveur se rend sans le
+  // middleware) : demandé par le navigateur, il y renvoie, à son adresse.
+  const interne = /^\/espace\/([0-9a-f-]{36})(\/[a-z]+)?\/?$/.exec(chemin);
+  if (interne && interne[1] === projet) return { faire: 'rediriger', chemin: `/manage${interne[2] ?? ''}` };
+  const retour = /^\/projets\/([0-9a-f-]{36})\/([a-z]+)\/?$/.exec(chemin);
+  if (retour && retour[1] === projet) {
+    const ici = Object.entries(ECRANS_DE_L_ESPACE).find(([, e]) => e === retour[2])?.[0];
+    if (ici) return { faire: 'rediriger', chemin: `/manage/${ici}` };
+  }
+  return null;
+}
+
+/**
  * Ce que le serveur fait d'une requête, d'après son hôte et son chemin :
  *   · `passer` : la console (ou une route d'app sur l'hôte d'une app) ;
  *   · `reecrire` : une page ou un fichier de l'app, servi par `/p/` ou `/s/` en interne ;
@@ -89,11 +123,18 @@ export function laDecision(hote: string | null, chemin: string, recherche: strin
   // Une adresse de la console qu'un tiers rappelle sur l'hôte d'une app (le retour d'un accord OAuth déclaré sur le
   // domaine de l'app, 28/11) : renvoyée telle quelle à la console, qui seule la sert.
   const renvoyer = (): Decision | null => (o.renvoyes?.includes(chemin) ? { faire: 'rediriger', adresse: `${o.console.replace(/\/$/, '')}${chemin}${recherche}` } : null);
+  // L'administration du site, à son hôte (`leCheminDeLEspace`).
+  const espace = (projet: string): Decision | null => {
+    const e = leCheminDeLEspace(projet, chemin);
+    // Le renvoi reste à l'hôte demandé (son schéma, son port) : une adresse relative.
+    return !e ? null : e.faire === 'reecrire' ? { faire: 'reecrire', chemin: e.chemin } : { faire: 'rediriger', adresse: `${e.chemin}${recherche}` };
+  };
   // Le domaine à soi d'un site (`lib/domaines`) : tout y est le site en ligne, sauf les routes que l'app appelle.
   const brancheIci = o.domaines?.parHote.get(h);
   if (brancheIci && UUID.test(brancheIci)) {
     if (estUneRouteDesApps(chemin)) return { faire: 'passer' };
     const r = renvoyer(); if (r) return r;
+    const e = espace(brancheIci); if (e) return e;
     return { faire: 'reecrire', chemin: `/s/${brancheIci}${chemin === '/' ? '/' : chemin}` };
   }
   if (!o.domaine) return { faire: 'passer' };
@@ -107,6 +148,7 @@ export function laDecision(hote: string | null, chemin: string, recherche: strin
     // Un site qui a son nom lisible n'est servi qu'à lui : son identifiant y renvoie.
     const nom = app.lequel === 'en_ligne' ? o.domaines?.nomParProjet?.get(app.projet) : undefined;
     if (nom && h !== `${nom}.${o.domaine}`) return { faire: 'rediriger', adresse: `https://${nom}.${o.domaine}${chemin}${recherche}` };
+    const e = espace(app.projet); if (e) return e;
     return { faire: 'reecrire', chemin: `/${app.lequel === 'apercu' ? 'p' : 's'}/${app.projet}${chemin === '/' ? '/' : chemin}` };
   }
   if (h === o.domaine || h.endsWith(`.${o.domaine}`)) return { faire: 'refuser' };

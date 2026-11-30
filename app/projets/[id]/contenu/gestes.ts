@@ -18,8 +18,8 @@ import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** `images` : le geste sert aussi une personne invitée au projet (ses photos ; jamais l'apparence ni le référencement). */
-async function lesDependances(id: string, images = false) {
-  const c = images ? await laConsoleDuContenu(id, `/projets/${id}/gerer`) : await laConsole(`/projets/${id}/gerer`);
+async function lesDependances(id: string, images: boolean | 'referencement' = false) {
+  const c = images ? await laConsoleDuContenu(id, `/projets/${id}/gerer`, images === 'referencement' ? 'referencement' : 'contenu') : await laConsole(`/projets/${id}/gerer`);
   return { compte: c.compte, projets: c.projets, construire: async (projet: string) => {
     const ctx = await leContexteReel(c.compte);
     const b = await batir(ctx.outils, { project: projet });
@@ -56,7 +56,7 @@ export async function enregistrerLeReferencement(id: string, f: FormData) {
   for (const adresse of f.getAll('adresse').map(String).slice(0, 200)) {
     pages[adresse] = { titre: String(f.get(`titre:${adresse}`) ?? ''), description: String(f.get(`description:${adresse}`) ?? ''), cachee: f.get(`cachee:${adresse}`) === 'oui' };
   }
-  const r = await changerLeReferencement(await lesDependances(id), id, pages);
+  const r = await changerLeReferencement(await lesDependances(id, 'referencement'), id, pages);
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} référencement (version ${r.version}, aperçu ${r.apercu})`);
   retour(id, r, 'referencement', 'referencement');
 }
@@ -66,7 +66,7 @@ export async function enregistrerLesRedirections(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
   const lues = lesRedirectionsTapees(String(f.get('redirections') ?? ''));
   if (!lues.ok) retour(id, { change: false, pourquoi: 'mal_forme', detail: lues.detail }, 'redirections', 'referencement');
-  const d = await lesDependances(id);
+  const d = await lesDependances(id, 'referencement');
   const r = await changerLeReferencement(d, id, await lesPagesPosees(d, id), { redirections: (lues as Extract<typeof lues, { ok: true }>).redirections });
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} redirections (version ${r.version}, aperçu ${r.apercu})`);
   retour(id, r, 'redirections', 'referencement');
@@ -111,7 +111,7 @@ export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
  * La photo envoyée par la personne (champ `photo`), vérifiée (JPEG, PNG ou WebP, 8 Mo au plus), sans ses métadonnées,
  * gardée au magasin sous son empreinte et servie par vavi. Un échec revient à `ecran`, dit.
  */
-async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, images = false) {
+async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, images: boolean | 'referencement' = false) {
   const echec = (detail: string): never => retour(id, { change: false, pourquoi: 'mal_forme', detail }, 'photo', ecran);
   const fichier = f.get('photo');
   if (!(fichier instanceof File) || fichier.size === 0) echec('choisissez une photo');
@@ -140,7 +140,7 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, imag
  */
 export async function deposerLImageDePartage(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const g = await garderLaPhotoEnvoyee(id, f, 'referencement');
+  const g = await garderLaPhotoEnvoyee(id, f, 'referencement', 'referencement');
   const actuel = await g.d.projets.fichiers(g.d.compte, id);
   const ref = leReferencementStocke(actuel.lu ? actuel.valeur.get(CHEMIN_DU_REFERENCEMENT) : undefined);
   const r = await changerLeReferencement(g.d, id, ref.pages, { image: g.source, ia: ref.ia });
@@ -175,7 +175,7 @@ export async function rendreLaPhotoALaBanque(id: string, nom: string) {
 export async function enregistrerLeSite(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
   const champ = (k: string) => String(f.get(k) ?? '');
-  const r = await changerLeSite(await lesDependances(id), id, {
+  const r = await changerLeSite(await lesDependances(id, 'referencement'), id, {
     nom: champ('nom'), description: champ('description'),
     editeur: { nom: champ('editeur_nom'), adresse: champ('editeur_adresse'), telephone: champ('editeur_telephone'), courriel: champ('editeur_courriel'),
       immatriculation: champ('editeur_immatriculation'), tva: champ('editeur_tva'), horaires: champ('editeur_horaires').split('\n') },
@@ -187,7 +187,7 @@ export async function enregistrerLeSite(id: string, f: FormData) {
 /** « Référencement » : l'image de partage (une photo de l'app, relue dans `src/images.json`) et le choix des robots d'IA. */
 export async function enregistrerLePartage(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const d = await lesDependances(id);
+  const d = await lesDependances(id, 'referencement');
   const choisie = String(f.get('image') ?? '');
   let image: string | null | undefined;
   if (choisie === 'aucune') image = null;

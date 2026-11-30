@@ -18,6 +18,7 @@ import { CHEMIN_DE_LA_PREUVE, DUREE_DE_LA_PREUVE_S, emettreLaPreuve, nomDeLaPreu
 import { secretDeLaPreuve } from './les-formulaires-reels';
 import { leSiteDuProprietaireEstServi } from './les-abonnements-reels';
 import { laCarteDesDomainesReelle } from './les-domaines-reels';
+import { lesHotesDuSite } from '@/lib/publication/les-adresses-des-apps';
 
 const leCookie = (requete: Request): string | null =>
   (requete.headers.get('cookie') ?? '').split(';').map((x) => x.trim()).find((x) => x.startsWith(`${COOKIE_DU_BROUILLON}=`))?.slice(COOKIE_DU_BROUILLON.length + 1) ?? null;
@@ -54,11 +55,13 @@ export async function servirUnProjet(requete: Request, brut: string, chemin: rea
   const asonHote = (ici?.projet === id && ici.lequel === lequel) || sonDomaine;
   const base = asonHote ? '/' : `/${lequel === 'apercu' ? 'p' : 's'}/${id}/`;
   const racinePublique = asonHote ? `https://${hote!.toLowerCase().split(':')[0]}` : `${adresseDeLaPlateforme()}${base.replace(/\/$/, '')}`;
+  // Qui peut demander l'édition dans l'aperçu : la console, et l'espace du client à l'hôte du site (`/manage`, 30/11).
+  const lesEditeurs = lequel === 'apercu' ? lesHotesDuSite(id, leDomaineDesApps(process.env), lesDomaines).map((h) => `https://${h}`).join(' ') : '';
   const choix = lequel === 'apercu'
     ? leBuildAServir({ page: cheminDansLeDist(chemin) === 'index.html', demande: new URL(requete.url).searchParams.get('brouillon'), cookie: leCookie(requete), designe: designe.valeur })
     : { empreinte: designe.valeur, cookie: 'garder' as const };
   const r = await servirLeSite(magasin.magasin, choix.empreinte ? racineDuBuild(id, choix.empreinte) : null, chemin,
-    { supabaseUrl: publique.valeur.url, cleAnonyme: publique.valeur.cleAnonyme, schema, base, projet: id, console: adresseDeLaPlateforme() }, lequel, racinePublique, verificationGoogle);
+    { supabaseUrl: publique.valeur.url, cleAnonyme: publique.valeur.cleAnonyme, schema, base, projet: id, console: adresseDeLaPlateforme(), editeurs: lesEditeurs }, lequel, racinePublique, verificationGoogle);
   const entetes = new Headers({ 'content-type': r.type, 'cache-control': r.cache, 'x-content-type-options': 'nosniff', vary: 'cookie', ...r.entetes });
   // Les fichiers de l'app (code, styles, images), publics, se chargent d'une autre origine : la vue de vavi dans Claude
   // exécute l'aperçu (essai du 24/11). Jamais une page : elle porte la preuve de visite et le cookie du brouillon.

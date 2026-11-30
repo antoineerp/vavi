@@ -21,6 +21,8 @@ export interface EnvDeLApp {
   readonly projet: string;
   /** L'origine de la console : la seule qui puisse demander l'édition dans l'aperçu (l'app est à un autre hôte). */
   readonly console?: string;
+  /** Les autres origines qui l'éditent : l'espace du client, à l'hôte du site (séparées d'espaces, 30/11). */
+  readonly editeurs?: string;
   /** L'origine des routes `/api/` de l'app quand la page n'est pas servie à son adresse (la vue de Claude l'écrit dans
    * son propre cadre : un appel relatif y partait vers l'hôte de Claude, INCIDENT 25/11 « la connexion n'a pas abouti »).
    * Absente : à la même adresse que la page. */
@@ -46,7 +48,9 @@ export function poserLEnvironnement(html: string, env: EnvDeLApp): string {
     + `window.__PROJECT_ID__=${enScript(env.projet)};window.__VAVI_API_URL__=${enScript(env.api ?? '')};`
     // L'ancien nom, que lisent les apps bâties avant le 26/11 (leur dist ne se rebâtit pas pour un nom).
     + `window.__CONSTRUCTOR_API_URL__=${enScript(env.api ?? '')};`
-    + `${env.console ? `window.__VAVI_CONSOLE__=${enScript(env.console)};` : ''}</script>`;
+    + `${env.console ? `window.__VAVI_CONSOLE__=${enScript(env.console)};` : ''}`
+    // L'espace du client, à l'hôte du site (`/manage`, 30/11) : il édite l'aperçu comme la console (`edition.ts`).
+    + `${env.editeurs ? `window.__VAVI_EDITEURS__=${enScript(env.editeurs)};` : ''}</script>`;
   const tete = /<head[^>]*>/i.exec(html);
   return tete ? html.replace(tete[0], `${tete[0]}${script}`) : `${script}${html}`;
 }

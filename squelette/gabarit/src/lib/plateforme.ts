@@ -9,17 +9,11 @@ import { libellesPour } from './libelles';
 import type { Resultat } from './resultat';
 
 declare global {
-  interface Window { __PROJECT_ID__?: string; __VAVI_API_URL__?: string; __PROJECT_TOKEN__?: string; __VAVI_CONSOLE__?: string }
+  interface Window { __PROJECT_ID__?: string; __VAVI_API_URL__?: string; __PROJECT_TOKEN__?: string; __VAVI_CONSOLE__?: string; __VAVI_EDITEURS__?: string }
 }
 
 /** Le projet que la plateforme sert ici ; vide hors de la plateforme (développement local). */
 export const projetServi = (): string => (typeof window === 'undefined' ? '' : window.__PROJECT_ID__ ?? '');
-
-/** La console vavi de ce projet, où son propriétaire le gère ; `null` hors de la plateforme. */
-export const laConsoleDuProjet = (): string | null => {
-  const api = typeof window === 'undefined' ? '' : window.__VAVI_API_URL__ ?? '';
-  return /^https?:\/\//.test(api) && projetServi() ? `${api.replace(/\/+$/, '')}/projets/${encodeURIComponent(projetServi())}` : null;
-};
 
 /**
  * `chemin` : sous `/api/`, où `<projet>` désigne le projet servi (`pay/<projet>/panier`). `corps` : un objet (envoyé en

@@ -12,7 +12,7 @@ import { enSecret, FORME_DU_NOM, lireUnConnecteur, PREFIXE_DU_SECRET, secretDuCo
 import { redirect } from 'next/navigation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
-import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { lAccesDeLEspace, laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
@@ -34,7 +34,9 @@ const retour = (id: string, q: Record<string, string>, ecran = ''): never => red
 
 export async function publier(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}`);
+  // Depuis l'espace du client (`/manage` du site, 30/11), qui en a reçu le droit : au nom du propriétaire, mêmes règles.
+  const e = await lAccesDeLEspace(id, 'publier');
+  const c = e ?? await laConsole(`/projets/${id}`);
   // L'OFFRE, VÉRIFIÉE PAR LE SERVEUR : l'essai n'a que l'aperçu ; une offre payante publie ses natures, dans sa place.
   // Le quota de l'offre et la mise en ligne, l'un après l'autre pour un même compte : deux « Publier » au même instant
   // ne dépassent pas l'offre (audit du 25/11).
@@ -48,6 +50,7 @@ export async function publier(id: string) {
     if (r.publie) console.log(`[console] ${id.slice(0, 8)} mis en ligne (${r.empreinte.slice(0, 12)})`);
     return r.publie ? { fait: 'publie' } : { erreur: r.pourquoi };
   });
+  if (e) redirect(`/espace/${id}?${new URLSearchParams(issue)}`);
   retour(id, issue);
 }
 
@@ -106,7 +109,7 @@ export async function reglerGoogle(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
   const jeton = leJetonGoogle(String(formulaire.get('google') ?? '').slice(0, 1000));
   if (jeton === false) retour(id, { erreur: 'google_mal_forme' }, 'referencement');
-  const c = await laConsole(`/projets/${id}/referencement`);
+  const c = await laConsoleDuContenu(id, `/projets/${id}/referencement`, 'referencement');
   const r = await c.projets.regler(c.compte, id, { verificationGoogle: jeton || null });
   retour(id, r.lu ? { fait: 'google' } : { erreur: 'panne' }, 'referencement');
 }

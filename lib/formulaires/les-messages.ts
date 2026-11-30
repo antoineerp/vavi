@@ -27,7 +27,8 @@ export interface BoiteDesMessages {
   lister(projet: string, combien: number): Promise<Issue<readonly Message[]>>;
 }
 
-export type Courrier = (m: { readonly a: string; readonly sujet: string; readonly texte: string; readonly repondreA: string | null }) => Promise<boolean>;
+/** `nom` : le nom de l'expéditeur à la place de celui de vavi (l'espace du client parle au nom du site, 30/11). */
+export type Courrier = (m: { readonly a: string; readonly sujet: string; readonly texte: string; readonly repondreA: string | null; readonly nom?: string }) => Promise<boolean>;
 
 export interface DependancesDeLaReception {
   readonly boite: BoiteDesMessages;

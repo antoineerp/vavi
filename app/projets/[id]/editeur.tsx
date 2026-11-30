@@ -38,7 +38,9 @@ const PHOTO = {
 } as const;
 
 /** `apercu` : l'adresse de l'aperçu, à son hôte (vague 0) ; les messages ne s'échangent qu'avec son origine. */
-export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [] }: { readonly id: string; readonly apercu: string; readonly t: TextesDeLEditeur; readonly projet: string; readonly langue: 'fr' | 'en';
+export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], espace = false }: { readonly id: string; readonly apercu: string; readonly t: TextesDeLEditeur; readonly projet: string; readonly langue: 'fr' | 'en';
+  /** L'espace du client (`/manage` du site, 30/11) : ni « Montrer à Claude », ni les données de l'app. */
+  readonly espace?: boolean;
   /** Les photos de l'app (`src/images.json`) : cliquées dans l'aperçu, elles se remplacent sur place. */
   readonly photos?: readonly { readonly nom: string; readonly alt: string }[] }) {
   const origine = new URL(apercu, typeof window === 'undefined' ? 'http://localhost' : window.location.href).origin;
@@ -81,7 +83,7 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [] }: 
         setChoix(null);
         // Pas un texte de la page : peut-être une donnée de l'app, qui se modifie dans « Données de l'app ».
         const texte = typeof d.texte === 'string' ? d.texte : '';
-        const trouvees = texte ? await lesLignesDuTexteClique(id, texte).catch(() => []) : [];
+        const trouvees = texte && !espace ? await lesLignesDuTexteClique(id, texte).catch(() => []) : [];
         if (trouvees.length) { setMessage(mp.donnee); setLignes({ texte, trouvees }); } else setMessage(t.textesPasIci);
         return;
       }
@@ -92,7 +94,7 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [] }: 
     };
     window.addEventListener('message', ecouter);
     return () => window.removeEventListener('message', ecouter);
-  }, [actif, mode, id, t, origine, photos, mp]);
+  }, [actif, mode, id, t, origine, photos, mp, espace]);
 
   const basculer = (vers: 'textes' | 'claude') => {
     const suivant = mode === vers ? null : vers;
@@ -117,7 +119,7 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [] }: 
     <div className="carte">
       <div className="ligne">
         <button type="button" className={mode === 'textes' ? undefined : 'discret'} onClick={() => basculer('textes')} disabled={occupe}>{mode === 'textes' ? t.textesActif : t.textes}</button>
-        <button type="button" className={mode === 'claude' ? undefined : 'discret'} onClick={() => basculer('claude')} disabled={occupe}>{mode === 'claude' ? m.actif : m.bouton}</button>
+        {!espace && <button type="button" className={mode === 'claude' ? undefined : 'discret'} onClick={() => basculer('claude')} disabled={occupe}>{mode === 'claude' ? m.actif : m.bouton}</button>}
         <span className="attenue">{t.textesExplication}</span>
       </div>
       {message && <p role="status">{message}</p>}

@@ -3,18 +3,22 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 
 export const ID_DE_PROJET = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** `contenu` : l'écran sert aussi une personne invitée au projet (textes et images, `laConsoleDuContenu`). */
-export async function leProjet(id: string, ecran: string, o: { readonly contenu?: boolean } = {}) {
+/** `contenu`, `droit` : l'écran sert aussi une personne invitée au projet (`laConsoleDuContenu`, l'espace du client). */
+export async function leProjet(id: string, ecran: string, o: { readonly contenu?: boolean; readonly droit?: 'visites' | 'referencement' } = {}) {
   if (!ID_DE_PROJET.test(id)) notFound();
   const suite = `/projets/${id}${ecran ? `/${ecran}` : ''}`;
-  const c = o.contenu ? await laConsoleDuContenu(id, suite) : { ...(await laConsole(suite)), invite: false as const };
+  // L'écran sert aussi l'espace du client (`/manage` du site, 30/11) : le contenu, les visites, le référencement.
+  const c = o.contenu || o.droit ? await laConsoleDuContenu(id, suite, o.droit ?? 'contenu') : { ...(await laConsole(suite)), invite: false as const, espace: false as const, qui: null };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) notFound();
+  // Dans l'espace du client : ni vavi ni Claude dans les mots de l'écran.
+  const t = c.espace ? sansLaPlateforme(TEXTES[c.langue], c.qui, c.langue) : TEXTES[c.langue];
   const date = (iso: string) => new Date(iso).toLocaleString(c.langue === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-  return { c, t: TEXTES[c.langue], p, date };
+  return { c, t, p, date };
 }
 
 /** Les erreurs que les gestes rendent par l'adresse (`?erreur=`). */

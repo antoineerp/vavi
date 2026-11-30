@@ -6,13 +6,20 @@
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { banqueDeLaPlateforme, CHEMIN_DES_IMAGES, lireLesImages, type ImageTrouvee } from '@/lib/images/la-banque';
 import { EditeurDeTextes } from '../editeur';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { Apparence } from './l-apparence';
 import { Directions } from './les-directions';
 import { leProjet } from '../le-projet';
 import { chercherDesPhotos, choisirUnePhoto, fournirUnePhoto, rendreLaPhotoALaBanque } from '../contenu/gestes';
 import { inviterUnClient, retirerUnInvite } from './gestes';
-import { INVITES_PAR_PROJET, lesInvites } from '@/lib/projets/les-invites';
+import { DROITS_D_UN_INVITE, INVITES_PAR_PROJET, lesInvites, type DroitDUnInvite } from '@/lib/projets/les-invites';
+
+/** Ce que le propriétaire ouvre à son client dans l'espace du site (`/manage`). */
+const DROITS: Record<'fr' | 'en', Record<DroitDUnInvite, string>> = {
+  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', publier: 'Mettre en ligne' },
+  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', publier: 'Put online' },
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +54,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const q = await searchParams;
   const { c, t, p } = await leProjet(id, 'gerer', { contenu: true });
-  const m = MOTS[c.langue];
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
   if (!p.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{t.erreur} {p.pourquoi}</p></main>;
   const f = await c.projets.fichiers(c.compte, id);
   const photos = Object.entries(lireLesImages(f.lu ? f.valeur.get(CHEMIN_DES_IMAGES) : undefined)).filter(([, i]) => i?.sources?.length);
@@ -66,7 +73,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <section className="carte">
         <h2>{t.textes}</h2>
         {!p.valeur!.apercuEmpreinte ? <p className="attenue">{t.pasDApercu}</p> : (
-          <EditeurDeTextes id={id} apercu={adresseDeLApp(id, 'apercu')} projet={p.valeur!.nom} langue={c.langue} photos={photos.map(([nom, i]) => ({ nom, alt: i.fournie?.alt ?? i.alt }))} t={{ textes: t.textes, textesExplication: t.textesExplication, textesActif: t.textesActif, textesChoisir: t.textesChoisir,
+          <EditeurDeTextes espace={c.espace} id={id} apercu={adresseDeLApp(id, 'apercu')} projet={p.valeur!.nom} langue={c.langue} photos={photos.map(([nom, i]) => ({ nom, alt: i.fournie?.alt ?? i.alt }))} t={{ textes: t.textes, textesExplication: t.textesExplication, textesActif: t.textesActif, textesChoisir: t.textesChoisir,
             textesPasIci: t.textesPasIci, enregistrer: t.enregistrer, annuler: t.annuler, enCours: t.enCours, textesFait: t.textesFait, textesRouge: t.textesRouge, textesRefus: t.textesRefus }} />
         )}
       </section>
@@ -129,23 +136,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {lu?.lu && !c.invite && <Directions id={id} direction={lu.manifeste.direction} autres={lu.manifeste.autresDirections} langue={c.langue} />}
       {lu?.lu && !c.invite && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} />}
 
-      {/* INVITER SON CLIENT (30/11) : il modifie textes et images, rien d'autre ; le propriétaire seul voit cette carte. */}
+      {/* INVITER SON CLIENT (30/11) : il entre par l'administration du site (`/manage`) et n'y voit que ce que le
+          propriétaire coche ; le propriétaire seul voit cette carte. */}
       {invites && (
         <section className="carte" id="inviter">
           <h2>{c.langue === 'fr' ? 'Inviter votre client' : 'Invite your client'}</h2>
           <p className="attenue">{c.langue === 'fr'
-            ? `Il reçoit un lien par courriel, se connecte avec son adresse, et peut modifier les textes et les images de ce projet. Rien d’autre : ni publier, ni les données, ni les réglages. ${INVITES_PAR_PROJET} personnes au plus.`
-            : `They get a link by e-mail, sign in with their address, and can edit this project’s texts and images. Nothing else: no publishing, no data, no settings. ${INVITES_PAR_PROJET} people at most.`}</p>
+            ? `Il entre par l’administration de son site (l’adresse du site suivie de /manage), avec un lien reçu par courriel au nom du site, ou de votre agence si vous l’avez nommée dans « Mon compte ». Il n’y voit que ce que vous cochez, jamais la console ni les réglages, et rien n’y parle de vavi ni de Claude. ${INVITES_PAR_PROJET} personnes au plus.`
+            : `They enter through their site’s administration (the site’s address followed by /manage), with a link e-mailed in the site’s name, or your agency’s if you named it in “My account”. They only see what you tick, never the console or the settings, and nothing there mentions vavi or Claude. ${INVITES_PAR_PROJET} people at most.`}</p>
           {!invites.lu ? <p role="alert">{t.erreur}</p> : (
             <>
-              {invites.valeur.length > 0 && <ul className="liste">{invites.valeur.map((a) => (
-                <li key={a} className="ligne"><span style={{ flex: 1 }}>{a}</span>
-                  <form action={retirerUnInvite.bind(null, id, a)}><button type="submit" className="discret petit">{c.langue === 'fr' ? 'Retirer l’accès' : 'Remove access'}</button></form></li>
+              {invites.valeur.length > 0 && <ul className="liste">{invites.valeur.map((x) => (
+                <li key={x.courriel} className="ligne"><span style={{ flex: 1 }}>{x.courriel} <span className="attenue">· {x.droits.map((d) => DROITS[c.langue][d]).join(', ')}</span></span>
+                  <form action={retirerUnInvite.bind(null, id, x.courriel)}><button type="submit" className="discret petit">{c.langue === 'fr' ? 'Retirer l’accès' : 'Remove access'}</button></form></li>
               ))}</ul>}
               {invites.valeur.length < INVITES_PAR_PROJET && (
-                <form action={inviterUnClient.bind(null, id)} className="ligne" autoComplete="off">
-                  <input type="email" name="courriel" required maxLength={254} placeholder={c.langue === 'fr' ? 'adresse@de-votre-client.fr' : 'your-client@example.com'} aria-label={c.langue === 'fr' ? 'Adresse de votre client' : 'Your client’s address'} style={{ flex: 1 }} />
-                  <button type="submit">{c.langue === 'fr' ? 'Inviter' : 'Invite'}</button>
+                <form action={inviterUnClient.bind(null, id)} autoComplete="off">
+                  <div className="ligne">
+                    <input type="email" name="courriel" required maxLength={254} placeholder={c.langue === 'fr' ? 'adresse@de-votre-client.fr' : 'your-client@example.com'} aria-label={c.langue === 'fr' ? 'Adresse de votre client' : 'Your client’s address'} style={{ flex: 1 }} />
+                    <button type="submit">{c.langue === 'fr' ? 'Inviter' : 'Invite'}</button>
+                  </div>
+                  <fieldset className="ligne" style={{ border: 0, padding: 0, margin: '0.5rem 0 0', flexWrap: 'wrap' }}>
+                    <legend className="attenue">{c.langue === 'fr' ? 'Ce qu’il voit (réinviter une adresse change ses droits) :' : 'What they see (inviting an address again changes its rights):'}</legend>
+                    {DROITS_D_UN_INVITE.map((d) => (
+                      <label key={d} style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+                        <input type="checkbox" name="droits" value={d} defaultChecked={d === 'contenu'} /> {DROITS[c.langue][d]}
+                      </label>
+                    ))}
+                  </fieldset>
                 </form>
               )}
             </>
