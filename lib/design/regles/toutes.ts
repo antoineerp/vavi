@@ -45,7 +45,7 @@ export const REGLES: readonly Regle[] = [
     texte: 'Personne n’arrive dans cette app sans compte : `src/pages/index.tsx` est son premier écran de travail (`acces` `COMPTE` ou `reserveA(…)`), sans vitrine ni `<Ouverture>`. La connexion est servie par le cadre.',
     natures: ['app'], porte: 'privee', tenuePar: { controle: 'couverture' } }),
   regle({ id: 'la-coquille-de-travail', sujet: 'chrome',
-    texte: 'Derrière un compte, `Chrome` rend `<CoquilleDeTravail marque={…} menu={menu}>{children}</CoquilleDeTravail>` de `@/briques/travail` : une colonne où le nom de l’app s’écrit en marque et le menu se range, sombre ou claire selon la direction, le fil de l’écran en haut, l’écran à côté, un tiroir au téléphone. `marque` est le nom de l’app en texte, ou son logo.',
+    texte: 'Derrière un compte, `Chrome` rend les écrans dans une coquille dont la forme vient de `intention.chrome` de la direction, jamais d’une habitude : une colonne de la marque et des écrans (`<CoquilleDeTravail marque={…} menu={menu}>{children}</CoquilleDeTravail>` de `@/briques/travail`, cette forme toute faite), une barre en haut aux écrans en onglets, un rail d’icônes nommées, une barre des étapes du travail, ou aucun menu pour un seul écran. Elle porte chaque entrée de `menu`, `<CommandeDuCompte />` une fois, un menu replié au téléphone et le nom de l’écran ouvert, dans les couleurs de la direction (`bg-ancre text-sur-ancre` pour une colonne ou une barre sombre).',
     natures: ['boutique', 'app'], porte: 'comptes', tenuePar: { controle: 'couverture' } }),
 
   // ── Données
@@ -209,7 +209,7 @@ export const REGLES: readonly Regle[] = [
   regle({ id: 'montrer-le-resultat', seulement: 'creation', sujet: 'design', natures: ['app'], porte: 'resultat', tenuePar: { controle: 'couverture' },
     texte: 'L’accueil public montre ce que la personne obtient de l’app par `<ExempleDuResultat titre="…" />` de `@/briques/ExempleDuResultat` (les exemples de la table `resultat`), puis dit comment on y arrive, qui fait quoi (la personne, l’IA, l’équipe) et ce que deviennent ses données.' }),
   regle({ id: 'le-haut-des-pages', sujet: 'design',
-    texte: 'Un écran de travail commence par `<EnTeteDEcran>` de `@/briques/travail` (où suis-je, ce qui compte, que faire ensuite), et range ses blocs dans des `<Carte>`.',
+    texte: 'Le haut d’un écran de travail dit où l’on est, ce qui attend et que faire ensuite ; `<EnTeteDEcran>` de `@/briques/travail` le dit tout fait. Ses blocs prennent la forme de leur travail (liste à côté de la ligne ouverte, colonnes des étapes, tableau pleine largeur, calendrier) ; `<Carte>` est une forme parmi d’autres, jamais posée autour de chaque bloc par habitude.',
     tenuePar: { controle: 'couverture' } }),
   regle({ id: 'la-forme-des-lignes', sujet: 'design',
     texte: 'Une liste prend la forme de la chose, dans `<Lignes table>` : ce qui se compare, en tableau ; à cycle, `<ParEtat table lignes>` (`@/briques/ParEtat`) ; daté, `<Calendrier table lignes date>` (`@/briques/Calendrier`) ; qui dure, `<Frise table lignes>` (`@/briques/Frise`), un Gantt coloré par l’état ou par `groupe`, rempli par `avancement` (un champ chiffré, en pourcentage) quand la table en a un.',

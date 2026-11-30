@@ -11,7 +11,7 @@
 import type { Manifeste } from '../backend/app/manifeste';
 import { ceQueLAppPorte } from './regles/porte';
 import { REGLES } from './regles/toutes';
-import { ECRIRE_LA_DIRECTION, leLangageDe } from './le-langage';
+import { ECRIRE_LA_DIRECTION, LE_LANGAGE_DU_TRAVAIL, leLangageDe, leLangageDuTravail } from './le-langage';
 
 /** Le guide de toute page publique, quelle que soit la nature (elle a une vitrine). */
 const VITRINE = [
@@ -33,7 +33,7 @@ const PAR_NATURE: Readonly<Partial<Record<Manifeste['nature'], readonly string[]
     'A site that publishes over time, a shop or a site of events offers its newsletter with `<InscriptionALaLettre>` of `@/briques/editorial`, once on the home page and at the end of each piece; the owner finds each subscriber in the Messages of the console. Not on a site that has nothing new to send.',
   ],
   boutique: [QUATRE_PAGES, 'The catalogue shows each product by its photo first, a mosaic or a carousel on the home page, a product page with its gallery and characteristics, and the cart always one click away; a contact page and `<InscriptionALaLettre>` of `@/briques/editorial` for its news.'],
-  app: [QUATRE_PAGES_D_UNE_APP, 'The public home page shows what the person gets from the app (the product itself, its own screens filled with its examples) before it explains; the work screens follow the rules below.'],
+  app: [QUATRE_PAGES_D_UNE_APP, 'The public home page shows what the person gets from the app (the product itself, its own screens filled with its examples) before it explains; the work screens follow the direction too (`langage`).'],
 };
 
 const VERIFIER = 'Before `build_preview`, check: does the first screen look like THIS subject? Six sections or more, with different rhythms, on one type scale and one spacing? Four real photos that show the subject, in one light? Nothing generic, nothing invented, nothing left empty? Then look at the whole page `build_preview` shows you, as an art director, and fix what you see.';
@@ -75,7 +75,8 @@ export function leGuideDeDesign(m: Manifeste, o: { readonly reprise?: boolean } 
     && (!r.seulement || r.seulement === (o.reprise ? 'reprise' : 'creation')));
   return {
     guide: [...(vitrine ? VITRINE : []), ...(PAR_NATURE[m.nature] ?? []).filter((l) => vitrine || l !== QUATRE_PAGES_D_UNE_APP), ...(vitrine ? [VERIFIER] : [])],
-    langage: vitrine ? leLangageDe(m.direction) : [],
+    // Les écrans de travail suivent la direction (30/11) : une app à vitrine reçoit aussi leur langage ; une app privée, lui seul.
+    langage: vitrine ? [...leLangageDe(m.direction), ...(m.nature === 'app' ? LE_LANGAGE_DU_TRAVAIL : [])] : m.nature === 'app' ? leLangageDuTravail(m.direction) : [],
     ...(m.direction.intention ? { direction: m.direction.intention } : {}),
     regles: regles.map((r) => ({ id: r.id, texte: r.texte })),
   };

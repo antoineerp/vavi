@@ -50,3 +50,32 @@ describe('les défauts objectifs de l’accueil (Antoine, 26/11 : pas de quota d
     expect(lesEcartsDeLAccueil(privee, { sections: 0, photos: 0, photosCassees: 3, titres: 0 })).toEqual([]);
   });
 });
+
+// Antoine, 30/11 : « il y a des règles hardcodées de vavi alors qu'il faut suivre juste la direction artistique ». Une app
+// privée ne recevait aucune ligne du langage (`langage: []`) et ses règles imposaient une coquille et une carte uniques.
+describe('les écrans de travail suivent la direction', () => {
+  const privee = (registre: 'outil' | 'editorial') => unManifeste({ nature: 'app', direction: { ...unManifeste({ nature: 'site' }).direction, registre },
+    roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
+    tables: [{ nom: 'note', libelle: 'Notes', appartenance: 'personnelle', lecture: ['gerant'], ecriture: ['gerant'], champs: [{ nom: 'texte', libelle: 'Texte', type: 'texte' }] }] });
+  it('une app privée reçoit le langage de ses écrans et le style de son registre', () => {
+    const g = leGuideDeDesign(privee('outil'));
+    const texte = g.langage.join(' ');
+    expect(texte).toMatch(/shell of the work screens comes from `intention.chrome`/);
+    expect(texte).toMatch(/What betrays a generated admin/);
+    expect(texte).toMatch(/^.*Register outil/m);
+    expect(leGuideDeDesign(privee('editorial')).langage.join(' ')).toMatch(/Register editorial/);
+    expect(texte).not.toMatch(/six real sections|four real photos/);
+  });
+  it('la coquille et la carte sont des formes parmi d’autres, jamais imposées', () => {
+    const regles = leGuideDeDesign(privee('outil')).regles;
+    const coquille = regles.find((r) => r.id === 'la-coquille-de-travail')?.texte ?? '';
+    expect(coquille).toMatch(/intention\.chrome/);
+    expect(coquille).toMatch(/cette forme toute faite/);
+    const haut = regles.find((r) => r.id === 'le-haut-des-pages')?.texte ?? '';
+    expect(haut).toMatch(/une forme parmi d’autres/);
+    expect(haut).not.toMatch(/range ses blocs dans des `<Carte>`/);
+  });
+  it('un site ne reçoit pas le langage des écrans de travail', () => {
+    expect(leGuideDeDesign(unManifeste({ nature: 'site' })).langage.join(' ')).not.toMatch(/generated admin/);
+  });
+});
