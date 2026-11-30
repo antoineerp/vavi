@@ -26,6 +26,10 @@ describe('le langage visuel', () => {
     expect(g.langage.join(' ')).toMatch(/Typography is the design/);
     expect(g.guide.join(' ')).toMatch(/catalogue shows each product/);
   });
+  it('30/11 — une maquette de la personne (Figma, Framer) EST la direction : lue, reconstruite, images sur son accord', () => {
+    const d = leGuideAvantLeProjet().direction.join(' ');
+    expect(d).toMatch(/already has a design \(a Figma file, a Framer[\s\S]*it IS the direction[\s\S]*import_images` once they say the images are theirs/);
+  });
   it('avec le projet : sa direction rendue telle quelle, le langage et le seul style de son registre', () => {
     const m = unManifeste({ nature: 'site' });
     const intention = { signature: 'Une idée.', premierEcran: 'Une photo pleine page.' };
