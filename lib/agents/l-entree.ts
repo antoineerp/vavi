@@ -61,6 +61,8 @@ async function lancer() {
     connecteur: Object.freeze({
       appeler: (nom, o) => demander('connecteur', { nom, chemin: o && o.chemin, methode: o && o.methode, requete: o && o.requete, pour: o && o.pour, type: o && o.type, fichier: o && o.fichier ? unFichier(o.fichier) : null }),
       comptes: (nom) => demander('comptes', { nom }),
+      outils: (nom, o) => demander('mcp', { nom, pour: o && o.pour }),
+      outil: (nom, outil, args, o) => demander('mcp', { nom, outil, arguments: args, pour: o && o.pour }),
     }),
     courriel: Object.freeze({
       envoyer: (e) => demander('courriel', { a: e && e.a, sujet: e && e.sujet, texte: e && e.texte, service: e && e.service, pieces: e && Array.isArray(e.pieces) ? e.pieces.map(unFichier) : e && e.pieces }),

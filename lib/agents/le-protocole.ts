@@ -18,6 +18,7 @@ import { lireLaDemandeDeVoix, type DemandeDeVoix } from '@/lib/capacites/la-voix
 import { leFormat, PLANS_AU_PLUS, TEXTE_PAR_PLAN, type FormatDeVideo } from '@/lib/capacites/le-montage';
 import { lireLaPreparation, type Preparation } from '@/lib/demarchage/la-file-a-valider';
 import type { PageLue } from './la-page-lue';
+import type { DemandeMcp, OutilMcp, ResultatMcp } from '@/lib/connecteurs/le-client-mcp';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -47,6 +48,11 @@ export interface Briques {
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
   comptes(nom: string): Promise<Issue<readonly string[]>>;
+  /**
+   * Un serveur MCP branché comme connecteur (30/11) : ses outils, ou l'appel d'un outil ; pendant un essai, seul un outil
+   * en lecture seule est appelé (`le-client-mcp.ts`).
+   */
+  mcp(nom: string, d: DemandeMcp, pour: string | null): Promise<Issue<readonly OutilMcp[] | ResultatMcp>>;
   /** Le XML Factur-X d'une facture que l'agent décrit, le vendeur lu d'app.json ; ou le refus qui nomme ce qui manque (29/11). */
   facture(f: FactureDUneApp, pdf: Uint8Array | null): Promise<Issue<FactureFaite>>;
   /** Une adresse publique que l'agent déclare (`agents[].internet`), sans clé, par la porte de sortie (29/11). */
@@ -327,6 +333,24 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       if (!d.lu) return d;
       const r = await b.video(d.valeur);
       inscrire(c, `video ${d.valeur.format}, ${d.valeur.plans.length} image${d.valeur.plans.length > 1 ? 's' : ''}${d.valeur.voix ? ', with a voice' : ''} → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s, ${Math.ceil((r.valeur.contenu.length * 0.75) / 1024)} KB` : r.pourquoi}`);
+      return r;
+    }
+    case 'mcp': {
+      const nom = typeof a.nom === 'string' ? a.nom.toLowerCase().trim() : '';
+      const quoi = a.outil === undefined ? 'connecteur.outils' : 'connecteur.outil';
+      if (!IDENTIFIANT.test(nom)) return refus(`${quoi}: name a connector of the app, the MCP server the owner plugged in`);
+      const pour = a.pour === undefined || a.pour === null ? null : typeof a.pour === 'string' && UUID.test(a.pour) ? a.pour : '';
+      if (pour === '') return refus(`${quoi}: \`pour\` is the id of an account of the app (from ctx.connecteur.comptes)`);
+      let d: DemandeMcp = { action: 'outils' };
+      if (a.outil !== undefined) {
+        if (typeof a.outil !== 'string' || !a.outil.trim()) return refus('connecteur.outil: name the tool (from ctx.connecteur.outils)');
+        const args = a.arguments === undefined || a.arguments === null ? {} : a.arguments;
+        if (!objet(args)) return refus('connecteur.outil: the arguments are an object, as the tool\'s schema says');
+        if (JSON.stringify(args).length > BORNES.texte) return refus(`connecteur.outil: at most ${BORNES.texte} characters of arguments`);
+        d = { action: 'appeler', outil: a.outil.trim(), arguments: args, essai: c.essai };
+      }
+      const r = await b.mcp(nom, d, pour);
+      inscrire(c, `mcp ${nom}${pour ? ` (for ${pour.slice(0, 8)})` : ''} ${d.action === 'outils' ? 'tools' : d.outil} → ${!r.lu ? r.pourquoi : Array.isArray(r.valeur) ? `${r.valeur.length} tools` : (r.valeur as ResultatMcp).simule ? 'not called (try: the tool may write)' : (r.valeur as ResultatMcp).erreur ? 'tool error' : 'ok'}`);
       return r;
     }
     case 'comptes': {

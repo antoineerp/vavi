@@ -226,7 +226,12 @@ export interface ReponseSortante {
   corps: string;
   /** L'hôte réellement atteint — après redirections. */
   hote: string;
+  /** Les seuls en-têtes de réponse rendus : le type du corps, et la session d'un serveur MCP (30/11). */
+  entetes?: Readonly<Record<string, string>>;
 }
+
+/** Les en-têtes de réponse qu'un appelant lit ; aucun autre ne sort de la porte (ni cookie ni jeton). */
+export const ENTETES_RENDUS = ['content-type', 'mcp-session-id'] as const;
 
 export const DELAI_SORTIE_MS = 15_000;
 export const TAILLE_MAX_OCTETS = 2 * 1024 * 1024;
@@ -257,7 +262,9 @@ export async function fetchSortant(
         if (total >= plafond) { await lecteur.cancel().catch(() => undefined); break; }
       }
     }
-    return { ok: reponse.ok, statut: reponse.status, corps: Buffer.concat(morceaux).toString('utf8'), hote };
+    const entetes: Record<string, string> = {};
+    for (const n of ENTETES_RENDUS) { const v = reponse.headers?.get?.(n); if (v) entetes[n] = v.slice(0, 200); }
+    return { ok: reponse.ok, statut: reponse.status, corps: Buffer.concat(morceaux).toString('utf8'), hote, entetes };
   }, true);
 }
 

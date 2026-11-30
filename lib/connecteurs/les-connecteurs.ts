@@ -94,7 +94,14 @@ export interface DemandeDAppel {
    * `requete` partent avec lui (29/11 : une facture déposée chez une plateforme agréée, un document chez un logiciel).
    */
   readonly fichier?: { readonly champ: string; readonly nom: string; readonly type: string; readonly octets: Uint8Array } | null;
+  /**
+   * L'adresse déclarée elle-même, sans chemin (l'adresse d'un serveur MCP, `le-client-mcp.ts`, 30/11) ; et les seuls
+   * en-têtes qu'un appelant pose en plus : ce qu'il accepte, la session et la version d'un serveur MCP.
+   */
+  readonly aLaBase?: boolean;
+  readonly entetes?: Readonly<Partial<Record<(typeof ENTETES_D_UN_APPEL)[number], string>>>;
 }
+export const ENTETES_D_UN_APPEL = ['accept', 'mcp-session-id', 'mcp-protocol-version'] as const;
 
 const TYPE_DE_CORPS = /^[a-z]+\/[a-z0-9.+-]+(?:;\s*[a-z-]+=[^;\r\n]{1,60})?$/i;
 const CHAMP = /^[A-Za-z0-9_.[\]-]{1,60}$/;
@@ -127,7 +134,7 @@ export function leCorpsDeLAppel(d: Pick<DemandeDAppel, 'requete' | 'type' | 'fic
   return { ok: true, valeur: { corps: JSON.stringify(d.requete), type: 'application/json' } };
 }
 export type IssueDeLAppel =
-  | { readonly ok: true; readonly statut: number; readonly hote: string; readonly corps: string; readonly donnees?: unknown; readonly repondu: boolean }
+  | { readonly ok: true; readonly statut: number; readonly hote: string; readonly corps: string; readonly donnees?: unknown; readonly repondu: boolean; readonly entetes?: Readonly<Record<string, string>> }
   | { readonly ok: false; readonly statut: 400 | 409 | 502 | 503; readonly erreur: string; readonly detail: string; readonly connus?: readonly string[] };
 
 export interface DependancesDeLAppel {
@@ -187,7 +194,7 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
     const refus = await renouveler();
     if (refus) return refus;
   }
-  const u = urlDeLAppel(conn, typeof demande.chemin === 'string' ? demande.chemin : '');
+  const u: Issue<string> = demande.aLaBase ? { ok: true, valeur: conn.baseUrl } : urlDeLAppel(conn, typeof demande.chemin === 'string' ? demande.chemin : '');
   if (!u.ok) return { ok: false, statut: 400, erreur: 'chemin refusé', detail: u.raison };
   const methode = METHODES.has(String(demande.methode ?? '').toUpperCase()) ? String(demande.methode).toUpperCase() : 'GET';
   const lu = leCorpsDeLAppel(demande, `vavi-${randomBytes(12).toString('hex')}`);
@@ -200,10 +207,13 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   // Un fichier a son propre plafond (celui d'une pièce jointe) ; un JSON ou un texte, le sien.
   const plafond = demande.fichier ? MAX_FICHIER : MAX_REQUETE;
   if (corps !== undefined && corps.length > plafond) return { ok: false, statut: 400, erreur: 'requête trop grosse', detail: demande.fichier ? `un fichier de ${MAX_FICHIER / 1024 / 1024} Mo au plus` : `au plus ${MAX_REQUETE} caractères envoyés` };
+  // Les en-têtes que l'appelant pose en plus, pris dans la liste fermée seule, sans retour à la ligne.
+  const enPlus: Record<string, string> = {};
+  for (const n of ENTETES_D_UN_APPEL) { const v = demande.entetes?.[n]; if (typeof v === 'string' && v && !/[\r\n]/.test(v)) enPlus[n] = v.slice(0, 200); }
   // La question part ; jamais l'identité de qui la pose (ni cookie, ni jeton de l'app).
   const sortir = () => d.sortir(u.valeur, {
     hotesAutorises: [new URL(conn.baseUrl).hostname], methode,
-    entetes: { 'content-type': lu.valeur?.type ?? 'application/json', accept: 'application/json', ...(conn.oauth ? FOURNISSEURS[conn.oauth.fournisseur].entetes : {}), ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
+    entetes: { 'content-type': lu.valeur?.type ?? 'application/json', accept: 'application/json', ...enPlus, ...(conn.oauth ? FOURNISSEURS[conn.oauth.fournisseur].entetes : {}), ...entetesDeLAcces(conn.oauth ? ACCES_PAR_DEFAUT : conn.acces, conn.oauth ? conn.oauth.jeton : conn.cle || null) },
     ...(methode !== 'GET' && corps !== undefined ? { corps } : {}),
   }).catch((x: unknown) => ({ ok: false as const, raison: 'injoignable' as const, detail: String((x as Error)?.message ?? x).slice(0, 160) }));
   let r = await sortir();
@@ -217,5 +227,5 @@ export async function appelerUnConnecteur(nomBrut: unknown, demande: DemandeDApp
   const texte = r.corps.length > MAX_CORPS ? r.corps.slice(0, MAX_CORPS) : r.corps;
   let donnees: unknown;
   try { donnees = JSON.parse(texte); } catch { donnees = undefined; }
-  return { ok: true, statut: r.statut, hote: r.hote, corps: texte, repondu: r.ok, ...(donnees !== undefined ? { donnees } : {}) };
+  return { ok: true, statut: r.statut, hote: r.hote, corps: texte, repondu: r.ok, ...(donnees !== undefined ? { donnees } : {}), ...(r.entetes ? { entetes: r.entetes } : {}) };
 }

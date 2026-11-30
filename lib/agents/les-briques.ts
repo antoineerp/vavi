@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FonctionDuRelais } from '@/lib/relais/agir-pour-un-compte';
 import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_IA, type Appel } from '@/lib/capacites/l-ia';
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
+import { parlerAUnServeurMcp } from '@/lib/connecteurs/le-client-mcp';
 import { leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
 import { envoyerLeSms, lOperateur, passerLAppel, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
 import { joindreUnePiece, OCTETS_D_UNE_PIECE, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
@@ -187,6 +188,14 @@ export function lesBriquesReelles(o: {
       const r = await appelerUnConnecteur(nom, d, o.connecteurs({ compte: pour, proprietaire: pour === o.proprietaire }));
       if (!r.ok) return refus(`connecteur ${nom}: ${r.erreur} — ${r.detail}`);
       return { lu: true, valeur: { ok: r.repondu, statut: r.statut, corps: r.corps, ...(r.donnees !== undefined ? { donnees: r.donnees } : {}) } };
+    },
+    async mcp(nom, d, pourBrut) {
+      // La même règle que `connecteur` : un agent agit pour le compte où il tourne, celui du propriétaire pour chacun.
+      const pour = pourBrut ?? o.compte;
+      if (pour !== o.compte && o.compte !== o.proprietaire) return refus(`mcp ${nom}: this agent runs for one account and may not act for another`);
+      const deps = o.connecteurs({ compte: pour, proprietaire: pour === o.proprietaire });
+      const r = await parlerAUnServeurMcp(d, (x) => appelerUnConnecteur(nom, x, deps));
+      return r.ok ? { lu: true, valeur: r.valeur } : refus(`mcp ${nom}: ${r.raison}`);
     },
     async courriel(e, pieces, service) {
       // Les fichiers d'abord : une pièce illisible n'envoie pas un courriel à moitié.
