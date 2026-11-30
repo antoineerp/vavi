@@ -4,14 +4,15 @@
  * Décisions d'Antoine (24/11) : l'essai gratuit n'a que l'aperçu, rien n'est publié avant le paiement ; « Publier » exige
  * une offre payante, vérifiée par le serveur ; un impayé laisse 7 jours de grâce, puis le site en ligne se met en pause,
  * sans rien effacer. La grille est celle du site public : Site 19 €, Boutique ou app 49 €, Pro 129 € (5 projets), un
- * projet de plus 15 € par mois, sur n'importe quelle offre payante.
+ * projet de plus 15 € par mois, sur n'importe quelle offre payante. Agence (30/11, pour les freelances qui refacturent à
+ * leurs clients) : 10 projets.
  *
  * Neuf dans vavi (lot 8). Remplace, pour vavi, les crédits de constructor-v13 (`lib/credits`), qui faisaient payer la
  * génération : vavi fait payer ce qui tourne après elle.
  */
 import type { Manifeste } from '@/lib/backend/app/manifeste';
 
-export const OFFRES_PAYANTES = ['site', 'boutique', 'pro'] as const;
+export const OFFRES_PAYANTES = ['site', 'boutique', 'pro', 'agence'] as const;
 export type Offre = (typeof OFFRES_PAYANTES)[number];
 
 export interface DefinitionDUneOffre {
@@ -27,6 +28,7 @@ export const OFFRES: Readonly<Record<Offre, DefinitionDUneOffre>> = {
   site: { centimes: 1900, projets: 1, natures: ['site', 'document'], nom: { fr: 'Site', en: 'Site' } },
   boutique: { centimes: 4900, projets: 1, natures: null, nom: { fr: 'Boutique ou app', en: 'Shop or app' } },
   pro: { centimes: 12900, projets: 5, natures: null, nom: { fr: 'Pro', en: 'Pro' } },
+  agence: { centimes: 14900, projets: 10, natures: null, nom: { fr: 'Agence', en: 'Agency' } },
 };
 export const CENTIMES_D_UN_PROJET_EN_PLUS = 1500;
 export const PROJETS_EN_PLUS_AU_PLUS = 50;
@@ -116,9 +118,9 @@ export function lePeutPublier(e: EtatDeLAbonnement, nature: Manifeste['nature'] 
 }
 
 /** La grille en vigueur, en centimes par mois : celle du code, sauf le prix que l'administrateur a changé (pour les abonnements à venir). */
-export interface Grille { readonly site: number; readonly boutique: number; readonly pro: number; readonly enPlus: number }
-export const GRILLE_DU_CODE: Grille = { site: OFFRES.site.centimes, boutique: OFFRES.boutique.centimes, pro: OFFRES.pro.centimes, enPlus: CENTIMES_D_UN_PROJET_EN_PLUS };
-export const CLES_DE_LA_GRILLE = ['site', 'boutique', 'pro', 'enPlus'] as const;
+export interface Grille { readonly site: number; readonly boutique: number; readonly pro: number; readonly agence: number; readonly enPlus: number }
+export const GRILLE_DU_CODE: Grille = { site: OFFRES.site.centimes, boutique: OFFRES.boutique.centimes, pro: OFFRES.pro.centimes, agence: OFFRES.agence.centimes, enPlus: CENTIMES_D_UN_PROJET_EN_PLUS };
+export const CLES_DE_LA_GRILLE = ['site', 'boutique', 'pro', 'agence', 'enPlus'] as const;
 export const PRIX_AU_PLUS_CENTIMES = 1_000_000;
 export const estUnPrix = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= PRIX_AU_PLUS_CENTIMES;
 

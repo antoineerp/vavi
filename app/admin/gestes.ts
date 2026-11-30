@@ -17,7 +17,7 @@ export async function retirerUnOffert(f: FormData) {
 }
 export async function changerLaGrille(f: FormData) {
   const { d } = await lAdministrateur();
-  revenir(await changerLesPrix(d, { site: champ(f, 'site'), boutique: champ(f, 'boutique'), pro: champ(f, 'pro'), enPlus: champ(f, 'enPlus') }));
+  revenir(await changerLesPrix(d, { site: champ(f, 'site'), boutique: champ(f, 'boutique'), pro: champ(f, 'pro'), agence: champ(f, 'agence'), enPlus: champ(f, 'enPlus') }));
 }
 export async function reduire(f: FormData) {
   const { d } = await lAdministrateur();

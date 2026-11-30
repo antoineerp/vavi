@@ -1,0 +1,55 @@
+/**
+ * Inviter son client dans un projet (Antoine, 30/11 : des freelances qui livrent un site) : la migration est celle que sa
+ * source écrit ; l'adresse se lit en minuscules ou se refuse ; sur un PostgreSQL réel, la plateforme seule lit et écrit les
+ * invités, une adresse mal formée est refusée par la base, le projet effacé emporte ses invités, et le navigateur n'y
+ * touche pas.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CHEMIN_DE_LA_MIGRATION_DES_INVITES, lAdresseDeLInvite, laMigrationDesInvites } from '@/lib/projets/les-invites';
+import { laMigrationDesProjets, laMigrationDeLaMiseEnLigne } from '@/lib/projets/le-sql-des-projets';
+import { laMigrationDeLaCorbeille } from '@/lib/projets/la-corbeille';
+import { demarrer, POSTGRES_PRESENT, type UnPostgres } from '../aides/un-postgres';
+
+const MOI = 'aaaaaaaa-0000-4000-8000-00000000000a';
+const CLIENT = 'cccccccc-0000-4000-8000-00000000000c';
+const P = '11111111-2222-4333-8444-555555555555';
+
+describe('les invités d’un projet', () => {
+  it('leur migration est exactement celle que sa source écrit (sinon : npx tsx scripts/ecrire-la-migration-du-socle.ts)', () => {
+    expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_INVITES), 'utf8')).toBe(laMigrationDesInvites());
+  });
+  it('une adresse se lit en minuscules, sans espaces ; ce qui n’en est pas une est refusé', () => {
+    expect(lAdresseDeLInvite('  Claire@Boulangerie.FR ')).toBe('claire@boulangerie.fr');
+    for (const x of ['', 'claire', 'claire@', '@b.fr', 'a b@c.fr', null, `${'a'.repeat(250)}@b.fr`]) expect(lAdresseDeLInvite(x)).toBeNull();
+  });
+});
+
+describe.runIf(POSTGRES_PRESENT)('les invités, sur un PostgreSQL réel', () => {
+  let pg: UnPostgres;
+  beforeAll(() => {
+    pg = demarrer('vavi-les-invites', 55880);
+    pg.admin(`insert into auth.users (id, email, email_confirmed_at) values ('${MOI}', 'moi@a.fr', now()), ('${CLIENT}', 'claire@boulangerie.fr', now());`);
+    pg.admin(laMigrationDesProjets()); pg.admin(laMigrationDeLaMiseEnLigne()); pg.admin(laMigrationDeLaCorbeille());
+    pg.admin(laMigrationDesInvites()); pg.admin(laMigrationDesInvites()); // rejouée sans dommage
+    pg.service(`insert into public.vavi_projets (id, proprietaire, nom) values ('${P}', '${MOI}', 'La boulangerie');`);
+  }, 90_000);
+  afterAll(() => pg?.arreter());
+  it('la plateforme invite et lit ; la base refuse une adresse mal formée ou en majuscules', () => {
+    expect(pg.service(`insert into public.vavi_invites (projet, courriel) values ('${P}', 'claire@boulangerie.fr');`).ok).toBe(true);
+    expect(pg.service(`select courriel from public.vavi_invites where projet = '${P}';`).sortie.trim()).toBe('claire@boulangerie.fr');
+    expect(pg.service(`insert into public.vavi_invites (projet, courriel) values ('${P}', 'Claire@B.fr');`).ok).toBe(false);
+    expect(pg.service(`insert into public.vavi_invites (projet, courriel) values ('${P}', 'pas une adresse');`).ok).toBe(false);
+  });
+  it('ni l’invitée ni le propriétaire, depuis le navigateur, ne lisent ni n’écrivent la table', () => {
+    for (const qui of [CLIENT, MOI, null]) {
+      expect(pg.comme(qui, `select count(*) from public.vavi_invites;`).ok).toBe(false);
+      expect(pg.comme(qui, `insert into public.vavi_invites (projet, courriel) values ('${P}', 'x@y.fr');`).ok).toBe(false);
+    }
+  });
+  it('le projet effacé emporte ses invités', () => {
+    pg.service(`delete from public.vavi_projets where id = '${P}';`);
+    expect(pg.service(`select count(*) from public.vavi_invites;`).sortie.trim()).toBe('0');
+  });
+});

@@ -20,8 +20,10 @@ const MOTS = {
   en: { projets: 'My projects', compte: 'My account', commencer: 'Connect Claude', deconnexion: 'Sign out', admin: 'Administration', menu: 'Account menu', console: 'Console', vosProjets: 'Your projects' },
 } as const;
 
-export function BarreDuCompte({ langue, courriel, ici, projets, projetOuvert, children }: {
+export function BarreDuCompte({ langue, courriel, ici, projets, projetOuvert, children, marque }: {
   readonly langue: 'fr' | 'en'; readonly courriel: string; readonly ici: Ici;
+  /** La marque de l'agence qui a invité ce compte (`lib/projets/la-marque.ts`, 30/11) : à la place de vavi. */
+  readonly marque?: string | null;
   readonly projets?: readonly ProjetDuMenu[]; readonly projetOuvert?: string; readonly children?: ReactNode;
 }) {
   const m = MOTS[langue];
@@ -32,7 +34,8 @@ export function BarreDuCompte({ langue, courriel, ici, projets, projetOuvert, ch
   );
   return (
     <aside className="colonne">
-      <Link href="/projets" className="marque" aria-label="vavi"><LogoVavi taille={28} /> vavi <span className="marque-console">{m.console}</span></Link>
+      {marque ? <Link href="/projets" className="marque" aria-label={marque}>{marque}</Link>
+        : <Link href="/projets" className="marque" aria-label="vavi"><LogoVavi taille={28} /> vavi <span className="marque-console">{m.console}</span></Link>}
       <nav className="colonne-menu" aria-label={m.menu}>
         {lien('/projets', 'projets', 'projets')}
         {lien('/abonnement', 'compte', 'compte')}

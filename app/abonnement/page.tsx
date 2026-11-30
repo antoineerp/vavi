@@ -18,7 +18,8 @@ import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lesAbonnementsReels, PAGE_DE_L_ABONNEMENT } from '@/app/_partage/les-abonnements-reels';
 import { completerLAbonnement, lEtatDuCompte, lesFacturesDuCompte, lireLeRetourDuPaiement } from '@/lib/abonnements/l-abonnement';
 import { GRILLE_DU_CODE, OFFRES, OFFRES_PAYANTES } from '@/lib/abonnements/les-offres';
-import { choisir, ouvrirLePortail, resilierALaFin } from './gestes';
+import { choisir, nommerLaMarque, ouvrirLePortail, resilierALaFin } from './gestes';
+import { LONGUEUR_D_UNE_MARQUE, laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,7 @@ const MOTS = {
     statuts: { paid: 'Payée', open: 'À régler', void: 'Annulée', uncollectible: 'Impayée', draft: 'En préparation' } as Record<string, string>, telecharger: 'Télécharger (PDF)', voirFacture: 'Voir',
     portail: 'Changer de carte bancaire', portailExplication: 'Votre carte et vos coordonnées de facturation se gèrent chez Stripe ; vavi ne voit jamais votre carte.',
     offres: 'Les offres', actuelle: 'Votre offre', offert: 'offerte', pour: 'Pour', ajouterDesPlaces: 'Besoin de plus de places ?',
-    pourQui: { site: '1 site vitrine en ligne', boutique: '1 boutique ou 1 app en ligne', pro: 'jusqu’à 5 sites, boutiques ou apps en ligne' } as Record<string, string> },
+    pourQui: { site: '1 site vitrine en ligne', boutique: '1 boutique ou 1 app en ligne', pro: 'jusqu’à 5 sites, boutiques ou apps en ligne', agence: 'les freelances et agences : 10 sites ou apps de vos clients' } as Record<string, string> },
   en: { sousTitre: 'Your offer, your sites online and your invoices.', essai: 'Free trial',
     etatEssai: 'You are on the free trial: your projects can be seen in preview, none is online. To put a site online, choose an offer.',
     etatActif: (o: string, n: number, k: number) => `${o} offer: ${n} site${n > 1 ? 's' : ''} online out of ${k} place${k > 1 ? 's' : ''}.`,
@@ -52,7 +53,7 @@ const MOTS = {
     statuts: { paid: 'Paid', open: 'To pay', void: 'Void', uncollectible: 'Unpaid', draft: 'Draft' } as Record<string, string>, telecharger: 'Download (PDF)', voirFacture: 'View',
     portail: 'Change bank card', portailExplication: 'Your card and billing details are managed at Stripe; vavi never sees your card.',
     offres: 'Offers', actuelle: 'Your offer', offert: 'offered', pour: 'For', ajouterDesPlaces: 'Need more places?',
-    pourQui: { site: '1 showcase site online', boutique: '1 shop or 1 app online', pro: 'up to 5 sites, shops or apps online' } as Record<string, string> },
+    pourQui: { site: '1 showcase site online', boutique: '1 shop or 1 app online', pro: 'up to 5 sites, shops or apps online', agence: 'freelancers and agencies: 10 sites or apps of your clients' } as Record<string, string> },
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -69,6 +70,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   await completerLAbonnement(d, c.compte).catch(() => undefined);
   const [e, g, a, f, l] = await Promise.all([lEtatDuCompte(d, c.compte), d.laGrille(), d.lAbonnement(c.compte), lesFacturesDuCompte(d, c.compte), c.projets.lister(c.compte)]);
   const grille = g.lu ? g.valeur : GRILLE_DU_CODE;
+  // La marque blanche (30/11) : réglable dès l'offre Agence en cours.
+  const agence = e.lu && laMarqueSeMontre(e.valeur);
+  const marque = agence ? await laMarque(c.base, c.compte) : null;
   const locale = c.langue === 'fr' ? 'fr-FR' : 'en-GB';
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { dateStyle: 'long' }) : '—');
   const euros = (centimes: number, devise = 'EUR') => new Intl.NumberFormat(locale, { style: 'currency', currency: devise, maximumFractionDigits: centimes % 100 ? 2 : 0 }).format(centimes / 100);
@@ -166,6 +170,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </form>
           )}
         </div>
+
+        {agence && (
+          <div className="carte" id="marque">
+            <h2>{c.langue === 'fr' ? 'Votre nom dans la console de vos clients' : 'Your name in your clients’ console'}</h2>
+            <p className="attenue">{c.langue === 'fr'
+              ? 'Les clients que vous invitez dans un projet voient ce nom à la place de vavi, dans la console et dans le courriel d’invitation. Laissez vide pour garder vavi.'
+              : 'The clients you invite into a project see this name instead of vavi, in the console and in the invitation e-mail. Leave empty to keep vavi.'}</p>
+            {q.fait === 'marque' && <p role="status">{c.langue === 'fr' ? 'Enregistré.' : 'Saved.'}</p>}
+            {q.erreur === 'marque' && <p role="alert">{c.langue === 'fr' ? `Un nom de ${LONGUEUR_D_UNE_MARQUE} caractères au plus, sans < ni >.` : `A name of ${LONGUEUR_D_UNE_MARQUE} characters at most, without < or >.`}</p>}
+            <form action={nommerLaMarque} className="ligne" autoComplete="off">
+              <input name="marque" maxLength={LONGUEUR_D_UNE_MARQUE} defaultValue={marque?.lu ? marque.valeur ?? '' : ''} placeholder={c.langue === 'fr' ? 'Studio Martin' : 'Martin Studio'} aria-label={c.langue === 'fr' ? 'Nom de votre agence' : 'Your agency’s name'} style={{ flex: 1 }} />
+              <button type="submit">{c.langue === 'fr' ? 'Enregistrer' : 'Save'}</button>
+            </form>
+          </div>
+        )}
 
         <h2 className="titre-de-section" id="offres">{m.offres}</h2>
         <ul className="tuiles offres">
