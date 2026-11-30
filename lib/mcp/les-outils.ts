@@ -230,6 +230,12 @@ export const DEFINITIONS_DE_LA_VUE = {
     description: 'Reserved to the Publish button of the vavi view, clicked by the person. Do not call it: only the person puts a site online.',
     geste: (c, a) => v.mettreEnLigneDepuisLaVue(c, a),
   }),
+  vavi_revenir: def({
+    title: 'Go back to a version, clicked by the person (vavi view only)', lecture: false, destructeur: true, _meta: META_DE_LA_VUE_SEULE,
+    entree: z.object({ project: projet, geste: jetonDeLaVue, version: z.number().int().min(1).describe('The version to go back to.') }),
+    description: 'Reserved to the Go back button of the vavi view, clicked by the person. Do not call it: use `rollback`.',
+    geste: (c, a) => v.revenirDepuisLaVue(c, a),
+  }),
 };
 const TOUTES: Readonly<Record<string, DefinitionEffacee>> = { ...DEFINITIONS, ...DEFINITIONS_DE_LA_VUE };
 

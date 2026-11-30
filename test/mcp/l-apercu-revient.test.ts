@@ -25,12 +25,14 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('l’aperçu de la fiche',
       // Comme le routeur de l'app (react-router) : history.replaceState au chargement, puis la page écrite.
       const app = '<!doctype html><html><body><main id="m"></main><script>history.replaceState({ idx: 0 }, \'\');document.getElementById(\'m\').textContent=\'Choisissez vos dates.\';</script></body></html>';
       const repondre = () => p.evaluate(`(() => {
-        const fiche = { ok: true, id: 'p1', project: 'p1', name: 'Parc', state: 'a_publier', building: false, versions: [], preview_fingerprint: 'e1', app_html: ${JSON.stringify(app)},
+        const fiche = { ok: true, id: 'p1', project: 'p1', name: 'Parc', state: 'a_publier', building: false, version: 3, versions: [{ version: 3, why: 'le menu' }, { version: 2, why: 'la page contact' }], preview_fingerprint: 'e1', app_html: ${JSON.stringify(app)},
           buttons: [{ do: 'publish', label: { fr: 'Publier', en: 'Publish' } }] };
         for (const x of window.__envoyes.splice(0)) {
           if (x.id == null) continue;
+          if (x.method === 'tools/call') (window.__appels = window.__appels || []).push(x.params);
           const connue = x.method === 'tools/call' && x.params.arguments.known === 'e1';
           const result = x.method === 'ui/initialize' ? { hostContext: { availableDisplayModes: ['inline'], displayMode: 'inline' } }
+            : x.method === 'tools/call' && x.params.name === 'vavi_revenir' ? { structuredContent: { ok: true, restored: 2, preview: 'designe', fiche } }
             : x.method === 'tools/call' ? { structuredContent: connue ? { ...fiche, app_html: null, app_html_unchanged: true } : fiche } : {};
           window.postMessage({ jsonrpc: '2.0', id: x.id, result }, '*');
         }
@@ -52,6 +54,18 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('l’aperçu de la fiche',
       await p.evaluate(`[...document.getElementById('vavi-barre').shadowRoot.querySelectorAll('button')].find((b) => /Rafraîchir|Refresh/.test(b.textContent)).click()`);
       await servir(4);
       expect(await texte()).toBe('Choisissez vos dates.');
+      // « Revenir en arrière » (30/11) : les versions passées, deux clics, puis l'outil de la vue avec son jeton.
+      const cliquer = (motif: string) => p.evaluate(`[...document.getElementById('vavi-barre').shadowRoot.querySelectorAll('button')].find((b) => new RegExp(${JSON.stringify(motif)}).test(b.textContent)).click()`);
+      const barre = () => p.evaluate<string>(`document.getElementById('vavi-barre').shadowRoot.textContent`);
+      await cliquer('Revenir en arrière|Go back'); await p.waitForTimeout(50);
+      expect(await barre()).toContain('Version 2 · la page contact');
+      expect(await barre()).not.toContain('Version 3');
+      await cliquer('^Version 2'); await p.waitForTimeout(50);
+      expect(await barre()).toMatch(/Confirmer : revenir à la version 2|Confirm: go back to version 2/);
+      expect(await p.evaluate<unknown[]>(`(window.__appels || []).filter((a) => a.name === 'vavi_revenir')`)).toEqual([]);
+      await cliquer('Confirm'); await servir(3);
+      expect(await p.evaluate<unknown[]>(`(window.__appels || []).filter((a) => a.name === 'vavi_revenir')`)).toEqual([{ name: 'vavi_revenir', arguments: { project: 'p1', geste: 'j', version: 2 } }]);
+      expect(await barre()).toMatch(/Revenu à la version 2|Back to version 2/);
     } finally { await n.close(); }
   }, 30_000);
 });

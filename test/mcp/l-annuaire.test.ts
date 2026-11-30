@@ -8,7 +8,7 @@ import { lienDInstallation } from '@/lib/mcp/l-adresse';
 
 const LECTURE = new Set(['list_projects', 'get_project_state', 'read_files', 'history', 'get_design_guide', 'try_journey', 'vavi_fiche_du_projet']);
 /** Ce qui écrase ou retire ce qui existait : fichiers, déclaration des données, secret, version, site en ligne. */
-const DESTRUCTEURS = new Set(['apply_changes', 'configure_backend', 'set_secret', 'rollback', 'abandonner_chantier', 'vavi_mettre_en_ligne']);
+const DESTRUCTEURS = new Set(['apply_changes', 'configure_backend', 'set_secret', 'rollback', 'abandonner_chantier', 'vavi_mettre_en_ligne', 'vavi_revenir']);
 
 describe('l’annuaire des connecteurs', () => {
   it('chaque outil a un titre et ses annotations : lecture seule, ou destructeur s’il écrase', () => {

@@ -10,6 +10,7 @@
 import { lEtatDeLaMiseEnLigne, mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
 import { lAdresseDeLApp } from '@/lib/publication/les-adresses-des-apps';
 import { refuser } from '@/lib/consignes';
+import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
 import { lireUnJetonDeVue } from './les-jetons';
 import type { Contexte, Rendu } from './les-gestes';
 
@@ -56,6 +57,25 @@ export async function mettreEnLigneDepuisLaVue(c: Contexte, a: { project: string
   console.log(`[vue] ${a.project.slice(0, 8)} mis en ligne depuis Claude (${r.empreinte.slice(0, 12)})`);
   const f = await laFiche(c, a.project);
   return 'refuse' in f ? f : { ok: true, published: true, fiche: f };
+}
+
+/**
+ * « REVENIR EN ARRIÈRE » DANS CLAUDE (Antoine, 30/11 : « je ne vois pas ce bouton dans l'aperçu ») : le même geste que
+ * « Revenir à cet état » de la console (`revenirDepuisLaConsole`), en une version nouvelle, rien de perdu ; l'aperçu
+ * désigné sur son build s'il a déjà été construit vert, sinon la fiche dit de demander à Claude de le construire.
+ * Cliqué par la personne seule : sous le jeton de la vue, comme « Publier ».
+ */
+export async function revenirDepuisLaVue(c: Contexte, a: { project: string; geste: string; version: number }): Promise<Rendu> {
+  if (!lireUnJetonDeVue(a.geste, c.compte)) return refuser('confirmation_requise', SANS_JETON);
+  const r = await revenirDepuisLaConsole({ compte: c.compte, projets: c.projets, base: c.base, magasin: c.magasin }, a.project, a.version);
+  if (!r.revenu) {
+    return r.pourquoi === 'panne' ? refuser('base_illisible', `The project database did not answer (${r.detail}).`)
+      : r.pourquoi === 'conflit' ? refuser('conflit', 'The project changed meanwhile: try again.', { fichiers: r.fichiers })
+        : refuser('chantier_requis', 'The work session was closed.');
+  }
+  console.log(`[vue] ${a.project.slice(0, 8)} revenu à la version ${a.version} depuis Claude (version ${r.version})`);
+  const f = await laFiche(c, a.project);
+  return 'refuse' in f ? f : { ok: true, restored: a.version, version: r.version, preview: r.apercu ?? 'a_construire', fiche: f };
 }
 
 /**

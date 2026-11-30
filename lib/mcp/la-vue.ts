@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = '0413bc488d';
+export const EMPREINTE_DE_LA_VUE = '9342818c3f';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -98,11 +98,11 @@ main{padding:12px 14px;display:grid;gap:10px}
   var T=fr?{attente:'Chargement de l’aperçu…',enLigne:'En ligne',aPublier:'Changements à publier',rien:'Pas encore d’aperçu',
     publierQ:'Confirmer la mise en ligne',publie:'C’est en ligne.',
     erreur:'Cela n’a pas marché :',sansApercu:'Demandez à Claude de construire l’aperçu.',
-    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',rafraichir:'Rafraîchir',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
+    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',rafraichir:'Rafraîchir',revenir:'Revenir en arrière',versionN:'Version',confirmer:'Confirmer : revenir à la version',revenu:'Revenu à la version',aConstruire:'Demandez à Claude de reconstruire l’aperçu.',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
   :{attente:'Loading the preview…',enLigne:'Online',aPublier:'Changes to publish',rien:'No preview yet',
     publierQ:'Confirm: put it online',publie:'It is online.',
     erreur:'That did not work:',sansApercu:'Ask Claude to build the preview.',
-    ordinateur:'Desktop view',telephone:'Phone view',rafraichir:'Refresh',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
+    ordinateur:'Desktop view',telephone:'Phone view',rafraichir:'Refresh',revenir:'Go back',versionN:'Version',confirmer:'Confirm: go back to version',revenu:'Back to version',aConstruire:'Ask Claude to build the preview again.',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
   document.getElementById('attente').textContent=T.attente;
   var n=0,attendus={};
   // Ce que l'hôte répond (modes, panneau), redit après chaque écriture de l'app : document.open efface la console du cadre.
@@ -114,7 +114,7 @@ main{padding:12px 14px;display:grid;gap:10px}
   function el(tag,attrs,enfants){var e=document.createElement(tag);for(var k in attrs||{}){if(k==='texte')e.textContent=attrs[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k]);}
     (enfants||[]).forEach(function(c){if(c)e.appendChild(c);});return e;}
   function outil(nom,args){return envoyer('tools/call',{name:nom,arguments:args}).then(function(r){var s=r&&r.structuredContent;if(!s||s.refuse)throw new Error((s&&s.fait)||'refus');return s;});}
-  var projet=null,entree=null,modes=[],ecrite=null,derniere=null,panneauRefuse=null;
+  var choix=false,aConfirmer=null,projet=null,entree=null,modes=[],ecrite=null,derniere=null,panneauRefuse=null;
   // L'APERÇU RESTE AFFICHÉ (Antoine, 25/11) : dès qu'il y a un aperçu, la vue devient l'app (son code chargé de vavi,
   // sa base jointe, sans cadre extérieur) ; les boutons tiennent dans une barre fixe au-dessus d'elle. document.open efface les
   // écouteurs de la fenêtre : celui des messages de l'hôte est reposé après chaque écriture. La barre vit dans une ombre
@@ -160,7 +160,7 @@ main{padding:12px 14px;display:grid;gap:10px}
   // toute la largeur, les autres en trois cases, l'icône au-dessus du mot.
   var STYLE=':host{all:initial}.barre{position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;flex-direction:column;gap:8px;padding:10px 12px;'
     +'font:14px/1.3 system-ui,-apple-system,sans-serif;background:#fff;color:#1c1c1c;border-bottom:1px solid #e3e3e3;box-shadow:0 2px 12px rgba(0,0,0,.07)}'
-    +'.rang{display:flex;align-items:flex-end;gap:8px}.groupe{display:flex;align-items:center;gap:8px;flex:none}'
+    +'.rang{display:flex;align-items:flex-end;gap:8px}.groupe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 1 auto}'
     +'.action{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}'
     +'.note{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;line-height:1.25;color:#9a3412}.note::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#f97316}'
     +'button{font:inherit;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;border:1.5px solid #d4d8de;background:#fff;color:#1c2430;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}'
@@ -171,6 +171,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     +'button.publier{padding:9px 18px;background:#f97316;border-color:#f97316;color:#fff;box-shadow:0 2px 10px rgba(249,115,22,.35)}button.publier:hover{background:#ea580c;border-color:#ea580c}'
     +'button.publier.sur{background:#c2410c;border-color:#c2410c}'
     +'button:disabled{opacity:.5;cursor:default}'
+    +'.versions{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto}.versions button{justify-content:flex-start;font-weight:500;white-space:normal;text-align:left}'
     +'.mot{font-weight:600}.alerte{font-weight:700;font-size:16px;color:#b42318}'
     +'.doux{color:#666}'
     +'@media (max-width:680px){.rang{flex-direction:column;align-items:stretch;gap:8px}.action{order:-1;margin-left:0;flex-direction:column;align-items:stretch;gap:6px}'
@@ -183,7 +184,7 @@ main{padding:12px 14px;display:grid;gap:10px}
     publier:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>',offre:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
     site:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',domaine:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     ordinateur:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',telephone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
-    rafraichir:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
+    rafraichir:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',revenir:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     console:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
   var estPublier=function(x){return x.do==='publish'||x.icon==='offre';};
   function bouton(x,t,clic,seule){var c=estPublier(x)?'publier':x.icon==='console'?'discret':x.main?(seule?'principal':'teinte'):'';
@@ -207,6 +208,8 @@ main{padding:12px 14px;display:grid;gap:10px}
     var seule=!(f.buttons||[]).some(estPublier);
     if(ecrite)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';peindre();laBarre(derniere);},seule));
     if(f.app_html)groupe.appendChild(bouton({icon:'rafraichir'},T.rafraichir,recharger,seule));
+    var passees=(f.versions||[]).filter(function(x){return x.version!==f.version;});
+    if(passees.length)groupe.appendChild(bouton({icon:'revenir'},T.revenir,function(){choix=!choix;aConfirmer=null;laBarre(derniere);},seule));
     (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';var ici=estPublier(x)?action:groupe;
       if(estPublier(x)&&x.note)action.appendChild(el('span',{class:'note',role:'note',texte:fr?x.note.fr:x.note.en}));
       if(x.do==='link'&&x.url)ici.appendChild(bouton(x,t,function(){lien(x.url);},seule));
@@ -217,6 +220,15 @@ main{padding:12px 14px;display:grid;gap:10px}
         y.disabled=true;outil('vavi_mettre_en_ligne',{project:f.id,geste:JETON})
           .then(function(r){garde={texte:T.publie,jusqua:Date.now()+120000};montrer(r.fiche,T.publie);}).catch(function(z){montrer(f,T.erreur+' '+z.message,true);});},seule));});
     if(groupe.childNodes.length)rang.appendChild(groupe);if(action.childNodes.length)rang.appendChild(action);b.appendChild(rang);
+    // REVENIR EN ARRIÈRE (Antoine, 30/11 : le bouton n'était que dans la console) : les dernières versions, deux clics,
+    // comme Publier ; le serveur rejoue « Revenir à cet état » de la console (une version nouvelle, rien de perdu).
+    if(choix&&passees.length){var l=el('div',{class:'versions'});passees.forEach(function(x){
+      var y=bouton({},aConfirmer===x.version?T.confirmer+' '+x.version:T.versionN+' '+x.version+(x.why?' · '+String(x.why).slice(0,90):''),function(){
+        if(aConfirmer!==x.version){aConfirmer=x.version;laBarre(derniere);return;}
+        y.disabled=true;outil('vavi_revenir',{project:f.id,geste:JETON,version:x.version})
+          .then(function(r){choix=false;aConfirmer=null;montrer(r.fiche,T.revenu+' '+x.version+(r.preview==='designe'?'.':'. '+T.aConstruire));})
+          .catch(function(z){aConfirmer=null;montrer(f,T.erreur+' '+z.message,true);});},seule);
+      if(aConfirmer===x.version)y.classList.add('teinte');l.appendChild(y);});b.appendChild(l);}
     // Ce que l'hôte a répondu à la demande du panneau, lisible sans la console du navigateur (26/11).
     if(panneauRefuse)b.appendChild(el('span',{class:'doux',texte:'Claude: '+panneauRefuse}));
     ombre.appendChild(b);
