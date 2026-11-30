@@ -110,8 +110,10 @@ describe('la vue dans Claude', () => {
     expect(script).toContain('if(f.app_html)ecrire(f.app_html)');
     expect(script).toContain('attachShadow');
     expect(script).toContain('position:fixed');
-    // L'écouteur des messages de l'hôte est reposé après chaque écriture (document.open l'efface).
-    expect(script).toMatch(/document\.close\(\);\s*window\.removeEventListener\('message',recevoir\);window\.addEventListener\('message',recevoir\)/);
+    // Les écouteurs (messages de l'hôte, retour sur l'onglet) sont reposés après chaque écriture (document.open les efface).
+    expect(script).toMatch(/document\.close\(\);\s*ecouter\(\);/);
+    expect(script).toMatch(/function ecouter\(\)\{window\.removeEventListener\('message',recevoir\);window\.addEventListener\('message',recevoir\)/);
+    expect(script).toContain("document.addEventListener('visibilitychange',auRetour)");
     expect(script).not.toMatch(/Dernières versions|Messages reçus|Essayer l’app ici/);
   });
 
