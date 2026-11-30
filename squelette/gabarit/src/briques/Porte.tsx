@@ -61,7 +61,10 @@ export function Porte() {
   const changer = (m: Mode) => { setMessage(null); setMode(m); };
   const action = mode === 'entrer' ? L.seConnecter : mode === 'oublie' ? L.envoyerLeLien : L.creerUnCompte;
 
-  const inscription = lesVisiteursOntUnCompte(APP.roles) || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
+  const visiteurs = lesVisiteursOntUnCompte(APP.roles);
+  // Sans comptes de visiteurs, seule une personne invitée crée le sien ici (son rôle l'attend sur ce courriel) : la porte
+  // le lui dit, au lieu d'offrir l'inscription à tous (Antoine, 30/11 : une app privée proposait « Créer un compte »).
+  const inscription = visiteurs || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
 
   return (
     <div data-cadre="porte" className="mx-auto grid w-full max-w-md gap-8 px-6 py-16">
@@ -89,7 +92,7 @@ export function Porte() {
         <Button type="submit" disabled={envoi} className="w-full">{envoi ? L.unInstant : action}</Button>
         {inscription || mode !== 'entrer' ? (
           <p className="text-sm">
-            {mode === 'entrer' ? L.pasEncoreDeCompte : L.dejaUnCompte}{' '}
+            {mode === 'entrer' ? (visiteurs ? L.pasEncoreDeCompte : L.invite) : L.dejaUnCompte}{' '}
             <button type="button" className="underline" onClick={() => changer(mode === 'entrer' ? 'inscrire' : 'entrer')}>
               {mode === 'entrer' ? L.creerUnCompte : L.seConnecter}
             </button>

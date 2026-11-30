@@ -43,7 +43,7 @@ export function ParEtat<T extends TableAvecCycle>({ table, lignes, vers, detail 
                 const nom = nomDeLaLigne(table, x);
                 const plus = detail?.(l) ?? null;
                 return (
-                  <li key={x.id} className="space-y-2 rounded-lg border border-border bg-card p-3 shadow-sm">
+                  <li key={x.id} className="space-y-2 rounded-lg border border-border/60 bg-card p-3">
                     {vers ? <Link to={vers(x.id)} className="block text-sm font-medium underline-offset-4 hover:underline">{nom}</Link>
                       : <p className="text-sm font-medium">{nom}</p>}
                     {plus ? <p className="text-xs text-muted-foreground">{plus}</p> : null}
