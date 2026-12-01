@@ -9,7 +9,7 @@
  * Neuf dans vavi (lot 8, demande d'Antoine du 24/11).
  */
 import type { AppelStripe } from '@/lib/vente/stripe';
-import { CLES_DE_LA_GRILLE, PRIX_AU_PLUS_CENTIMES, PROJETS_EN_PLUS_AU_PLUS, estUneOffre, estUnNombreDeMois, estUnPourcent, type Grille, type Offert } from '@/lib/abonnements/les-offres';
+import { CLES_DE_LA_GRILLE, JUSQU_AU_SANS_LIMITE, PRIX_AU_PLUS_CENTIMES, PROJETS_EN_PLUS_AU_PLUS, estUneOffre, estUnNombreDeMois, estUnPourcent, type Grille, type Offert } from '@/lib/abonnements/les-offres';
 import { appliquerUnCoupon, creerUnCoupon } from '@/lib/abonnements/stripe-billing';
 
 type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
@@ -50,8 +50,16 @@ async function leCompte(d: DependancesDeLAdministration, v: unknown): Promise<st
   return typeof v === 'string' && UUID.test(v) && (await d.existe(v)) ? v : null;
 }
 
-export async function offrir(d: DependancesDeLAdministration, f: { compte: unknown; offre: unknown; enPlus: unknown; mois: unknown; motif: unknown }): Promise<Fait> {
+export async function offrir(d: DependancesDeLAdministration, f: { compte: unknown; offre: unknown; enPlus: unknown; mois: unknown; motif: unknown; sansLimite?: unknown }): Promise<Fait> {
   const compte = await leCompte(d, f.compte);
+  if (f.sansLimite === 'oui' || f.sansLimite === true) {
+    if (!compte) return { fait: false, pourquoi: 'compte inconnu' };
+    const motif = texte(f.motif, 200);
+    const refus = await d.poserLOffert(compte, { offre: 'agence', projetsEnPlus: 0, jusquAu: JUSQU_AU_SANS_LIMITE, motif });
+    if (refus) return { fait: false, pourquoi: refus };
+    await d.noter('offrir', compte, { offre: 'agence', sans_limite: true, motif });
+    return { fait: true, dit: 'offert sans limite : projets en ligne illimités, sans fin' };
+  }
   const enPlus = f.enPlus === '' || f.enPlus === undefined ? 0 : entier(f.enPlus);
   const mois = entier(f.mois);
   if (!compte) return { fait: false, pourquoi: 'compte inconnu' };
