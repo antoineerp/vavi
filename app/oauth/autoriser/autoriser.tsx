@@ -1,6 +1,6 @@
 'use client';
 /**
- * /oauth/autoriser (la partie dans le navigateur) — LA PAGE « AUTORISER CLAUDE » : la personne se connecte à vavi (lien par courriel), puis autorise
+ * /oauth/autoriser (la partie dans le navigateur) — LA PAGE « AUTORISER CLAUDE » : la personne se connecte à vavi (Google, ou code par courriel), puis autorise
  * Claude à construire sur ses projets. La décision est prise par le serveur (`/api/oauth/autoriser`) ; la page ne fait
  * que porter la demande de Claude.ai et la session de la personne.
  */
