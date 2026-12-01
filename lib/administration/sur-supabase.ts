@@ -71,6 +71,16 @@ export function administrationSurSupabase(base: Base, admin: string):
       if (r.error) return { lu: false, pourquoi: r.error.message };
       return { lu: true, valeur: ((r.data ?? []) as { compte: string; abonnement_stripe: string }[]).map((l) => ({ compte: l.compte, abonnement: l.abonnement_stripe })) };
     },
+    async leCourriel(compte) {
+      const r = await base.auth.admin.getUserById(compte);
+      return r.error ? null : r.data.user?.email ?? null;
+    },
+    async supprimerLeCompte(compte) {
+      const r = await base.rpc('vavi_admin_supprimer_un_compte', { p_compte: compte });
+      if (r.error) return { lu: false, pourquoi: r.error.message };
+      const projets = Number((r.data as { projets?: unknown } | null)?.projets);
+      return { lu: true, valeur: { projets: Number.isFinite(projets) ? projets : 0 } };
+    },
     async noter(geste, cible, detail) {
       const r = await base.from('vavi_gestes_admin').insert({ admin, geste, cible, detail });
       if (r.error) console.error(`[admin] le geste ${geste} n'est pas noté : ${r.error.message}`);

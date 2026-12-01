@@ -1,7 +1,7 @@
 /** /admin — la page de l'administrateur de vavi : d'abord le tableau de bord (`le-tableau-de-bord.tsx`), puis comptes, abonnements et revenus, projets, visites, ventes, services, journal ; et ses gestes. Les projets des comptes administrateurs (leurs essais) n'y figurent pas : ils restent dans « Mes projets ». */
 import type { Metadata } from 'next';
 import { lAdministrateur } from '@/app/_partage/l-administration-reelle';
-import { estAdministrateur, leTableau, lesTableauxDeBord, lEtatDesServices, VARIABLE_DES_ADMINISTRATEURS, type LeTableauBrut } from '@/lib/administration/le-tableau';
+import { estAdministrateur, leTableau, lesTableauxDeBord, lEtatDesServices, sansLesAdministrateurs, VARIABLE_DES_ADMINISTRATEURS } from '@/lib/administration/le-tableau';
 import { lActivite } from '@/lib/administration/l-activite';
 import { lesTentatives } from '@/lib/administration/les-tentatives-du-connecteur';
 import { TableauDeBord } from './le-tableau-de-bord';
@@ -9,7 +9,7 @@ import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { enClair, lePremierSite } from '@/lib/administration/le-premier-site';
 import { OFFRES, OFFRES_PAYANTES, lesProjetsDits, type EtatDeLAbonnement } from '@/lib/abonnements/les-offres';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
-import { changerLaGrille, offrirUnAbonnement, reduire, retirerLaReduction, retirerUnOffert } from './gestes';
+import { changerLaGrille, offrirUnAbonnement, reduire, retirerLaReduction, retirerUnOffert, supprimerLeCompte } from './gestes';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Administration — vavi', robots: { index: false, follow: false } };
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // Les comptes administrateurs (leurs projets d'essai) : hors de cette page, qui ne parle que des clients.
   const admins = new Set(comptesLus.lu ? comptesLus.valeur.filter((c) => estAdministrateur(process.env[VARIABLE_DES_ADMINISTRATEURS], { id: c.id, courriel: c.courriel, confirme: true })).map((c) => c.id) : []);
   const masques = lu.lu ? lu.valeur.projets.filter((p) => admins.has(p.proprietaire)).length : 0;
-  const brut = lu.lu ? { lu: true as const, valeur: { ...lu.valeur, projets: lu.valeur.projets.filter((p) => !admins.has(p.proprietaire)) } satisfies LeTableauBrut } : lu;
+  const brut = lu.lu ? { lu: true as const, valeur: sansLesAdministrateurs(lu.valeur, admins) } : lu;
   const comptes = comptesLus.lu ? { lu: true as const, valeur: comptesLus.valeur.filter((c) => !admins.has(c.id)) } : comptesLus;
   const tentatives = tentativesLues.lu && comptesLus.lu ? lesTentatives(tentativesLues.valeur, comptesLus.valeur, admins, debut.slice(0, 10)) : null;
   const services = lEtatDesServices(process.env);
@@ -80,6 +80,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <thead><tr><th>Compte</th><th>Créé</th><th>Dernière connexion</th><th>Projets (en ligne)</th><th>Abonnement</th><th>Facturé / mois</th></tr></thead>
         <tbody>{t.comptes.map((c) => <tr key={c.id}><td>{c.courriel ?? c.id}</td><td>{date(c.creeLe)}</td><td>{date(c.derniereConnexion)}</td><td>{c.projets} ({c.enLigne})</td><td>{lEtat(c.etat)}</td><td>{euros(c.montant)}</td></tr>)}</tbody>
       </table></div>
+
+      <h2>Supprimer un compte</h2>
+      <form action={supprimerLeCompte} className="carte formulaire-admin">
+        <label>Compte<select name="compte" required>{t.comptes.map((c) => <option key={c.id} value={c.id}>{c.courriel ?? c.id} · {c.projets} projet(s){c.enLigne ? `, ${c.enLigne} en ligne` : ''}</option>)}</select></label>
+        <label>Retape son adresse pour confirmer<input name="confirmation" required autoComplete="off" spellCheck={false} placeholder="client@exemple.fr" /></label>
+        <label><input type="checkbox" name="compris" value="oui" required /> Je comprends : son compte, ses projets, leurs données et leurs sites en ligne sont effacés tout de suite, sans corbeille ni retour possible.</label>
+        <button type="submit" className="danger">Supprimer pour de bon</button>
+      </form>
+      <p className="attenue">Refusé tant que son abonnement Stripe court (résilie-le d’abord dans Stripe). Un compte administrateur ne se supprime pas ici. Le geste est noté au journal.</p>
 
       <h2>Le temps jusqu’au premier site</h2>
       {premier.lu ? (() => {
@@ -156,8 +165,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       <h2>Journal</h2>
       <div className="carte">
-        <p className="attenue">Builds en échec ({JOURS} j) : {t.buildsEnEchec.length || 'aucun'} (chaque essai compte : Claude corrige puis rebâtit)</p>
-        {t.buildsEnEchec.length > 0 && <ul className="liste">{t.buildsEnEchec.map((b, i) => <li key={i}><span>{t.projets.find((p) => p.id === b.projet)?.nom ?? `Projet supprimé depuis (${b.projet.slice(0, 8)})`}</span><span className="attenue">{new Date(b.le).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' })} · {b.ecarts} erreur(s)</span></li>)}</ul>}
+        <p className="attenue">Builds en échec ({JOURS} j) : {t.buildsEnEchec.length || 'aucun'} (chaque essai compte : Claude corrige puis rebâtit ; sans les essais des administrateurs)</p>
+        {t.buildsEnEchec.length > 0 && <ul className="liste">{t.buildsEnEchec.map((b, i) => <li key={i}><span>{t.projets.find((p) => p.id === b.projet)?.nom ?? `Projet effacé (${b.projet.slice(0, 8)})`}</span><span className="attenue">{new Date(b.le).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' })} · {b.ecarts} erreur(s)</span>{b.erreur && <code className="attenue" style={{ flexBasis: '100%', fontSize: '0.85em', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{b.erreur}</code>}</li>)}</ul>}
         <p className="attenue">Tes derniers gestes : {t.gestes.length ? '' : 'aucun'}</p>
         {t.gestes.length > 0 && <ul className="liste">{t.gestes.map((g, i) => <li key={i}><span>{g.geste.replace(/_/g, ' ')}{g.cible ? ` · ${courriel.get(g.cible) ?? g.cible}` : ''}</span><span className="attenue">{new Date(g.le).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}</span></li>)}</ul>}
       </div>

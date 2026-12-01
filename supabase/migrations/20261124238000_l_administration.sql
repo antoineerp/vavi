@@ -37,12 +37,49 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
     'ventes', (SELECT coalesce(jsonb_agg(jsonb_build_object('schema', s.schema_de_l_app, 'devise', s.devise, 'nombre', s.nombre, 'centimes', s.centimes, 'recentes', s.recentes)), '[]'::jsonb)
       FROM (SELECT v.schema_de_l_app, v.devise, count(*) AS nombre, sum(v.montant_centimes) AS centimes, count(*) FILTER (WHERE v.confirmee_le >= p_depuis) AS recentes
         FROM public.vavi_ventes_confirmees v GROUP BY v.schema_de_l_app, v.devise) s),
-    'builds_en_echec', (SELECT coalesce(jsonb_agg(jsonb_build_object('projet', b.projet, 'le', b.cree_le, 'ecarts', jsonb_array_length(b.ecarts)) ORDER BY b.cree_le DESC), '[]'::jsonb)
-      FROM (SELECT * FROM public.vavi_builds WHERE NOT vert AND cree_le >= p_depuis ORDER BY cree_le DESC LIMIT 30) b),
+    'builds_en_echec', (SELECT coalesce(jsonb_agg(jsonb_build_object('projet', b.projet, 'le', b.cree_le, 'ecarts', jsonb_array_length(b.ecarts),
+        'premiere', CASE WHEN jsonb_typeof(b.ecarts) = 'array' THEN b.ecarts->0 END) ORDER BY b.cree_le DESC), '[]'::jsonb)
+      FROM (SELECT * FROM public.vavi_builds WHERE NOT vert AND cree_le >= p_depuis ORDER BY cree_le DESC LIMIT 100) b),
     'gestes', (SELECT coalesce(jsonb_agg(jsonb_build_object('geste', g.geste, 'cible', g.cible, 'detail', g.detail, 'le', g.le) ORDER BY g.le DESC), '[]'::jsonb)
       FROM (SELECT * FROM public.vavi_gestes_admin ORDER BY le DESC LIMIT 30) g)
   );
 $$;
 REVOKE ALL ON FUNCTION public.vavi_admin_le_tableau(TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vavi_admin_le_tableau(TIMESTAMPTZ) TO service_role;
+
+-- SUPPRIMER UN COMPTE DE VAVI (Antoine, 01/12) : ses projets (le schéma de données de chacun), puis le compte, et en
+-- cascade tout ce qui le référence (fichiers, versions, builds, abonnement noté, domaines…). Une seule transaction : un
+-- refus de la base n'efface rien. Un compte né dans une app (un visiteur d'un site) n'est pas à vavi : son app l'efface.
+CREATE OR REPLACE FUNCTION public.vavi_admin_supprimer_un_compte(p_compte UUID)
+RETURNS JSONB
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  p RECORD;
+  n INTEGER := 0;
+  v_d_une_app BOOLEAN := false;
+BEGIN
+  IF p_compte IS NULL OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_compte) THEN
+    RAISE EXCEPTION 'compte inconnu' USING ERRCODE = 'P0002';
+  END IF;
+  IF to_regclass('public.origine_des_comptes') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.origine_des_comptes o WHERE o.compte = $1 AND o.origine <> ''plateforme'')' INTO v_d_une_app USING p_compte;
+  END IF;
+  IF NOT v_d_une_app AND to_regclass('public.vavi_comptes_d_app') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.vavi_comptes_d_app c WHERE c.id = $1)' INTO v_d_une_app USING p_compte;
+  END IF;
+  IF v_d_une_app THEN
+    RAISE EXCEPTION 'c''est le compte d''un visiteur d''une app : il s''efface depuis cette app' USING ERRCODE = '22023';
+  END IF;
+  FOR p IN SELECT id FROM public.vavi_projets WHERE proprietaire = p_compte LOOP
+    EXECUTE format('DROP SCHEMA IF EXISTS %I CASCADE', 'app_' || replace(left(p.id::text, 20), '-', '_'));
+    n := n + 1;
+  END LOOP;
+  IF to_regclass('public.origine_des_comptes') IS NOT NULL THEN
+    EXECUTE 'DELETE FROM public.origine_des_comptes WHERE compte = $1' USING p_compte;
+  END IF;
+  DELETE FROM auth.users WHERE id = p_compte;
+  RETURN jsonb_build_object('projets', n);
+END $$;
+REVOKE ALL ON FUNCTION public.vavi_admin_supprimer_un_compte(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vavi_admin_supprimer_un_compte(UUID) TO service_role;
 NOTIFY pgrst, 'reload schema';
