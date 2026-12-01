@@ -15,6 +15,16 @@ export function lEtat(p: Projet): EtatDuProjet {
   return p.apercuEmpreinte !== null ? 'apercu' : 'vide';
 }
 
+/** Les onglets de « Vos projets » (Antoine, 01/12) : publié ⟺ une version est en ligne (`enLigneEmpreinte`), l'état
+ * serveur seul ; « À publier » (en ligne, changements en attente) compte donc parmi les publiés. */
+export type Filtre = 'tous' | 'publies' | 'non_publies';
+export const FILTRES: readonly Filtre[] = ['tous', 'publies', 'non_publies'];
+export const leFiltre = (v: string | undefined): Filtre => ((FILTRES as readonly string[]).includes(v ?? '') ? (v as Filtre) : 'tous');
+export const estPublie = (p: { enLigneEmpreinte: string | null }): boolean => p.enLigneEmpreinte !== null;
+export function lesProjetsDuFiltre<P extends { enLigneEmpreinte: string | null }>(projets: readonly P[], f: Filtre): P[] {
+  return f === 'tous' ? [...projets] : projets.filter((p) => estPublie(p) === (f === 'publies'));
+}
+
 /** Une teinte stable par projet, hors des violets. */
 const TEINTES = [188, 168, 145, 38, 18, 205, 352, 95] as const;
 export function laTeinte(id: string): number {

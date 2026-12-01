@@ -12,7 +12,7 @@ import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { BarreDuCompte, EnTeteDePilotage, type EtatDuProjet } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
 import { Aire, Anneau, Courbe, Legende } from '@/app/_partage/les-graphiques';
-import { claudeYTravaille, ilYA, lActivite, lEtat, lEvolution, laTeinte, lesJours } from '@/app/_partage/le-pilotage';
+import { FILTRES, type Filtre, estPublie, leFiltre, lesProjetsDuFiltre, claudeYTravaille, ilYA, lActivite, lEtat, lEvolution, laTeinte, lesJours } from '@/app/_partage/le-pilotage';
 import { lesVisites } from '@/lib/formulaires/sur-supabase';
 import { resumerLAudience } from '@/lib/formulaires/l-audience';
 import { retirerClaude } from './retirer-claude';
@@ -29,7 +29,8 @@ const MOTS = {
     trafic: 'Trafic des sites en ligne', trafic30: '30 derniers jours, sans cookie, aperçus exclus', aucunTrafic: 'Aucun site en ligne pour l’instant : le trafic s’affichera après la première mise en ligne, depuis la page du projet.',
     traficIllisible: 'Les visites n’ont pas pu être lues ; réessayez dans un moment.',
     parc: 'État des projets', etats: { en_ligne: 'En ligne', a_publier: 'À publier', apercu: 'Aperçu seul', vide: 'Sans aperçu' } as Record<EtatDuProjet, string>,
-    vosProjets: 'Vos projets', version: 'Version', semaine: 'Visites 7 j', modifie: 'Modifié', ouvrir: 'Ouvrir', voirLeSite: 'Voir le site', voirLApercu: 'Aperçu',
+    vosProjets: 'Vos projets', filtres: { tous: 'Tous', publies: 'Publiés', non_publies: 'Non publiés' } as Record<Filtre, string>,
+    aucunFiltre: { tous: '', publies: 'Aucun projet publié pour l’instant : publiez-en un depuis sa page.', non_publies: 'Tous vos projets sont publiés.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visites 7 j', modifie: 'Modifié', ouvrir: 'Ouvrir', voirLeSite: 'Voir le site', voirLApercu: 'Aperçu',
     supprimer: 'Supprimer', mettreALaCorbeille: 'Mettre à la corbeille', supprimerQuoi: (n: string) => `${n} part à la corbeille et son site s’arrête. Vous pourrez le restaurer pendant ${JOURS_DE_CORBEILLE} jours, en bas de cette page.`,
     claudeTravaille: 'Claude travaille', activite: 'Activité récente', aucuneActivite: 'Rien encore.',
     evenements: { claude: 'Claude a travaillé sur', en_ligne: 'Mis en ligne :', version: 'Nouvelle version de' },
@@ -40,7 +41,8 @@ const MOTS = {
     trafic: 'Traffic of the online sites', trafic30: 'last 30 days, no cookies, previews excluded', aucunTrafic: 'No site online yet: traffic will show after the first publish, from the project page.',
     traficIllisible: 'Visits could not be read; try again in a moment.',
     parc: 'Projects by status', etats: { en_ligne: 'Online', a_publier: 'To publish', apercu: 'Preview only', vide: 'No preview' } as Record<EtatDuProjet, string>,
-    vosProjets: 'Your projects', version: 'Version', semaine: 'Visits 7 d', modifie: 'Changed', ouvrir: 'Open', voirLeSite: 'View the site', voirLApercu: 'Preview',
+    vosProjets: 'Your projects', filtres: { tous: 'All', publies: 'Published', non_publies: 'Not published' } as Record<Filtre, string>,
+    aucunFiltre: { tous: '', publies: 'No published project yet: publish one from its page.', non_publies: 'All your projects are published.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visits 7 d', modifie: 'Changed', ouvrir: 'Open', voirLeSite: 'View the site', voirLApercu: 'Preview',
     supprimer: 'Delete', mettreALaCorbeille: 'Move to the bin', supprimerQuoi: (n: string) => `${n} goes to the bin and its site stops. You can restore it for ${JOURS_DE_CORBEILLE} days, at the bottom of this page.`,
     claudeTravaille: 'Claude is working', activite: 'Recent activity', aucuneActivite: 'Nothing yet.',
     evenements: { claude: 'Claude worked on', en_ligne: 'Published:', version: 'New version of' },
@@ -49,9 +51,10 @@ const MOTS = {
 
 const ICONE_D_EVENEMENT = { claude: 'eclair', en_ligne: 'globe', version: 'version' } as const;
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ claude?: string; fait?: string; erreur?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ claude?: string; fait?: string; erreur?: string; voir?: string }> }) {
   const c = await laConsole('/projets');
-  const { claude, fait, erreur } = await searchParams;
+  const { claude, fait, erreur, voir } = await searchParams;
+  const filtre = leFiltre(voir);
   const fr = c.langue === 'fr';
   // La corbeille (27/11) : illisible tant que sa migration n'est pas posée, elle ne s'affiche simplement pas.
   const corbeille = await laCorbeille(c.base, c.compte);
@@ -62,7 +65,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const l = await c.projets.lister(c.compte);
   const maintenant = Date.now();
   const projets = l.lu ? [...l.valeur].sort((a, b) => b.modifieLe.localeCompare(a.modifieLe)) : [];
-  const enLigne = projets.filter((p) => p.enLigneEmpreinte !== null);
+  const enLigne = projets.filter(estPublie);
+  const nombres = Object.fromEntries(FILTRES.map((f) => [f, lesProjetsDuFiltre(projets, f).length])) as Record<Filtre, number>;
+  const montres = lesProjetsDuFiltre(projets, filtre);
   // Seul un site en ligne compte des visites : une lecture par site en ligne ; une lecture manquée ⇒ « — », jamais 0.
   const lues = await Promise.all(enLigne.map(async (p) => [p.id, await lesVisites(c.base, p.id, 30)] as const));
   const parProjet = new Map(lues.flatMap(([id, r]) => (r.lu ? [[id, lesJours(resumerLAudience(r.valeur).parJour, 30, maintenant)] as const] : [])));
@@ -122,9 +127,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               </div>
             </section>
 
-            <h2 className="titre-de-section">{m.vosProjets}</h2>
+            <div className="tete-des-tuiles" id="vos-projets">
+              <h2 className="titre-de-section">{m.vosProjets}</h2>
+              <nav className="onglets" aria-label={m.vosProjets}>
+                {FILTRES.map((f) => (
+                  <Link key={f} href={f === 'tous' ? '/projets#vos-projets' : `/projets?voir=${f}#vos-projets`} scroll={false}
+                    className={`onglet ${f === filtre ? 'actif' : ''}`} aria-current={f === filtre ? 'page' : undefined}>
+                    {m.filtres[f]}<span className="onglet-nombre mono">{nombres[f]}</span>
+                  </Link>
+                ))}
+              </nav>
+            </div>
+            {montres.length === 0 && <p className="panneau attenue">{m.aucunFiltre[filtre]}</p>}
             <ul className="tuiles">
-              {projets.map((p) => {
+              {montres.map((p) => {
                 const e = lEtat(p);
                 const semaine = parProjet.get(p.id)?.slice(-7);
                 const travaille = claudeYTravaille(p, maintenant);
