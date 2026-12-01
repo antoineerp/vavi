@@ -93,7 +93,7 @@ BEGIN
   SELECT contenu::jsonb INTO m FROM public.vavi_fichiers WHERE projet = p_projet AND chemin = 'app.json';
   IF jsonb_typeof(m -> 'agents') = 'array' THEN
     SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO seuls FROM jsonb_array_elements(m -> 'agents') x
-      WHERE x -> 'reveil' ->> 'type' IN ('horaire', 'evenement', 'appel') AND x ->> 'nom' ~ '^[a-z][a-z0-9_]{0,62}$';
+      WHERE x -> 'reveil' ->> 'type' IN ('horaire', 'evenement', 'appel', 'webhook') AND x ->> 'nom' ~ '^[a-z][a-z0-9_]{0,62}$';
   END IF;
   DELETE FROM public.vavi_agents_reveils v WHERE v.projet = p_projet
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(seuls) x WHERE x ->> 'nom' = v.agent);

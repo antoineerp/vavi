@@ -104,7 +104,10 @@ describe.runIf(POSTGRES_PRESENT)('les exemples liés et le cumul par une référ
 
   it('un indicateur réparti : chaque catégorie avec sa dépense du mois et son budget ; les dernières semaines, la plus récente en dernier', () => {
     const v = JSON.parse(pg.comme(MOI, `select ${S}.analyser('{}');`).sortie) as Record<string, Array<Record<string, unknown>>>;
-    expect(v.par_categorie!.map((x) => [x.libelle, x.valeur, x.objectif])).toEqual([['Courses', 30, 400], ['Loisirs', 12, 150]]);
+    // Le Marché est daté d'avant-hier : les deux premiers jours du mois, il appartient au mois d'avant et n'est pas
+    // « de ce mois » (01/12 : le test supposait qu'avant-hier était toujours dans le mois). La base le dit, pas l'horloge du test.
+    const marcheCeMois = pg.admin(`select date_trunc('month', current_date - 2) = date_trunc('month', current_date);`) === 't';
+    expect(v.par_categorie!.map((x) => [x.libelle, x.valeur, x.objectif])).toEqual([['Courses', marcheCeMois ? 30 : 0, 400], ['Loisirs', 12, 150]]);
     expect(v.par_semaine).toHaveLength(3);
     expect(v.par_semaine!.reduce((a, x) => a + Number(x.valeur), 0)).toBeGreaterThanOrEqual(12);
     expect(JSON.parse(pg.comme(AUTRE, `select ${S}.analyser('{}');`).sortie).par_categorie).toEqual([]);

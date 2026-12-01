@@ -4,6 +4,7 @@ import { connecteurDuSecret } from '@/lib/connecteurs/les-connecteurs';
 import { PREFIXE_DU_CLIENT } from '@/lib/connecteurs/l-autorisation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { leProjet, ERREURS } from '../le-projet';
+import { SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { c, t } = await leProjet(id, 'secrets');
   // Les connecteurs (et les clients OAuth du propriétaire) ont leur écran : leurs secrets n'apparaissent pas ici.
   const tous = await c.projets.nomsDesSecrets(c.compte, id);
-  const secrets = tous.lu ? { lu: true as const, valeur: tous.valeur.filter((n) => connecteurDuSecret(n) === null && !n.startsWith(PREFIXE_DU_CLIENT) && !n.startsWith(PREFIXE_DU_CALENDRIER)) } : tous;
+  const secrets = tous.lu ? { lu: true as const, valeur: tous.valeur.filter((n) => connecteurDuSecret(n) === null && !n.startsWith(PREFIXE_DU_CLIENT) && !n.startsWith(PREFIXE_DU_CALENDRIER) && n !== SECRET_DES_APPELS_ENTRANTS) } : tous;
   const message = q.fait === 'secret' && q.nom ? t.secretPose(q.nom) : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   return (
     <main className="console">

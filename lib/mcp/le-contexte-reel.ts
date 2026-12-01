@@ -41,6 +41,7 @@ import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
 import { leSecretScelle } from '@/lib/projets/les-projets';
 import { lOperateur } from '@/lib/capacites/le-sms';
 import { brancherLeNumero, lAdresseDeLEntrant } from '@/lib/capacites/le-telephone';
+import { leDeclencheurDEssai } from '@/lib/agents/l-appel-entrant';
 import { faireTournerUnAgent } from '@/lib/agents/l-agent-reel';
 import { nommerLeSite } from '@/lib/domaines/les-noms';
 import { envoyerSansCompte } from '@/lib/relais/l-envoi-sans-compte';
@@ -206,7 +207,9 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
           // Un agent qui répond au téléphone s'essaie sur un appel feint : `entree` est la transcription du message.
           declencheur: agent.reveil.type === 'appel'
             ? { type: 'appel', essai: true, numero: '+33600000000', transcription: entree, confiance: null, recu_le: new Date().toISOString() }
-            : { type: 'essai', entree },
+            // Un agent qu'un logiciel appelle (01/12) s'essaie sur un appel feint : `entree` est le corps qu'il enverra.
+            : agent.reveil.type === 'webhook' ? leDeclencheurDEssai(entree, new Date())
+              : { type: 'essai', entree },
           // L'essai consomme de vrais jetons sur la clé du propriétaire : il est noté, et compté dans le plafond du mois.
           noter: true }));
         return r.ok ? r.valeur : { raison: r.raison };
