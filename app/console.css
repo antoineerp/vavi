@@ -244,6 +244,16 @@ button.icone-seule:hover { color: var(--texte); }
 .legende strong { margin-left: auto; font-family: var(--mono); color: var(--texte); font-weight: 600; }
 
 /* Les tuiles des projets. */
+/* Les onglets de « Vos projets » (01/12) : Tous, Publiés, Non publiés, avec leur nombre. */
+.tete-des-tuiles { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem 1rem; flex-wrap: wrap; margin: 2rem 0 0.9rem; scroll-margin-top: 1rem; }
+.tete-des-tuiles .titre-de-section { margin: 0; }
+.onglets { display: inline-flex; gap: 0.25rem; padding: 0.25rem; background: var(--surface-haute); border: 1px solid var(--bord); border-radius: 10px; max-width: 100%; overflow-x: auto; }
+.onglet { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.8rem; border-radius: 7px; color: var(--attenue); font-size: 0.88rem; font-weight: 500; text-decoration: none; white-space: nowrap; min-height: 36px; }
+.onglet:hover { color: var(--texte); }
+.onglet.actif { background: var(--surface); color: var(--texte); box-shadow: 0 1px 2px rgba(15, 26, 46, 0.1), inset 0 0 0 1px var(--bord); }
+.onglet-nombre { font-size: 0.75rem; padding: 0 0.4rem; border-radius: 999px; background: var(--fond); color: var(--attenue); }
+.onglet.actif .onglet-nombre { background: var(--accent-doux); color: var(--accent); }
+@media (max-width: 560px) { .onglets { width: 100%; } .onglet { flex: 1; justify-content: center; padding: 0.4rem 0.5rem; } }
 .tuiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
 .tuile { --teinte: 188; display: flex; flex-direction: column; border: 1px solid var(--bord); border-radius: var(--rayon); overflow: hidden; background: var(--surface); transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; }
 .tuile:hover { transform: translateY(-2px); border-color: hsl(var(--teinte) 70% 55% / 0.45); box-shadow: 0 18px 40px -20px hsl(var(--teinte) 80% 50% / 0.45); }

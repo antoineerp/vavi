@@ -72,3 +72,24 @@ describe('INCIDENT 25/11 — des écrans dispersés : chaque page du compte port
     for (const vers of ["'/projets'", "'/abonnement'", "'/commencer'"]) expect(barre).toContain(vers);
   });
 });
+
+// Antoine, 01/12 : des onglets Tous / Publiés / Non publiés dans « Mes projets », sur l'état serveur de la mise en ligne.
+describe('les onglets de Mes projets', async () => {
+  const { leFiltre, lesProjetsDuFiltre } = await import('@/app/_partage/le-pilotage');
+  const projets = [
+    { id: 'a', enLigneEmpreinte: 'x', apercuEmpreinte: 'x' },
+    { id: 'b', enLigneEmpreinte: 'x', apercuEmpreinte: 'y' },
+    { id: 'c', enLigneEmpreinte: null, apercuEmpreinte: 'y' },
+    { id: 'd', enLigneEmpreinte: null, apercuEmpreinte: null },
+  ];
+  it('sépare les publiés (à publier compris) des non publiés, sans en perdre', () => {
+    expect(lesProjetsDuFiltre(projets, 'publies').map((p) => p.id)).toEqual(['a', 'b']);
+    expect(lesProjetsDuFiltre(projets, 'non_publies').map((p) => p.id)).toEqual(['c', 'd']);
+    expect(lesProjetsDuFiltre(projets, 'tous')).toHaveLength(4);
+  });
+  it('une adresse inconnue montre tout', () => {
+    expect(leFiltre(undefined)).toBe('tous');
+    expect(leFiltre('n_importe')).toBe('tous');
+    expect(leFiltre('non_publies')).toBe('non_publies');
+  });
+});
