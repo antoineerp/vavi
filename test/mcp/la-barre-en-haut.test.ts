@@ -44,10 +44,10 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('la barre de la fiche', ()
       expect(m.texte).toMatch(/Publi(er|sh)/);
       expect(m.barre.top).toBe(0);
       expect(m.tete).toBeGreaterThanOrEqual(m.barre.bottom - 1);
-      // 30/11 : le panneau est étroit (700 px), l'app se dessine pourtant en ordinateur (1280 px), réduite à sa largeur.
+      // 30/11 : le panneau est étroit (700 px), l'app se dessine pourtant en ordinateur (1024 px depuis le 01/12), réduite à sa largeur.
       expect(m.couleur).toBe('rgb(1, 2, 3)');
       expect(m.couleurDuTexte).toBe('rgb(4, 5, 6)');
-      expect(Number(m.zoom)).toBeCloseTo(700 / 1280, 3);
+      expect(Number(m.zoom)).toBeCloseTo(700 / 1024, 3);
       expect(m.texte).toMatch(/Vue téléphone|Phone view/);
       // L'en-tête collé reste sous la barre une fois la page défilée.
       await p.evaluate('window.scrollTo(0, 500)'); await p.waitForTimeout(100);

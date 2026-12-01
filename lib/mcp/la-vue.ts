@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = '9342818c3f';
+export const EMPREINTE_DE_LA_VUE = '54ae73e6d7';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -43,7 +43,7 @@ export function laRessourceDeLaVue(o: { readonly uri?: string; readonly jeton: s
   return {
     contents: [{
       uri: o.uri ?? RESSOURCE_DE_LA_VUE, mimeType: TYPE_DE_LA_VUE, text: laPage(o.jeton),
-      _meta: { ui: { csp: { frameDomains: [], resourceDomains: [...(o.ressources ?? [])], connectDomains: [...(o.connexions ?? [])] }, prefersBorder: true } },
+      _meta: { ui: { csp: { frameDomains: [], resourceDomains: [...(o.ressources ?? [])], connectDomains: [...(o.connexions ?? [])] }, prefersBorder: true, preferredDisplayMode: 'fullscreen' } },
     }],
   };
 }
@@ -98,11 +98,11 @@ main{padding:12px 14px;display:grid;gap:10px}
   var T=fr?{attente:'Chargement de l’aperçu…',enLigne:'En ligne',aPublier:'Changements à publier',rien:'Pas encore d’aperçu',
     publierQ:'Confirmer la mise en ligne',publie:'C’est en ligne.',
     erreur:'Cela n’a pas marché :',sansApercu:'Demandez à Claude de construire l’aperçu.',
-    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',rafraichir:'Rafraîchir',revenir:'Revenir en arrière',versionN:'Version',confirmer:'Confirmer : revenir à la version',revenu:'Revenu à la version',aConstruire:'Demandez à Claude de reconstruire l’aperçu.',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version'}
+    ordinateur:'Vue ordinateur',telephone:'Vue téléphone',rafraichir:'Rafraîchir',revenir:'Revenir en arrière',versionN:'Version',confirmer:'Confirmer : revenir à la version',revenu:'Revenu à la version',aConstruire:'Demandez à Claude de reconstruire l’aperçu.',construit:'Claude construit :',prepare:'Claude prépare le premier aperçu, il s’affichera ici.',version:'Version',enCours:'Claude construit',puceAPublier:'À publier',puceRien:'Sans aperçu',panneauNon:'Claude.ai n’a pas ouvert le panneau (fenêtre étroite ?). Agrandissez la fenêtre, puis réessayez.'}
   :{attente:'Loading the preview…',enLigne:'Online',aPublier:'Changes to publish',rien:'No preview yet',
     publierQ:'Confirm: put it online',publie:'It is online.',
     erreur:'That did not work:',sansApercu:'Ask Claude to build the preview.',
-    ordinateur:'Desktop view',telephone:'Phone view',rafraichir:'Refresh',revenir:'Go back',versionN:'Version',confirmer:'Confirm: go back to version',revenu:'Back to version',aConstruire:'Ask Claude to build the preview again.',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version'};
+    ordinateur:'Desktop view',telephone:'Phone view',rafraichir:'Refresh',revenir:'Go back',versionN:'Version',confirmer:'Confirm: go back to version',revenu:'Back to version',aConstruire:'Ask Claude to build the preview again.',construit:'Claude is building:',prepare:'Claude is preparing the first preview; it will show here.',version:'Version',enCours:'Claude is building',puceAPublier:'To publish',puceRien:'No preview',panneauNon:'Claude.ai did not open the panel (narrow window?). Widen the window, then try again.'};
   document.getElementById('attente').textContent=T.attente;
   var n=0,attendus={};
   // Ce que l'hôte répond (modes, panneau), redit après chaque écriture de l'app : document.open efface la console du cadre.
@@ -121,11 +121,11 @@ main{padding:12px 14px;display:grid;gap:10px}
   // (shadow DOM) : ni le style de l'app ne la touche, ni le sien ne touche l'app.
   // L'APERÇU EN ORDINATEUR (Antoine, 30/11 : le panneau de Claude.ai fait la moitié de l'écran, le site s'y voyait en
   // téléphone) : l'app est écrite dans la vue elle-même, ses règles de largeur (@media) lues comme sur un écran de
-  // 1280 px et la page réduite à la largeur du panneau (zoom du corps) ; « Vue téléphone » les lit à 390 px. Ni le
+  // 1024 px (1280 jusqu'au 01/12 : le site devenait minuscule dans le panneau) et la page réduite à la largeur du panneau (zoom du corps) ; « Vue téléphone » les lit à 390 px. Ni le
   // fichier de l'app ni le site en ligne ne changent. Ce qu'il remplace : le cadre srcdoc du 30/11 (INCIDENT 30/11,
   // Antoine : aperçu vide, « Rafraîchir » sans effet) : un document about:srcdoc refuse history.replaceState et
   // pushState, le routeur de l'app tombait avant d'afficher quoi que ce soit.
-  var ECRAN=1280,forme=window.innerWidth<560?'telephone':'ordinateur',z=1,origines=new WeakMap();
+  var ECRAN=1024,forme=window.innerWidth<560?'telephone':'ordinateur',z=1,origines=new WeakMap();
   function vrai(b){return b?'(min-width:0px)':'(max-width:0px)';}
   function enPx(v,u){return +v*(u==='px'?1:16);}
   function largeurs(css,l){return css.replace(/@media([^{]*)\\{/g,function(t,q){return '@media'+q
@@ -153,32 +153,46 @@ main{padding:12px 14px;display:grid;gap:10px}
     debutDuSuivi=Date.now();retourMinuteur=setTimeout(function(){if(vide())recharger();relire();},700);}
   function mode(m){noter('panneau demandé',m);var repondu=false;setTimeout(function(){if(repondu)return;noter('panneau : pas de réponse de l’hôte');panneauRefuse='no answer to '+m;if(derniere)laBarre(derniere);},5000);
     return envoyer('ui/request-display-mode',{mode:m}).then(function(r){repondu=true;modeCourant=(r&&r.mode)||modeCourant;noter('mode accordé',r&&r.mode);if(derniere)laBarre(derniere);},function(x){repondu=true;noter('mode refusé',x&&x.message);panneauRefuse=(x&&x.message)||'refused';if(derniere)laBarre(derniere);});}
-  // LES BOUTONS SE VOIENT (Antoine, 27/11, « comme l'image jointe ») : une icône devant le mot. UNE SEULE ACTION PRINCIPALE
-  // (Antoine, 28/11 : la barre passait sur deux lignes, « Publier : votre offre est pleine… » mêlait geste et état) :
-  // « Publier » plein, orange, seul à droite, son état (note) dit en petit à côté ; « Afficher à droite » sarcelle
-  // plein quand rien n'est à publier, teinté sinon ; les autres bordés ; la console discrète. Sur téléphone, Publier sur
-  // toute la largeur, les autres en trois cases, l'icône au-dessus du mot.
-  var STYLE=':host{all:initial}.barre{position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;flex-direction:column;gap:8px;padding:10px 12px;'
-    +'font:14px/1.3 system-ui,-apple-system,sans-serif;background:#fff;color:#1c1c1c;border-bottom:1px solid #e3e3e3;box-shadow:0 2px 12px rgba(0,0,0,.07)}'
-    +'.rang{display:flex;align-items:flex-end;gap:8px}.groupe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 1 auto}'
-    +'.action{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}'
-    +'.note{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;line-height:1.25;color:#9a3412}.note::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#f97316}'
-    +'button{font:inherit;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;border:1.5px solid #d4d8de;background:#fff;color:#1c2430;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}'
-    +'button:hover{border-color:#9aa3af;background:#f6f7f9}button svg{flex:none;width:17px;height:17px}button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}'
-    +'button.principal{background:#0f766e;border-color:#0f766e;color:#fff;box-shadow:0 2px 8px rgba(15,118,110,.3)}button.principal:hover{background:#115e59;border-color:#115e59}'
-    +'button.teinte{background:#e8f5f2;border-color:#bfe3db;color:#0f5f58}button.teinte:hover{background:#d8eee9;border-color:#9fd3c8}'
-    +'button.discret{background:transparent;border-color:transparent;color:#4b5563}button.discret:hover{background:#f3f4f6;border-color:transparent}'
-    +'button.publier{padding:9px 18px;background:#f97316;border-color:#f97316;color:#fff;box-shadow:0 2px 10px rgba(249,115,22,.35)}button.publier:hover{background:#ea580c;border-color:#ea580c}'
-    +'button.publier.sur{background:#c2410c;border-color:#c2410c}'
-    +'button:disabled{opacity:.5;cursor:default}'
-    +'.versions{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto}.versions button{justify-content:flex-start;font-weight:500;white-space:normal;text-align:left}'
-    +'.mot{font-weight:600}.alerte{font-weight:700;font-size:16px;color:#b42318}'
-    +'.doux{color:#666}'
-    +'@media (max-width:680px){.rang{flex-direction:column;align-items:stretch;gap:8px}.action{order:-1;margin-left:0;flex-direction:column;align-items:stretch;gap:6px}'
-    +'.action button{justify-content:center;padding:11px 14px}.note{justify-content:center;white-space:normal;text-align:center}'
-    +'.groupe{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.groupe button{flex-direction:column;justify-content:center;gap:4px;padding:7px 4px;font-size:12px;white-space:normal;text-align:center}}'
-    +'@media (prefers-color-scheme:dark){.alerte{color:#ff8a80}.barre{background:#1e1e1e;color:#eee;border-color:#3a3a3a}button{background:#262626;border-color:#4a4a4a;color:#eee}button:hover{background:#303030;border-color:#666}'
-    +'button.teinte{background:#16332f;border-color:#24564f;color:#8fe0cf}button.discret{background:transparent;border-color:transparent;color:#bbb}button.discret:hover{background:#2a2a2a}.note{color:#fdba74}.doux{color:#aaa}}';
+  // LA BARRE AUX COULEURS DE CLAUDE (Antoine, 01/12 : « les boutons vavi sont trop simplistes ») : elle prend les jetons
+  // de l'hôte (hostContext.styles.variables : fonds, textes, traits, police, arrondis ; son thème clair ou sombre), sur une
+  // seule ligne : le nom du projet et son état en pastille, la vue ordinateur ou téléphone en commutateur à deux cases,
+  // les gestes secondaires en icônes (leur nom en infobulle et pour les lecteurs d'écran), « Publier » seul en plein, à
+  // droite ; une seconde ligne, discrète, dit l'adresse en ligne, ce que Claude construit ou un refus. Ce qu'elle
+  // remplace : la barre grise et sarcelle du 27/11 (couleurs écrites en dur, un bouton bordé par geste, deux rangs).
+  // Sur téléphone, le nom et Publier en haut, les outils dessous.
+  var STYLE=':host{all:initial}.barre{--f:var(--color-background-primary,#fff);--f2:var(--color-background-secondary,#f5f4ef);--t:var(--color-text-primary,#1f1e1d);'
+    +'--t2:var(--color-text-secondary,#6f6e69);--b:var(--color-border-primary,rgba(31,30,29,.14));--r:var(--border-radius-md,8px);'
+    +'position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;flex-direction:column;gap:2px;padding:8px 10px 7px;'
+    +'font:13px/1.35 var(--font-sans,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif);background:var(--f);color:var(--t);border-bottom:1px solid var(--b);'
+    +'-webkit-font-smoothing:antialiased}'
+    +'.barre.sombre{--f:var(--color-background-primary,#262624);--f2:var(--color-background-secondary,#30302e);--t:var(--color-text-primary,#f5f4ef);--t2:var(--color-text-secondary,#a6a49d);--b:var(--color-border-primary,rgba(245,244,239,.14))}'
+    +'.rang{display:flex;align-items:center;gap:6px;min-height:34px}'
+    +'.titre{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px}'
+    +'.nom{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:3em}'
+    +'.puce{flex:none;display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 8px;border-radius:999px;background:var(--f2);color:var(--t2);font-size:12px;font-weight:500;white-space:nowrap}'
+    +'.puce::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55}'
+    +'.puce.a_publier{color:#c2410c}.puce.a_publier::before{opacity:1}.puce.en_ligne{color:#15803d}.puce.en_ligne::before{opacity:1}'
+    +'.puce.construit{color:#2563eb}.puce.construit::before{opacity:1;animation:pouls 1.4s ease-in-out infinite}'
+    +'.sombre .puce.a_publier{color:#fb923c}.sombre .puce.en_ligne{color:#4ade80}.sombre .puce.construit{color:#60a5fa}'
+    +'@keyframes pouls{50%{transform:scale(.6);opacity:.4}}'
+    +'.outils{flex:none;display:flex;align-items:center;gap:2px}.sep{width:1px;height:18px;background:var(--b);margin:0 4px}'
+    +'button{font:inherit;color:inherit;margin:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;'
+    +'height:32px;padding:0 10px;border-radius:var(--r);border:1px solid transparent;background:transparent;transition:background .12s,border-color .12s,color .12s}'
+    +'button svg{flex:none;width:16px;height:16px}button:focus-visible{outline:2px solid #2563eb;outline-offset:1px}button:disabled{opacity:.5;cursor:default}'
+    +'button.ico{width:32px;padding:0;color:var(--t2)}button.ico:hover,button.ico[aria-expanded=true]{background:var(--f2);color:var(--t)}'
+    +'button.cote{border-color:var(--b);font-weight:500}button.cote:hover{background:var(--f2)}'
+    +'.seg{display:inline-flex;padding:2px;gap:2px;border-radius:calc(var(--r) + 2px);background:var(--f2)}'
+    +'.seg button{height:28px;width:32px;padding:0;color:var(--t2)}.seg button[aria-pressed=true]{background:var(--f);color:var(--t);box-shadow:0 1px 2px rgba(0,0,0,.12),0 0 0 1px var(--b)}'
+    +'button.publier{font-weight:600;padding:0 14px;background:#c2410c;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}button.publier:hover{background:#9a3412}'
+    +'button.publier.sur{background:#7c2d12}'
+    +'.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
+    +'.sous{display:flex;gap:10px;min-width:0;color:var(--t2);font-size:12px}.sous span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
+    +'.sous .alerte{white-space:normal;font-weight:600;font-size:13px;color:#b42318}.sombre .sous .alerte{color:#ff8a80}.sous .mot{color:var(--t)}'
+    +'.versions{margin-top:6px;display:flex;flex-direction:column;gap:2px;max-height:40vh;overflow:auto;padding:4px;border:1px solid var(--b);border-radius:var(--r);background:var(--f)}'
+    +'.versions button{justify-content:flex-start;height:auto;min-height:32px;padding:6px 10px;white-space:normal;text-align:left}.versions button:hover{background:var(--f2)}'
+    +'.versions button.sur{background:#c2410c;color:#fff}'
+    +'@media (max-width:560px){.rang{flex-wrap:wrap;row-gap:6px}.titre{flex:1 1 0}.sep{display:none}.outils{order:3;flex:1 1 100%;justify-content:space-between}}'
+    +'@media (max-width:720px){.cote .mot{display:none}.cote{width:32px;padding:0}}';
   // Les icônes (traits 24×24, sans dépendance), une par sorte de bouton (IconeDuBouton).
   var ICONES={panneau:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',apercu:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     publier:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>',offre:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
@@ -187,39 +201,57 @@ main{padding:12px 14px;display:grid;gap:10px}
     rafraichir:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',revenir:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     console:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
   var estPublier=function(x){return x.do==='publish'||x.icon==='offre';};
-  function bouton(x,t,clic,seule){var c=estPublier(x)?'publier':x.icon==='console'?'discret':x.main?(seule?'principal':'teinte'):'';
-    var y=el('button',{class:c,onclick:clic});var d=ICONES[x.icon];
-    if(d){var g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox','0 0 24 24');g.setAttribute('fill','none');g.setAttribute('stroke','currentColor');
-      g.setAttribute('stroke-width','2');g.setAttribute('stroke-linecap','round');g.setAttribute('stroke-linejoin','round');g.setAttribute('aria-hidden','true');g.innerHTML=d;y.appendChild(g);}
-    y.appendChild(el('span',{texte:t}));return y;}
+  function icone(nom){var d=ICONES[nom];if(!d)return null;var g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox','0 0 24 24');g.setAttribute('fill','none');g.setAttribute('stroke','currentColor');
+    g.setAttribute('stroke-width','1.8');g.setAttribute('stroke-linecap','round');g.setAttribute('stroke-linejoin','round');g.setAttribute('aria-hidden','true');g.innerHTML=d;return g;}
+  // forme : 'ico' (l'icône seule, le mot en infobulle et pour les lecteurs d'écran), 'cote' (bordé, le mot visible), 'publier'.
+  function bouton(x,t,clic,forme){var y=el('button',{class:forme||'',type:'button',onclick:clic});var g=icone(x.icon);if(g)y.appendChild(g);
+    if(forme==='ico'){y.setAttribute('title',t);y.appendChild(el('span',{class:'sr',texte:t}));}else y.appendChild(el('span',{class:'mot',texte:t}));return y;}
+  // Les jetons de l'hôte (couleurs, police, arrondis) et son thème, posés sur la barre à chaque dessin.
+  var hoteVars={},theme=null;
+  function lireLHote(h){if(!h)return;if(h.styles&&h.styles.variables)hoteVars=h.styles.variables;if(h.theme)theme=h.theme;}
+  function sombre(){return theme?theme==='dark':!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);}
   function laBarre(f,message,alerte){
     if(!document.body)document.documentElement.appendChild(document.createElement('body'));
     var hote=document.getElementById('vavi-barre');if(!hote){hote=el('div',{id:'vavi-barre'});document.documentElement.appendChild(hote);hote.attachShadow({mode:'open'});}
+    for(var k in hoteVars){if(/^--/.test(k)&&typeof hoteVars[k]==='string')hote.style.setProperty(k,hoteVars[k]);}
     var ombre=hote.shadowRoot;ombre.textContent='';ombre.appendChild(el('style',{texte:STYLE}));
-    var b=el('div',{class:'barre',role:'toolbar','aria-label':'vavi'});
-    // Un refus se lit d'abord (Antoine, 27/11 : « pas assez visible ») : en gras, plus grand, en rouge.
-    if(message)b.appendChild(el('span',{class:alerte?'mot alerte':'mot',role:alerte?'alert':'status',texte:message}));
-    else if(f.building)b.appendChild(el('span',{class:'mot',role:'status',texte:T.construit+' '+(f.work_session||'')}));
-    // Le site en ligne, dit à chaque lecture (27/11) : son adresse, et où brancher son nom de domaine.
-    if(f.online_note)b.appendChild(el('span',{class:'doux',texte:fr?f.online_note.fr:f.online_note.en}));
-    if(!f.app_html&&!f.app_html_unchanged&&!f.building)b.appendChild(el('span',{class:'doux',texte:f.preview_url?T.attente:T.sansApercu}));
+    var b=el('div',{class:sombre()?'barre sombre':'barre',role:'toolbar','aria-label':'vavi'});
     // LES BOUTONS VIENNENT DE LA FICHE (lesBoutonsDeLaFiche, 26/11) : l'hôte garde cette page, le serveur décide.
-    var rang=el('div',{class:'rang'}),groupe=el('div',{class:'groupe'}),action=el('div',{class:'action'});
-    var seule=!(f.buttons||[]).some(estPublier);
-    if(ecrite)groupe.appendChild(bouton({icon:forme==='ordinateur'?'telephone':'ordinateur'},forme==='ordinateur'?T.telephone:T.ordinateur,function(){forme=forme==='ordinateur'?'telephone':'ordinateur';peindre();laBarre(derniere);},seule));
-    if(f.app_html)groupe.appendChild(bouton({icon:'rafraichir'},T.rafraichir,recharger,seule));
+    var rang=el('div',{class:'rang'}),titre=el('div',{class:'titre'}),outils=el('div',{class:'outils'}),sous=el('div',{class:'sous'});
+    titre.appendChild(el('span',{class:'nom',texte:f.name||'vavi'}));
+    var etat=f.building?'construit':f.state==='en_ligne'?'en_ligne':f.state==='a_publier'?'a_publier':'rien';
+    titre.appendChild(el('span',{class:'puce '+etat,role:'status',texte:etat==='construit'?T.enCours:etat==='en_ligne'?T.enLigne:etat==='a_publier'?T.puceAPublier:T.puceRien}));
+    rang.appendChild(titre);
+    // Un refus se lit d'abord (Antoine, 27/11 : « pas assez visible ») : en gras, en rouge, sur sa ligne.
+    if(message)sous.appendChild(el('span',{class:alerte?'alerte':'mot',role:alerte?'alert':'status',texte:message}));
+    else if(f.building&&f.work_session)sous.appendChild(el('span',{texte:T.construit+' '+f.work_session}));
+    // Le site en ligne, dit à chaque lecture (27/11) : son adresse, et où brancher son nom de domaine.
+    if(f.online_note){var on=fr?f.online_note.fr:f.online_note.en;sous.appendChild(el('span',{title:on,texte:on}));}
+    if(!f.app_html&&!f.app_html_unchanged&&!f.building)sous.appendChild(el('span',{texte:f.preview_url?T.attente:T.sansApercu}));
+    // La vue : ordinateur ou téléphone, un commutateur à deux cases (l'une enfoncée).
+    if(ecrite){var seg=el('div',{class:'seg',role:'group'});['ordinateur','telephone'].forEach(function(v){
+      var y=bouton({icon:v},T[v],function(){if(forme===v)return;forme=v;peindre();laBarre(derniere);},'ico');y.setAttribute('aria-pressed',forme===v?'true':'false');seg.appendChild(y);});
+      outils.appendChild(seg);outils.appendChild(el('span',{class:'sep'}));}
+    if(f.app_html)outils.appendChild(bouton({icon:'rafraichir'},T.rafraichir,recharger,'ico'));
     var passees=(f.versions||[]).filter(function(x){return x.version!==f.version;});
-    if(passees.length)groupe.appendChild(bouton({icon:'revenir'},T.revenir,function(){choix=!choix;aConfirmer=null;laBarre(derniere);},seule));
-    (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';var ici=estPublier(x)?action:groupe;
-      if(estPublier(x)&&x.note)action.appendChild(el('span',{class:'note',role:'note',texte:fr?x.note.fr:x.note.en}));
-      if(x.do==='link'&&x.url)ici.appendChild(bouton(x,t,function(){lien(x.url);},seule));
-      if(x.do==='panel'&&modeCourant!=='fullscreen'&&modeCourant!=='pip')ici.appendChild(bouton(x,t,function(){mode(modes.indexOf('fullscreen')>=0||!modes.length?'fullscreen':'pip');},seule));
+    if(passees.length){var rv=bouton({icon:'revenir'},T.revenir,function(){choix=!choix;aConfirmer=null;laBarre(derniere);},'ico');rv.setAttribute('aria-expanded',choix?'true':'false');outils.appendChild(rv);}
+    var publier=null,cote=null;
+    (f.buttons||[]).forEach(function(x){var t=(x.label&&(fr?x.label.fr:x.label.en))||'';
+      if(estPublier(x)&&x.note){var nt=fr?x.note.fr:x.note.en;sous.appendChild(el('span',{class:'mot',title:nt,texte:nt}));}
+      if(x.do==='link'&&x.url){var y=bouton(x,t,function(){lien(x.url);},estPublier(x)?'publier':'ico');if(estPublier(x))publier=y;else outils.appendChild(y);}
+      // « Afficher à droite » tant que la fiche est dans la conversation ; le panneau ouvert, il disparaît.
+      if(x.do==='panel'&&modeCourant!=='fullscreen'&&modeCourant!=='pip')cote=bouton(x,t,function(){mode(modes.indexOf('fullscreen')>=0||!modes.length?'fullscreen':'pip');},'cote');
       // Deux clics, dans la vue : le cadre de l'hôte peut interdire window.confirm (bac à sable sans « allow-modals »).
-      if(x.do==='publish')ici.appendChild(bouton(x,t,function(e){var y=e.currentTarget;
+      if(x.do==='publish')publier=bouton(x,t,function(e){var y=e.currentTarget;
         if(!y.dataset.sur){y.dataset.sur='1';y.classList.add('sur');y.lastChild.textContent=T.publierQ;return;}
         y.disabled=true;outil('vavi_mettre_en_ligne',{project:f.id,geste:JETON})
-          .then(function(r){garde={texte:T.publie,jusqua:Date.now()+120000};montrer(r.fiche,T.publie);}).catch(function(z){montrer(f,T.erreur+' '+z.message,true);});},seule));});
-    if(groupe.childNodes.length)rang.appendChild(groupe);if(action.childNodes.length)rang.appendChild(action);b.appendChild(rang);
+          .then(function(r){garde={texte:T.publie,jusqua:Date.now()+120000};montrer(r.fiche,T.publie);}).catch(function(z){montrer(f,T.erreur+' '+z.message,true);});},'publier');});
+    if(cote){outils.appendChild(el('span',{class:'sep'}));outils.appendChild(cote);}
+    if(outils.childNodes.length)rang.appendChild(outils);if(publier)rang.appendChild(publier);
+    b.appendChild(rang);
+    // Ce que l'hôte a répondu au clic sur « Afficher à droite », lisible sans la console du navigateur (26/11).
+    if(panneauRefuse)sous.appendChild(el('span',{texte:T.panneauNon}));
+    if(sous.childNodes.length)b.appendChild(sous);
     // REVENIR EN ARRIÈRE (Antoine, 30/11 : le bouton n'était que dans la console) : les dernières versions, deux clics,
     // comme Publier ; le serveur rejoue « Revenir à cet état » de la console (une version nouvelle, rien de perdu).
     if(choix&&passees.length){var l=el('div',{class:'versions'});passees.forEach(function(x){
@@ -227,10 +259,8 @@ main{padding:12px 14px;display:grid;gap:10px}
         if(aConfirmer!==x.version){aConfirmer=x.version;laBarre(derniere);return;}
         y.disabled=true;outil('vavi_revenir',{project:f.id,geste:JETON,version:x.version})
           .then(function(r){choix=false;aConfirmer=null;montrer(r.fiche,T.revenu+' '+x.version+(r.preview==='designe'?'.':'. '+T.aConstruire));})
-          .catch(function(z){aConfirmer=null;montrer(f,T.erreur+' '+z.message,true);});},seule);
-      if(aConfirmer===x.version)y.classList.add('teinte');l.appendChild(y);});b.appendChild(l);}
-    // Ce que l'hôte a répondu à la demande du panneau, lisible sans la console du navigateur (26/11).
-    if(panneauRefuse)b.appendChild(el('span',{class:'doux',texte:'Claude: '+panneauRefuse}));
+          .catch(function(z){aConfirmer=null;montrer(f,T.erreur+' '+z.message,true);});});
+      if(aConfirmer===x.version)y.classList.add('sur');l.appendChild(y);});b.appendChild(l);}
     ombre.appendChild(b);
     setTimeout(function(){hauteur=b.offsetHeight;caler();},30);
     if(!veille&&window.MutationObserver){veille=new MutationObserver(function(){clearTimeout(veilleMinuteur);veilleMinuteur=setTimeout(decaler,150);});
@@ -270,25 +300,24 @@ main{padding:12px 14px;display:grid;gap:10px}
     minuteur=setTimeout(function(){minuteur=null;relire();},f.building?5000:15000);}
   function relire(){if(!projet)return;outil('vavi_fiche_du_projet',{project:projet,geste:JETON,known:(derniere&&derniere.preview_fingerprint)||undefined})
     .then(function(f){montrer(f);},function(){if(derniere)suivre(derniere);});}
-  // LE PANNEAU S'OUVRE DE LUI-MÊME (Antoine, 26/11 : « comme Claude Design, qui s'ouvre automatiquement à droite ») : le
-  // modèle ne choisit pas où la vue s'affiche, la vue le demande à l'hôte, une fois, dès qu'elle a un projet. L'hôte peut
-  // refuser (un geste de la personne exigé) : la vue reste alors dans la conversation, ses boutons « à côté » et « en grand ».
-  var modeCourant=null,dejaDemande=false;
-  function ouvrirLePanneau(){if(dejaDemande||modeCourant==='fullscreen')return;
-    // Un hôte qui ne dit pas ses modes (Claude.ai, 26/11 : la vue restait dans la conversation) reçoit la demande quand même.
-    var voulu=modes.indexOf('fullscreen')>=0||!modes.length?'fullscreen':modes.indexOf('pip')>=0?'pip':null;if(!voulu)return;dejaDemande=true;mode(voulu);}
-  function charger(id){projet=id;debutDuSuivi=Date.now();outil('vavi_fiche_du_projet',{project:id,geste:JETON}).then(function(f){montrer(f);ouvrirLePanneau();})
+  // LE PANNEAU S'OUVRE DE LUI-MÊME (Antoine, 26/11 : « comme Claude Design ») : la ressource de la vue déclare
+  // preferredDisplayMode: 'fullscreen' et c'est l'HÔTE qui ouvre le panneau, une fois, quand la vue démarre (Claude.ai, 01/12 :
+  // il refuse une demande d'affichage qui ne suit pas un clic ou une touche ; il n'ouvre pas non plus le panneau dans une
+  // fenêtre étroite, ni si la personne l'a fermé dans cette conversation). Ce qu'il remplace : la demande
+  // ui/request-display-mode envoyée au chargement (26/11), toujours refusée. « Afficher à droite » la fait sur un clic.
+  var modeCourant=null;
+  function charger(id){projet=id;debutDuSuivi=Date.now();outil('vavi_fiche_du_projet',{project:id,geste:JETON}).then(function(f){montrer(f);})
     .catch(function(x){var v=document.getElementById('vue');if(v)v.textContent=T.erreur+' '+x.message;taille();});}
   function recevoir(e){var m=e.data;if(!m||m.jsonrpc!=='2.0')return;
     if(m.id!=null&&attendus[m.id]){var a=attendus[m.id];delete attendus[m.id];if(m.error)a.non(new Error(m.error.message));else a.ok(m.result);return;}
     if(m.method==='ui/notifications/tool-input'){var a2=(m.params&&m.params.arguments)||{};if(a2.project){entree=a2.project;if(!projet)charger(a2.project);}}
     if(m.method==='ui/notifications/tool-result'){var s=(m.params&&m.params.structuredContent)||{};var id=s.project||s.id||entree;if(id)charger(id);}
-    if(m.method==='ui/notifications/host-context-changed'&&m.params&&m.params.displayMode){modeCourant=m.params.displayMode;if(derniere)laBarre(derniere);}
+    if(m.method==='ui/notifications/host-context-changed'&&m.params){if(m.params.displayMode)modeCourant=m.params.displayMode;lireLHote(m.params);if(derniere)laBarre(derniere);}
     if(m.method==='ui/resource-teardown'&&m.id!=null)window.parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*');
   }
   ecouter();
   envoyer('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'vavi',version:'1'},clientInfo:{name:'vavi',version:'1'},appCapabilities:{availableDisplayModes:['inline','fullscreen','pip']}})
-    .then(function(r){modes=(r&&r.hostContext&&r.hostContext.availableDisplayModes)||[];modeCourant=(r&&r.hostContext&&r.hostContext.displayMode)||null;if(projet&&derniere)ouvrirLePanneau();noter('modes de l’hôte',JSON.stringify(modes),'affichage',modeCourant);envoyer('ui/notifications/initialized',{},true);taille();}).catch(function(x){noter('initialisation refusée',x&&x.message);taille();});
+    .then(function(r){modes=(r&&r.hostContext&&r.hostContext.availableDisplayModes)||[];modeCourant=(r&&r.hostContext&&r.hostContext.displayMode)||null;lireLHote(r&&r.hostContext);if(derniere)laBarre(derniere);noter('modes de l’hôte',JSON.stringify(modes),'affichage',modeCourant);envoyer('ui/notifications/initialized',{},true);taille();}).catch(function(x){noter('initialisation refusée',x&&x.message);taille();});
 })();
 </script></body></html>`;
 }
