@@ -28,7 +28,7 @@ describe('les conditions de vavi', () => {
   it('le DPA nomme chaque sous-traitant et le délai d’alerte d’une violation', () => {
     for (const p of Object.values(SOUS_TRAITANCE)) {
       const t = texte(p);
-      for (const n of ['Fly.io', 'Supabase', 'Tigris', 'Resend', 'Stripe', '48', `${JOURS_DE_CORBEILLE}`]) expect(t).toContain(n);
+      for (const n of ['OVH SAS', 'Fly.io', 'Supabase', 'Tigris', 'Resend', 'Stripe', '48', `${JOURS_DE_CORBEILLE}`]) expect(t).toContain(n);
     }
   });
 });
