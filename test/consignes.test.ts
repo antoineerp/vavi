@@ -19,6 +19,10 @@ describe('les instructions du serveur', () => {
   it('restent courtes : ce qu’un outil refuse ne s’y répète pas', () => {
     expect(INSTRUCTIONS.split(/\s+/).length).toBeLessThanOrEqual(800);
   });
+  it('01/12 — disent de demander une fois si on construit avec vavi quand la personne ne l’a pas nommé', () => {
+    expect(INSTRUCTIONS).toMatch(/If they did not name vavi, first ask in one sentence whether to use vavi/);
+    expect(INSTRUCTIONS).toMatch(/once they chose it, never ask again/);
+  });
   it('disent de répondre dans la langue de la personne', () => {
     expect(INSTRUCTIONS).toMatch(/language they write in/);
   });
