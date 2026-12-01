@@ -17,7 +17,7 @@ import { claudeYTravaille, lEtat, laTeinte } from '@/app/_partage/le-pilotage';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lesAbonnementsReels, PAGE_DE_L_ABONNEMENT } from '@/app/_partage/les-abonnements-reels';
 import { completerLAbonnement, lEtatDuCompte, lesFacturesDuCompte, lireLeRetourDuPaiement } from '@/lib/abonnements/l-abonnement';
-import { GRILLE_DU_CODE, OFFRES, OFFRES_PAYANTES } from '@/lib/abonnements/les-offres';
+import { GRILLE_DU_CODE, OFFRES, OFFRES_PAYANTES, PROJETS_SANS_LIMITE, lesProjetsDits } from '@/lib/abonnements/les-offres';
 import { choisir, nommerLaMarque, ouvrirLePortail, resilierALaFin } from './gestes';
 import { LONGUEUR_D_UNE_MARQUE, laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 
@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 const MOTS = {
   fr: { sousTitre: 'Votre offre, vos sites en ligne et vos factures.', essai: 'Essai gratuit',
     etatEssai: 'Vous êtes sur l’essai gratuit : vos projets se voient en aperçu, aucun n’est en ligne. Pour mettre un site en ligne, choisissez une offre.',
-    etatActif: (o: string, n: number, k: number) => `Offre ${o} : ${n} site${n > 1 ? 's' : ''} en ligne sur ${k} place${k > 1 ? 's' : ''}.`,
+    etatActif: (o: string, n: number, k: string) => `Offre ${o} : ${n} site${n > 1 ? 's' : ''} en ligne sur ${k} place${k === '1' ? '' : 's'}.`,
     prochain: (d: string) => `Prochain paiement le ${d}.`, dernier: (x: string, d: string) => `Dernier paiement : ${x} le ${d}.`, offertJusqu: (d: string) => `Offerte jusqu’au ${d}.`,
     choisirUneOffre: 'Choisir une offre', regler: 'Régler le paiement', publierLe: (n: string) => `Publier ${n}`,
     cEstFait: (n: string) => `C’est fait : votre offre est active. Vous pouvez maintenant publier ${n}.`, cEstFaitSans: 'C’est fait : votre offre est active. Vous pouvez publier vos projets.',
@@ -41,7 +41,7 @@ const MOTS = {
     pourQui: { site: '1 site vitrine en ligne', boutique: '1 boutique ou 1 app en ligne', pro: 'jusqu’à 5 sites, boutiques ou apps en ligne', agence: 'les freelances et agences : 10 sites ou apps de vos clients' } as Record<string, string> },
   en: { sousTitre: 'Your offer, your sites online and your invoices.', essai: 'Free trial',
     etatEssai: 'You are on the free trial: your projects can be seen in preview, none is online. To put a site online, choose an offer.',
-    etatActif: (o: string, n: number, k: number) => `${o} offer: ${n} site${n > 1 ? 's' : ''} online out of ${k} place${k > 1 ? 's' : ''}.`,
+    etatActif: (o: string, n: number, k: string) => `${o} offer: ${n} site${n > 1 ? 's' : ''} online out of ${k} place${k === '1' ? '' : 's'}.`,
     prochain: (d: string) => `Next payment on ${d}.`, dernier: (x: string, d: string) => `Last payment: ${x} on ${d}.`, offertJusqu: (d: string) => `Offered until ${d}.`,
     choisirUneOffre: 'Choose an offer', regler: 'Settle the payment', publierLe: (n: string) => `Publish ${n}`,
     cEstFait: (n: string) => `Done: your offer is active. You can now publish ${n}.`, cEstFaitSans: 'Done: your offer is active. You can publish your projects.',
@@ -89,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   // 1. Où l'on en est, en une phrase, et un seul geste.
   const phrase = !v ? null : v.etat === 'aucun' ? m.etatEssai
-    : v.etat === 'actif' ? (v.resilieALaFin ? t.resilieLe(OFFRES[v.offre].nom[c.langue], date(v.engageJusquAu ?? v.jusquAu)) : m.etatActif(OFFRES[v.offre].nom[c.langue], enLigne.length, v.projets))
+    : v.etat === 'actif' ? (v.resilieALaFin ? t.resilieLe(OFFRES[v.offre].nom[c.langue], date(v.engageJusquAu ?? v.jusquAu)) : m.etatActif(OFFRES[v.offre].nom[c.langue], enLigne.length, lesProjetsDits(v.projets, c.langue)))
       : v.etat === 'grace' ? t.grace(date(v.pauseLe)) : t.suspendu;
   // Ce qui a vraiment été payé (une réduction comprise), lu sur la dernière facture payée, jamais le prix de la grille.
   const dernier = f.lu ? f.valeur.find((x) => x.statut === 'paid') ?? null : null;
@@ -100,7 +100,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     : v.etat === 'actif' ? (venu && venu.enLigneEmpreinte === null ? <Link className="bouton" href={`/projets/${venu.id}`}>{m.publierLe(venu.nom)}</Link> : null)
       : v.etat === 'grace' && a.lu && a.valeur?.client ? <form action={ouvrirLePortail}><button type="submit">{m.regler}</button></form>
         : <a className="bouton" href="#offres">{m.choisirUneOffre}</a>;
-  const places = Array.from({ length: Math.max(compris, enLigne.length) }, (_, i) => ({ numero: i + 1, projet: enLigne[i] ?? null, enTrop: i >= compris }));
+  // Sans limite : les sites en ligne et une place libre, jamais un million de cases.
+  const places = Array.from({ length: Math.max(compris >= PROJETS_SANS_LIMITE ? enLigne.length + 1 : compris, enLigne.length) }, (_, i) => ({ numero: i + 1, projet: enLigne[i] ?? null, enTrop: i >= compris }));
 
   return (
     <div className="coquille">

@@ -138,10 +138,25 @@ export const leMontant = (offre: Offre, projetsEnPlus: number, grille: Grille = 
 export interface Offert { readonly offre: Offre; readonly projetsEnPlus: number; readonly jusquAu: string }
 
 /**
+ * L'offert SANS LIMITE (Antoine, 01/12 : « mon compte admin peut publier autant de sites que je le souhaite
+ * gratuitement ») : l'offre Agence (toutes natures), sans plafond de projets, sans fin. Il se pose depuis /admin
+ * (« Offrir », case « Sans limite ») sur n'importe quel compte, et se retire de même. Sa marque est sa date de fin,
+ * la seule que l'administrateur ne peut pas saisir en mois (au plus 120) : aucune colonne de plus dans la base.
+ */
+export const JUSQU_AU_SANS_LIMITE = '2999-12-31T00:00:00.000Z';
+export const PROJETS_SANS_LIMITE = 1_000_000;
+export const estSansLimite = (o: Pick<Offert, 'jusquAu'> | null): boolean => !!o && Date.parse(o.jusquAu) >= Date.parse(JUSQU_AU_SANS_LIMITE);
+/** PURE — le nombre de projets d'une offre, dit : « sans limite » au-delà de ce qu'aucune offre payante n'atteint. */
+export const lesProjetsDits = (n: number, langue: 'fr' | 'en'): string => (n >= PROJETS_SANS_LIMITE ? (langue === 'fr' ? 'sans limite' : 'unlimited') : String(n));
+
+/**
  * PURE — l'état du compte, l'offert compris : un abonnement payé et actif l'emporte ; sinon un offert encore valable
- * vaut un abonnement actif (même sur un impayé : l'administrateur l'a voulu) ; sinon l'état payé, tel quel.
+ * vaut un abonnement actif (même sur un impayé : l'administrateur l'a voulu) ; sinon l'état payé, tel quel. Un offert sans
+ * limite l'emporte sur tout.
  */
 export function lEtatAvecLOffert(paye: EtatDeLAbonnement, offert: Offert | null, maintenant: number): EtatDeLAbonnement {
+  // Sans limite : il l'emporte même sur un abonnement payé (il donne plus que toutes les offres).
+  if (estSansLimite(offert)) return { etat: 'actif', offre: 'agence', projets: PROJETS_SANS_LIMITE, jusquAu: null, resilieALaFin: true, offert: true };
   if (paye.etat === 'actif' || !offert) return paye;
   const fin = Date.parse(offert.jusquAu);
   if (!Number.isFinite(fin) || fin <= maintenant) return paye;

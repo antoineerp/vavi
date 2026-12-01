@@ -9,7 +9,7 @@
  */
 import { verifierLaSignature, type AppelStripe } from '@/lib/vente/stripe';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
-import { lEtat, lEtatAvecLOffert, lePeutPublier, laReductionDuPaiement, laFinDUneResiliation, estUneOffre, PROJETS_EN_PLUS_AU_PLUS, type Abonnement, type DroitDePublier, type EtatDeLAbonnement,
+import { lEtat, lEtatAvecLOffert, lePeutPublier, lesProjetsDits, laReductionDuPaiement, laFinDUneResiliation, estUneOffre, PROJETS_EN_PLUS_AU_PLUS, type Abonnement, type DroitDePublier, type EtatDeLAbonnement,
   type Grille, type Offert, type Reduction } from './les-offres';
 import { lEvenement, lesFactures, ouvrirLePaiement, ouvrirLePortail, resilier, type Facture, type MiseAJour } from './stripe-billing';
 
@@ -215,7 +215,8 @@ export async function ouvrirLePortailDuCompte(d: DependancesDesAbonnements, comp
 export function laVueDeLAbonnement(e: EtatDeLAbonnement, adresseDeLaPage: string): Record<string, unknown> {
   if (e.etat === 'aucun') return { plan: 'free trial', publishing: 'preview only: nothing goes online before the person chooses an offer', choose_an_offer: adresseDeLaPage };
   if (e.etat === 'suspendu') return { plan: e.offre, publishing: 'paused: a payment is missing, the published sites are paused (nothing erased)', settle_at: adresseDeLaPage };
-  if (e.etat === 'actif' && e.offert) return { plan: e.offre, projects_online_allowed: e.projets, publishing: `offered until ${e.jusquAu?.slice(0, 10)}: the person publishes with « Publier » in the console`, manage_at: adresseDeLaPage };
+  if (e.etat === 'actif' && e.offert) return { plan: e.offre, projects_online_allowed: lesProjetsDits(e.projets, 'en'),
+    publishing: `offered${e.jusquAu ? ` until ${e.jusquAu.slice(0, 10)}` : ', without end'}: the person publishes with « Publier » in the console`, manage_at: adresseDeLaPage };
   if (e.etat === 'grace') return { plan: e.offre, projects_online_allowed: e.projets, publishing: `a payment is missing: sites pause on ${e.pauseLe.slice(0, 10)}`, settle_at: adresseDeLaPage };
   return { plan: e.offre, projects_online_allowed: e.projets, publishing: 'the person publishes with « Publier » in the console', manage_at: adresseDeLaPage,
     ...(e.engageJusquAu ? { commitment: `one year, until ${e.engageJusquAu.slice(0, 10)}; renewed tacitly, then stoppable at any time` } : {}) };

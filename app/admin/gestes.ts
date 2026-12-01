@@ -9,7 +9,7 @@ const champ = (f: FormData, n: string) => { const v = f.get(n); return typeof v 
 
 export async function offrirUnAbonnement(f: FormData) {
   const { d } = await lAdministrateur();
-  revenir(await offrir(d, { compte: champ(f, 'compte'), offre: champ(f, 'offre'), enPlus: champ(f, 'en_plus'), mois: champ(f, 'mois'), motif: champ(f, 'motif') }));
+  revenir(await offrir(d, { compte: champ(f, 'compte'), offre: champ(f, 'offre'), enPlus: champ(f, 'en_plus'), mois: champ(f, 'mois'), motif: champ(f, 'motif'), sansLimite: champ(f, 'sans_limite') }));
 }
 export async function retirerUnOffert(f: FormData) {
   const { d } = await lAdministrateur();

@@ -7,7 +7,7 @@ import { lesTentatives } from '@/lib/administration/les-tentatives-du-connecteur
 import { TableauDeBord } from './le-tableau-de-bord';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { enClair, lePremierSite } from '@/lib/administration/le-premier-site';
-import { OFFRES, OFFRES_PAYANTES, type EtatDeLAbonnement } from '@/lib/abonnements/les-offres';
+import { OFFRES, OFFRES_PAYANTES, lesProjetsDits, type EtatDeLAbonnement } from '@/lib/abonnements/les-offres';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { changerLaGrille, offrirUnAbonnement, reduire, retirerLaReduction, retirerUnOffert } from './gestes';
 
@@ -19,7 +19,7 @@ const NATURES: Record<string, string> = { site: 'Site vitrine', boutique: 'Bouti
 const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' }) : '—');
 const euros = (c: number | null) => (c === null ? '—' : `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`);
 const lEtat = (e: EtatDeLAbonnement) => e.etat === 'aucun' ? 'essai'
-  : e.etat === 'actif' ? `${OFFRES[e.offre].nom.fr}${e.offert ? ' (offert)' : ''} · ${e.projets} projet(s)${e.resilieALaFin && !e.offert ? ' · résilié à la fin' : ''}`
+  : e.etat === 'actif' ? `${OFFRES[e.offre].nom.fr}${e.offert ? ' (offert)' : ''} · ${lesProjetsDits(e.projets, 'fr')} projet(s)${e.resilieALaFin && !e.offert ? ' · résilié à la fin' : ''}`
     : e.etat === 'grace' ? `${OFFRES[e.offre].nom.fr} · impayé, pause le ${date(e.pauseLe)}` : `${OFFRES[e.offre].nom.fr} · en pause`;
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -100,9 +100,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <label>Projets en plus<input type="number" name="en_plus" min={0} max={50} defaultValue={0} style={{ width: '5rem' }} /></label>
         <label>Durée (mois)<input type="number" name="mois" min={1} max={120} defaultValue={1} style={{ width: '5rem' }} /></label>
         <label>Motif<input name="motif" maxLength={200} placeholder="facultatif" /></label>
+        <label><input type="checkbox" name="sans_limite" value="oui" /> Sans limite (Agence, projets illimités, sans fin : l’offre et la durée ci-dessus sont ignorées)</label>
         <button type="submit">Offrir</button>
       </form>
-      {offerts.length > 0 && <ul className="liste carte">{offerts.map((c) => <li key={c.id}><span>{c.courriel} · {lEtat(c.etat)} · jusqu’au {date(c.etat.etat === 'actif' ? c.etat.jusquAu : null)}</span>
+      {offerts.length > 0 && <ul className="liste carte">{offerts.map((c) => <li key={c.id}><span>{c.courriel} · {lEtat(c.etat)} · {c.etat.etat === 'actif' && !c.etat.jusquAu ? 'sans fin' : `jusqu’au ${date(c.etat.etat === 'actif' ? c.etat.jusquAu : null)}`}</span>
         <form action={retirerUnOffert}><input type="hidden" name="compte" value={c.id} /><button type="submit" className="discret">Retirer</button></form></li>)}</ul>}
       <p className="attenue">Un abonnement offert ne passe pas par Stripe. Un abonnement payé et actif l’emporte sur lui.</p>
 
