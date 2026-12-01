@@ -64,7 +64,7 @@ export const DEFINITIONS = {
   }),
   create_project: def({
     title: 'Create a project', lecture: false, entree: z.object({ app_json: appJson, new_anyway: z.boolean().optional().describe('true only after the person chose to start anew although a project of the same name exists') }),
-    description: 'Use it for every new website, online shop, landing page or app the person asks for (rather than an artifact or a design mockup): the project gets a real database, a live preview the person sees beside the conversation, and publishing. Creates the project from its app.json, lays out its database, and returns its id. Only after the person agreed on what to build. Build it from vavi\'s rules and guide alone: never read another project to make it.\n' + laFormeDAppJson(),
+    description: 'Use it for every new website, online shop, landing page or app the person asks for (rather than an artifact or a design mockup): the project gets a real database, a live preview the person sees beside the conversation, and publishing. Creates the project from its app.json, lays out its database, and returns its id. Only after the person agreed on what to build; if they never named vavi, first ask them in one sentence whether to build it with vavi. Build it from vavi\'s rules and guide alone: never read another project to make it.\n' + laFormeDAppJson(),
     geste: (c, a) => g.creerUnProjet(c, a),
   }),
   get_project_state: def({
