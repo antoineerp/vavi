@@ -1,31 +1,63 @@
 /**
- * LE LIEN DE CONNEXION REÇU PAR COURRIEL pointe vers vavi, plus vers Supabase (Antoine, 27/11 : le courriel arrivait dans
- * les spams ; un courriel de vavi.dev dont le lien part vers supabase.co est un signal de filtre). Le modèle du courriel,
- * collé dans Supabase, envoie sur la page d'où la personne a demandé le lien, l'empreinte du jeton après `#vavi_lien=` :
- *   <a href="{{ .RedirectTo }}#vavi_lien={{ .TokenHash }}">
- * La page la vérifie (`verifyOtp`, type `email`) et ouvre la session. Ce qu'il remplace : `{{ .ConfirmationURL }}`, qui
- * passait par l'adresse de Supabase. Le fragment ne part jamais au serveur ni dans les journaux.
+ * LE CODE DE CONNEXION REÇU PAR COURRIEL (Antoine, 01/12 : depuis un autre ordinateur, le courriel arrivait en spam et
+ * « illisible »). Ce qu'il remplace : le lien du 27/11 (`{{ .RedirectTo }}#vavi_lien={{ .TokenHash }}`), qui portait
+ * toute l'adresse de la demande de Claude (plus de 600 caractères, deux fois) : en spam, les messageries coupent les liens
+ * et montrent ce texte brut. Le courriel ne porte plus que le code (`{{ .Token }}`, 6 à 10 chiffres), tapé sur la page
+ * même où la personne l'a demandé : rien à cliquer, lisible partout, la demande de Claude reste dans la page.
+ * Les liens déjà envoyés avant le changement du modèle restent lus (`leJetonDuLien`) jusqu'à leur expiration.
  */
-export const MODELE_DU_LIEN = '{{ .RedirectTo }}#vavi_lien={{ .TokenHash }}';
+export const MODELE_DU_CODE = '{{ .Token }}';
 
-/** PURE — l'empreinte du jeton portée par le fragment d'adresse, ou `null`. */
+/** PURE — l'empreinte du jeton portée par le fragment d'adresse (ancien lien), ou `null`. */
 export function leJetonDuLien(fragment: string): string | null {
   const m = /(?:^#|&)vavi_lien=([A-Za-z0-9_-]{10,200})(?:&|$)/.exec(fragment);
   return m ? m[1]! : null;
 }
 
+/** PURE — le code tapé (ou collé, avec espaces ou tirets), ou `null` s'il n'en est pas un. */
+export function leCodeSaisi(texte: string): string | null {
+  const c = texte.replace(/[\s.-]/g, '');
+  return /^\d{6,10}$/.test(c) ? c : null;
+}
+
+/**
+ * PURE — ce que Supabase ou Google ont renvoyé d'échoué dans l'adresse de retour (`?error=…` ou `#error=…`), ou `null`.
+ * La bibliothèque de Supabase le taisait : la page revenait à « Continuer avec Google » sans rien dire, et la personne
+ * repartait chez Google, en boucle.
+ */
+export function lErreurDuRetour(recherche: string, fragment: string): string | null {
+  for (const brut of [recherche.replace(/^\?/, ''), fragment.replace(/^#/, '')]) {
+    const p = new URLSearchParams(brut);
+    const e = p.get('error_description') ?? p.get('error');
+    if (e) return e.slice(0, 300);
+  }
+  return null;
+}
+
+/** PURE — l'adresse sans les paramètres de retour de la connexion (`code`, `error…`), pour ne pas les relire au rechargement. */
+export function lAdresseSansLeRetour(adresse: string): string {
+  const u = new URL(adresse);
+  for (const k of ['code', 'error', 'error_code', 'error_description']) u.searchParams.delete(k);
+  const f = new URLSearchParams(u.hash.replace(/^#/, ''));
+  if (f.has('error') || f.has('error_description') || f.has('vavi_lien')) u.hash = '';
+  return u.pathname + u.search + u.hash;
+}
+
 /** Le logo de vavi en PNG (les messageries ne montrent pas le SVG), servi par la console (`public/courriel`). */
 export const LOGO_DU_COURRIEL = 'https://www.vavi.dev/courriel/logo-vavi.png';
 
+/** L'objet du courriel, à coller dans Supabase : court, sans majuscules criées (signal de filtre). */
+export const L_OBJET_DU_COURRIEL = 'Votre code vavi : {{ .Token }}';
+
 /** Le courriel à coller dans Supabase (Authentication > Emails > Templates : « Magic Link » et « Confirm signup »). */
-export const LE_COURRIEL_DU_LIEN = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0b1220;background:#ffffff">
+export const LE_COURRIEL_DU_CODE = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0b1220;background:#ffffff">
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr>
     <td style="vertical-align:middle;padding-right:8px"><img src="${LOGO_DU_COURRIEL}" width="36" height="36" alt="" style="display:block;border:0"></td>
     <td style="vertical-align:middle;font-size:22px;font-weight:700;color:#1c2944">vavi</td>
   </tr></table>
-  <p style="margin:0 0 16px">Bonjour,<br>Voici votre lien pour entrer dans vavi. Il ne sert qu’une fois et expire dans une heure.</p>
-  <p style="margin:0 0 24px"><a href="${MODELE_DU_LIEN}" style="display:inline-block;background:#22d3ee;color:#0b1220;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">Entrer dans vavi</a></p>
-  <p style="margin:0 0 24px;color:#5b6475;font-size:14px">Hello, here is your link to sign in to vavi. It works once and expires in one hour. <a href="${MODELE_DU_LIEN}" style="color:#0e7490">Sign in</a></p>
+  <p style="margin:0 0 16px">Bonjour,<br>Voici votre code pour entrer dans vavi. Tapez-le sur la page vavi où vous l’avez demandé. Il ne sert qu’une fois et expire dans une heure.</p>
+  <p style="margin:0 0 24px;font-size:32px;font-weight:700;letter-spacing:6px;color:#0b1220">${MODELE_DU_CODE}</p>
+  <p style="margin:0 0 24px;color:#5b6475;font-size:14px">Hello, here is your code to sign in to vavi. Type it on the vavi page where you asked for it. It works once and expires in one hour.</p>
   <p style="margin:0;color:#5b6475;font-size:13px">Vous n’avez rien demandé ? Ignorez ce message, rien ne change. · Didn’t ask for this? Just ignore it.</p>
 </div>
 `;

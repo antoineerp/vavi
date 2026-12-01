@@ -5,21 +5,27 @@
  * constructor ») : au premier passage Supabase crée le compte, ensuite il connecte ; le retour revient sur cette même page,
  * où le client échange le code. Le fournisseur se règle dans Supabase (Authentication > Providers > Google) ; tant qu'il
  * ne l'est pas, le message de Supabase s'affiche sous le bouton. Une fois la session là, `suite` est appelée (aller à la page voulue, ou montrer l'autorisation).
+ * Par courriel (01/12) : un CODE à taper ici même (`le-lien-de-connexion.ts`), plus un lien. Un retour de Google qui
+ * échoue est DIT sous le bouton (avant, la page revenait muette au bouton et la personne repartait chez Google en boucle).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { clientDuNavigateur } from '@/lib/supabase/navigateur';
-import { leJetonDuLien } from './le-lien-de-connexion';
+import { lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lErreurDuRetour } from './le-lien-de-connexion';
 import { lAdresseDansLeNavigateur, leNavigateurIntegre, type NavigateurIntegre } from './le-navigateur-integre';
 
 export interface Session { readonly jeton: string; readonly courriel: string }
 
 const TEXTES = {
-  fr: { courriel: 'Votre adresse e-mail', envoyer: 'Recevoir un lien de connexion', envoye: 'Un lien vous a été envoyé. Ouvrez-le depuis votre messagerie, dans le navigateur de votre choix.', attente: 'Un instant…', google: 'Continuer avec Google', ou: 'ou par e-mail',
-    integre: (app: string | null) => `Vous êtes dans le navigateur ${app ? `de ${app}` : 'd’une app'} : Google y refuse la connexion. Recevez un lien par e-mail ci-dessous, ou ouvrez cette page dans votre navigateur.`,
-    ouvrir: 'Ouvrir dans mon navigateur', geste: 'Pour Google : touchez ⋯ (ou ↗) en haut de l’écran, puis « Ouvrir dans le navigateur ».' },
-  en: { courriel: 'Your e-mail address', envoyer: 'Get a sign-in link', envoye: 'A link was sent to you. Open it from your mailbox, in any browser.', attente: 'One moment…', google: 'Continue with Google', ou: 'or by e-mail',
-    integre: (app: string | null) => `You are in ${app ? `${app}’s` : 'an app’s'} browser: Google refuses to sign you in here. Get a link by e-mail below, or open this page in your browser.`,
-    ouvrir: 'Open in my browser', geste: 'For Google: tap ⋯ (or ↗) at the top of the screen, then “Open in browser”.' },
+  fr: { courriel: 'Votre adresse e-mail', envoyer: 'Recevoir un code par e-mail', attente: 'Un instant…', google: 'Continuer avec Google', ou: 'ou par e-mail',
+    integre: (app: string | null) => `Vous êtes dans le navigateur ${app ? `de ${app}` : 'd’une app'} : Google y refuse la connexion. Recevez un code par e-mail ci-dessous, ou ouvrez cette page dans votre navigateur.`,
+    ouvrir: 'Ouvrir dans mon navigateur', geste: 'Pour Google : touchez ⋯ (ou ↗) en haut de l’écran, puis « Ouvrir dans le navigateur ».',
+    envoyeCode: (a: string) => `Un code vous a été envoyé à ${a}. Tapez-le ci-dessous (regardez aussi dans les indésirables).`, code: 'Code reçu par e-mail', entrer: 'Entrer', autre: 'Changer d’adresse', codeFaux: 'Ce code ne ressemble pas à celui du courriel : 6 à 10 chiffres.', codeExpire: 'Ce code est faux ou a expiré. Vérifiez-le, ou changez d’adresse pour en recevoir un nouveau.',
+    retourGoogle: (e: string | null) => `La connexion avec Google n’a pas abouti${e ? ` (${e})` : ''}. Réessayez, ou recevez un code par e-mail.` },
+  en: { courriel: 'Your e-mail address', envoyer: 'Get a code by e-mail', attente: 'One moment…', google: 'Continue with Google', ou: 'or by e-mail',
+    integre: (app: string | null) => `You are in ${app ? `${app}’s` : 'an app’s'} browser: Google refuses to sign you in here. Get a code by e-mail below, or open this page in your browser.`,
+    ouvrir: 'Open in my browser', geste: 'For Google: tap ⋯ (or ↗) at the top of the screen, then “Open in browser”.',
+    envoyeCode: (a: string) => `A code was sent to ${a}. Type it below (check your spam folder too).`, code: 'Code received by e-mail', entrer: 'Sign in', autre: 'Use another address', codeFaux: 'This does not look like the code in the e-mail: 6 to 10 digits.', codeExpire: 'This code is wrong or has expired. Check it, or use another address to get a new one.',
+    retourGoogle: (e: string | null) => `Signing in with Google did not complete${e ? ` (${e})` : ''}. Try again, or get a code by e-mail.` },
 } as const;
 
 export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte: (s: Session) => ReactNode }) {
@@ -31,19 +37,34 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
   const [integre, setIntegre] = useState<NavigateurIntegre | null>(null);
   useEffect(() => { setIntegre(leNavigateurIntegre(navigator.userAgent)); }, []);
 
+  const [envoye, setEnvoye] = useState(false);
+  const [code, setCode] = useState('');
+
   useEffect(() => {
     const s = clientDuNavigateur();
-    const lire = () => s.auth.getSession().then(({ data }) =>
-      setSession(data.session ? { jeton: data.session.access_token, courriel: data.session.user.email ?? '' } : null));
-    // Arrivé par le lien du courriel : l'empreinte est dans le fragment ; on la vérifie, puis on l'efface de l'adresse.
+    const lire = () => s.auth.getSession().then(({ data }) => {
+      setSession(data.session ? { jeton: data.session.access_token, courriel: data.session.user.email ?? '' } : null);
+      return data.session;
+    });
+    // Arrivé par un ancien lien du courriel : l'empreinte est dans le fragment ; on la vérifie, puis on l'efface de l'adresse.
     const jeton = leJetonDuLien(window.location.hash);
     if (jeton) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       void s.auth.verifyOtp({ token_hash: jeton, type: 'email' }).then(({ error }) => { if (error) setMessage(error.message); void lire(); });
-    } else void lire();
+    } else {
+      // Revenu de Google : Supabase échange le code à l'initialisation ; ce qui échoue est dit, jamais tu.
+      const erreur = lErreurDuRetour(window.location.search, window.location.hash);
+      const revenu = erreur !== null || new URLSearchParams(window.location.search).has('code');
+      void s.auth.initialize().then(async ({ error }) => {
+        const ouverte = await lire();
+        if (!revenu) return;
+        window.history.replaceState(window.history.state, '', lAdresseSansLeRetour(window.location.href));
+        if (!ouverte) setMessage(t.retourGoogle(erreur ?? error?.message ?? null));
+      });
+    }
     const { data } = s.auth.onAuthStateChange(() => { void lire(); });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [t]);
 
   if (session === undefined) return <p>{t.attente}</p>;
   if (session) return <>{connecte(session)}</>;
@@ -55,8 +76,16 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
   return (
     <form className="carte" onSubmit={(e) => {
       e.preventDefault();
-      void clientDuNavigateur().auth.signInWithOtp({ email: courriel, options: { emailRedirectTo: window.location.href } })
-        .then(({ error }) => setMessage(error ? error.message : t.envoye));
+      if (envoye) {
+        const c = leCodeSaisi(code);
+        if (!c) { setMessage(t.codeFaux); return; }
+        setMessage(t.attente);
+        void clientDuNavigateur().auth.verifyOtp({ email: courriel, token: c, type: 'email' })
+          .then(({ error }) => setMessage(error ? (error.code === 'otp_expired' ? t.codeExpire : error.message) : null));
+        return;
+      }
+      void clientDuNavigateur().auth.signInWithOtp({ email: courriel, options: { emailRedirectTo: window.location.origin + lAdresseSansLeRetour(window.location.href) } })
+        .then(({ error }) => { if (error) setMessage(error.message); else { setEnvoye(true); setMessage(null); } });
     }}>
       {integre ? (
         <div role="note" className="integre">
@@ -70,9 +99,17 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
       </button>
       )}
       {!integre && <p className="attenue ou">{t.ou}</p>}
-      <label htmlFor="courriel">{t.courriel}</label>
-      <input id="courriel" type="email" required autoComplete="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} />
-      <button type="submit">{t.envoyer}</button>
+      {envoye ? (<>
+        <p role="status">{t.envoyeCode(courriel)}</p>
+        <label htmlFor="code">{t.code}</label>
+        <input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+        <button type="submit">{t.entrer}</button>
+        <button type="button" className="discret" onClick={() => { setEnvoye(false); setCode(''); setMessage(null); }}>{t.autre}</button>
+      </>) : (<>
+        <label htmlFor="courriel">{t.courriel}</label>
+        <input id="courriel" type="email" required autoComplete="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} />
+        <button type="submit">{t.envoyer}</button>
+      </>)}
       {message && <p role="status">{message}</p>}
     </form>
   );

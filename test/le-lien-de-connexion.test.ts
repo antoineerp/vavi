@@ -1,8 +1,8 @@
-/** Le lien de connexion du courriel arrive sur vavi : la page lit l'empreinte du jeton dans le fragment, et rien d'autre. */
+/** La connexion par courriel : un code à taper (01/12), les anciens liens encore lus, et les échecs du retour dits. */
 import { describe, expect, it } from 'vitest';
-import { LE_COURRIEL_DU_LIEN, leJetonDuLien, MODELE_DU_LIEN } from '@/app/_partage/le-lien-de-connexion';
+import { LE_COURRIEL_DU_CODE, L_OBJET_DU_COURRIEL, lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lErreurDuRetour, MODELE_DU_CODE } from '@/app/_partage/le-lien-de-connexion';
 
-describe('le lien de connexion', () => {
+describe('le lien de connexion (envoyé avant le 01/12)', () => {
   it('lit l’empreinte posée par le modèle, seule ou parmi d’autres paramètres', () => {
     expect(leJetonDuLien('#vavi_lien=pkce_0a1b2c3d4e5f6a7b8c9d')).toBe('pkce_0a1b2c3d4e5f6a7b8c9d');
     expect(leJetonDuLien('#x=1&vavi_lien=0a1b2c3d4e5f6a7b8c9d&y=2')).toBe('0a1b2c3d4e5f6a7b8c9d');
@@ -13,10 +13,32 @@ describe('le lien de connexion', () => {
     expect(leJetonDuLien('#vavi_lien=<script>')).toBeNull();
     expect(leJetonDuLien('#pas_vavi_lien=0a1b2c3d4e5f6a7b8c9d')).toBeNull();
   });
-  it('le modèle à coller dans Supabase porte ce lien, et plus l’adresse de Supabase', () => {
-    const modele = LE_COURRIEL_DU_LIEN;
-    expect(modele.split(MODELE_DU_LIEN).length).toBe(3);
-    expect(modele).toContain(MODELE_DU_LIEN);
-    expect(modele).not.toContain('ConfirmationURL');
+});
+
+describe('le code de connexion', () => {
+  it('le courriel porte le code, aucun lien : lisible même quand la messagerie coupe les liens', () => {
+    expect(LE_COURRIEL_DU_CODE).toContain(MODELE_DU_CODE);
+    expect(LE_COURRIEL_DU_CODE).not.toContain('<a ');
+    expect(LE_COURRIEL_DU_CODE).not.toMatch(/RedirectTo|ConfirmationURL|TokenHash/);
+    expect(L_OBJET_DU_COURRIEL).toContain(MODELE_DU_CODE);
+    expect(L_OBJET_DU_COURRIEL).not.toMatch(/[A-Z]{4,}/);
+  });
+  it('prend le code tapé ou collé avec ses espaces, rien d’autre', () => {
+    expect(leCodeSaisi(' 123 456 ')).toBe('123456');
+    expect(leCodeSaisi('1234-5678')).toBe('12345678');
+    expect(leCodeSaisi('12345')).toBeNull();
+    expect(leCodeSaisi('abcdef')).toBeNull();
+  });
+});
+
+describe('le retour de Google', () => {
+  it('dit l’échec renvoyé dans l’adresse, au lieu de revenir muet au bouton', () => {
+    expect(lErreurDuRetour('?client_id=x&error=server_error&error_description=Unable+to+exchange+external+code', '')).toBe('Unable to exchange external code');
+    expect(lErreurDuRetour('', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid')).toBe('Email link is invalid');
+    expect(lErreurDuRetour('?client_id=x&code=abc', '')).toBeNull();
+  });
+  it('retire le retour de l’adresse et garde la demande de Claude', () => {
+    expect(lAdresseSansLeRetour('https://www.vavi.dev/oauth/autoriser?client_id=x&state=s&code=abc')).toBe('/oauth/autoriser?client_id=x&state=s');
+    expect(lAdresseSansLeRetour('https://www.vavi.dev/connexion?suite=%2Fprojets#error=a&error_description=b')).toBe('/connexion?suite=%2Fprojets');
   });
 });
