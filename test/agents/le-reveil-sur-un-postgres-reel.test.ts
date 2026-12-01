@@ -161,6 +161,17 @@ describe.runIf(POSTGRES_PRESENT)('le réveil des agents, sur un PostgreSQL réel
     expect(n(`select public.vavi_le_tic(null);`)).toBe('f');
   });
 
+  // 01/12 : un agent qu'un logiciel du propriétaire appelle (n8n) est inscrit lui aussi ; l'appel reçu se prend comme une course.
+  it('7 bis. un agent au réveil `webhook` est inscrit ; l’appel de n8n se prend avec ses données', () => {
+    const REPONDEUR = { nom: 'repondeur', libelle: 'Répondeur', dit: 'Range chaque message laissé au téléphone.', reveil: { type: 'appel', accueil: 'Bonjour, laissez votre message après le bip.' } };
+    const DEPUIS_N8N = { nom: 'depuis_n8n', libelle: 'Prospects de n8n', dit: 'Range chaque prospect que le n8n du propriétaire envoie.', reveil: { type: 'webhook' } };
+    ecrire(appJson([MATIN, REPONDEUR, DEPUIS_N8N]));
+    expect(publier('e4b').ok).toBe(true);
+    expect(n(`select agent || ':' || (reveil ->> 'type') || ':' || coalesce(prochain::text, 'aucun') from public.vavi_agents_reveils where agent = 'depuis_n8n';`)).toBe('depuis_n8n:webhook:aucun');
+    n(`insert into public.vavi_agents_courses (projet, agent, declencheur) values ('${P}', 'depuis_n8n', ${j({ type: 'webhook', donnees: { nom: 'Durand', courriel: 'durand@exemple.fr' } })});`);
+    expect(JSON.parse(n(`select public.vavi_prendre_une_course();`))).toMatchObject({ agent: 'depuis_n8n', declencheur: { type: 'webhook', donnees: { nom: 'Durand' } } });
+  });
+
   // 29/11 : la console « Agents » lit les jetons du mois ; le propriétaire met en pause et plafonne.
   it('8. une course garde ses jetons ; un essai se note ; le mois se compte, avec le plafond et les pauses', () => {
     const a = JSON.parse(n(`select public.vavi_prendre_une_course();`) || 'null');

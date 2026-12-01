@@ -112,6 +112,12 @@ export type Declencheur =
    * (vide si la personne n'a rien dit), la confiance de la transcription (0 à 1) ; pendant `try_agent`, `essai` vaut true.
    */
   | { readonly type: 'appel'; readonly numero: string; readonly transcription: string; readonly confiance: number | null; readonly recu_le: string; readonly essai?: true }
+  /**
+   * Un appel d'un logiciel du propriétaire (réveil `webhook` : son n8n, Make, Zapier) : le corps reçu, un JSON tel
+   * qu'envoyé (un texte arrive en `{ texte }`), à vérifier comme toute entrée venue d'ailleurs ; pendant `try_agent`,
+   * `essai` vaut true et `donnees` est l'entrée de l'essai.
+   */
+  | { readonly type: 'webhook'; readonly donnees: unknown; readonly recu_le: string; readonly essai?: true }
   | { readonly type: 'essai'; readonly entree: string };
 
 export interface ContexteDAgent {

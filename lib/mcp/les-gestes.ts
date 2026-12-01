@@ -52,6 +52,7 @@ import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
 import { cheminDeLAgent } from '@/lib/backend/app/les-agents';
 import type { Course } from '@/lib/agents/le-moteur';
+import { LE_PAS_A_PAS_DE_N8N, SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
 import { CHEMIN_DES_PAQUETS, PAQUETS_MAX, lesPaquetsAjoutes, leFichierDesPaquets, verifierAuRegistre } from '@/lib/paquets/les-paquets';
 import { lIndex } from '@/squelette/l-index';
 
@@ -315,6 +316,7 @@ export const MODES_D_EMPLOI = {
   meta_client: 'connect Facebook pages, Instagram and Meta ads through the owner\'s own Meta app',
   linkedin_client: 'post on LinkedIn in the owner\'s name through their own LinkedIn app',
   google_verification: 'open a Google connection beyond the test users: Google\'s verification, step by step',
+  n8n: 'connect the owner\'s OWN automation tool (n8n, Make, Zapier) to the app, both ways: the tool wakes an agent (reveil `webhook`), the app calls the tool (connector n8n)',
   marketing_plan: 'be the marketing and sales director of the app: the interview, src/plan.json, the agents that do the work',
 } as const;
 export type ModeDEmploi = keyof typeof MODES_D_EMPLOI;
@@ -329,6 +331,8 @@ function lePasAPas(c: Contexte, nom: ModeDEmploi): readonly string[] {
     case 'google_verification': return laValidationGoogle(null, RETOUR_DE_LA_LIAISON);
     // Être le directeur marketing et commercial de l'app (29/11) : l'entretien, src/plan.json, les agents qui le font.
     case 'marketing_plan': return LE_PLAN_PAS_A_PAS;
+    // Brancher le n8n (Make, Zapier) du propriétaire, dans les deux sens (01/12) : vavi n'héberge aucun n8n.
+    case 'n8n': return LE_PAS_A_PAS_DE_N8N;
   }
 }
 
@@ -750,6 +754,10 @@ export async function poserUnSecret(c: Contexte, a: { project: string; name: str
   if (a.name.startsWith(PREFIXE_DU_CALENDRIER)) {
     return refuser('confirmation_requise', `An outside calendar (Airbnb, Booking…) is plugged in by the person in the vavi console: ${c.adresse}/projets/${a.project}/calendriers. vavi reads it every 15 minutes and before each payment; nothing to write in the app.`);
   }
+  // La clé des appels entrants (01/12) : vavi la crée dans la console, elle ne passe jamais par la conversation.
+  if (a.name === SECRET_DES_APPELS_ENTRANTS) {
+    return refuser('confirmation_requise', `The incoming key of the app is made by vavi when the person presses « Créer la clé » in the console: ${c.adresse}/projets/${a.project}/agents. Never ask for it in the conversation.`);
+  }
   const r = await c.projets.poserUnSecret(c.compte, a.project, a.name, c.scellerUnSecret(a.project, a.name, a.value));
   if (!r.lu) return panne(r.pourquoi);
   // Une clé Twilio posée dans une app dont un agent répond au téléphone : le numéro se branche dès que les trois y sont.
@@ -1027,6 +1035,7 @@ export async function essayerUnAgent(c: Contexte, a: { project: string; name: st
   const reveil = arbre.manifeste.agents.find((x) => x.nom === a.name)!.reveil;
   const quand = { wakes_up: reveil.type === 'bouton' ? 'from the button `<Agent nom>` of a page, for the roles of `reveil.par`'
     : reveil.type === 'appel' ? 'on each call to the owner\'s Twilio number (TWILIO_NUMERO): vavi picks up, says `accueil`, transcribes the message and gives it to the agent (ctx.declencheur: numero, transcription); this try passed `input` as the transcription. Once published with `publish`, vavi connects the number to it by itself'
+    : reveil.type === 'webhook' ? 'on each POST of an outside tool of the owner (their n8n, Make, Zapier) to the agent\'s address, with the app\'s incoming key: both are in the console screen Agents, under this agent (the owner creates the key there, never in the conversation); the body arrives in ctx.declencheur.donnees, and this try passed `input` as that body. Only the published version receives calls: `publish`, then guide the person with `get_project_state` `how_to: "n8n"`'
     : `${reveil.type === 'horaire' ? 'by itself at its time (Paris)' : `by itself on each new row of ${reveil.table} (never on a row an agent creates)`}, for the owner, once this version is published with \`publish\``};
   if (r.ok) return fait({ project: a.project, agent: a.name, passed: true, result: r.resultat, ...quand, ...commun, next: 'Check the log and the result. Tell the person what the agent does and when it wakes up.' });
   if (r.etape === 'bac_a_sable') return refuser('plateforme_en_panne', `${r.erreur}. This is not caused by your files.`);

@@ -51,6 +51,8 @@ export const Reveil = z.union([
     langue: z.preprocess((x) => (typeof x === 'string' ? x.replace('_', '-').replace(/^([a-z]{2})-([a-z]{2})$/i, (_, a: string, b: string) => `${a.toLowerCase()}-${b.toUpperCase()}`) : x),
       z.string().regex(/^[a-z]{2}-[A-Z]{2}$/, 'une langue parlée : fr-FR, en-GB, es-ES…')).optional().describe('la langue de l’accueil et du message ; absente : fr-FR') })
     .describe('quand on appelle le numéro Twilio du propriétaire (TWILIO_NUMERO) : vavi décroche, dit l’accueil, écoute et transcrit le message ; l’agent reçoit le numéro et le texte (`ctx.declencheur`)'),
+  z.object({ type: z.literal('webhook') })
+    .describe('quand un logiciel du propriétaire l’appelle (son n8n, Make, Zapier : 01/12) : POST à l’adresse de l’agent montrée dans l’écran Agents, avec la clé des appels entrants de l’app ; l’agent reçoit le corps (`ctx.declencheur.donnees`)'),
 ]);
 export type Reveil = z.infer<typeof Reveil>;
 

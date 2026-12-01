@@ -4,6 +4,7 @@
  * connecté (Supabase), puis passe par les fonctions de la plateforme, qui vérifient que le projet est à lui. Le résultat
  * revient à la page par son adresse (`?fait=`), jamais une valeur secrète.
  */
+import { SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
 import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { leJetonGoogle } from '@/lib/seo/la-note';
 import { classerUnMessage, effacerUnMessage } from '@/lib/formulaires/sur-supabase';
@@ -129,6 +130,7 @@ export async function poserUnSecret(id: string, formulaire: FormData) {
   if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(nom) || valeur.length === 0 || valeur.length > 8000) retour(id, { erreur: 'secret_mal_forme' }, 'secrets');
   if (nom.startsWith(PREFIXE_DU_SECRET) || nom.startsWith(PREFIXE_DU_CLIENT)) retour(id, { erreur: 'secret_d_un_connecteur' }, 'secrets');
   if (nom.startsWith(PREFIXE_DU_CALENDRIER)) retour(id, { erreur: 'secret_d_un_calendrier' }, 'secrets');
+  if (nom === SECRET_DES_APPELS_ENTRANTS) retour(id, { erreur: 'secret_des_appels_entrants' }, 'secrets');
   const c = await laConsole(`/projets/${id}`);
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, valeur));
   retour(id, r.lu ? { fait: 'secret', nom } : { erreur: 'panne' }, 'secrets');

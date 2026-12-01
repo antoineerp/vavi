@@ -162,6 +162,8 @@ function lAgentRepare(a: Brut, dire: (m: string) => void): Brut {
     if (typeof y.type === 'string' && CADENCE[enIdentifiant(y.type) ?? ''] && y.type !== 'horaire') { y.cadence ??= CADENCE[enIdentifiant(y.type)!]; y.type = 'horaire'; }
     // 29/11 : le réveil d'un agent qui répond au téléphone, nommé autrement.
     if (typeof y.type === 'string' && ['telephone', 'phone', 'call', 'appel_entrant', 'appel_recu'].includes(enIdentifiant(y.type) ?? '')) y.type = 'appel';
+    // 01/12 : le réveil d'un agent qu'un autre logiciel appelle, nommé par ce logiciel.
+    if (typeof y.type === 'string' && ['n8n', 'make', 'zapier', 'webhooks', 'web_hook', 'http', 'pipedream'].includes(enIdentifiant(y.type) ?? '')) y.type = 'webhook';
     if (y.type === 'appel' && y.accueil === undefined && typeof y.message === 'string') { y.accueil = y.message; delete y.message; }
     if (y.type === 'horaire') {
       if (typeof y.cadence === 'string' && CADENCE[enIdentifiant(y.cadence) ?? '']) y.cadence = CADENCE[enIdentifiant(y.cadence)!];

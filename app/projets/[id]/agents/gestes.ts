@@ -1,13 +1,15 @@
 'use server';
 /**
  * Les gestes de l'écran « Agents » (`lib/agents/la-conso.ts`) : mettre un agent en pause ou le reprendre, poser le plafond
- * de jetons du mois pour toute l'app, lancer maintenant un agent à heure fixe. Chacun vérifie le compte connecté et que le
+ * de jetons du mois pour toute l'app, lancer maintenant un agent à heure fixe, créer la clé des appels entrants. Chacun vérifie le compte connecté et que le
  * projet est à lui.
  */
 import { redirect } from 'next/navigation';
 import { laConsole } from '@/app/_partage/la-console';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lirePlafond, TOUTE_L_APP } from '@/lib/agents/la-conso';
+import { SECRET_DES_APPELS_ENTRANTS, uneCleNeuve } from '@/lib/agents/l-appel-entrant';
+import { scellerUnSecret } from '@/lib/mcp/les-jetons';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOM = /^[a-z][a-z0-9_]{0,62}$/;
@@ -50,4 +52,16 @@ export async function lancerMaintenant(id: string, agent: string) {
   if (r.error) return retour(id, { erreur: 'panne' });
   void fetch(`${adresseDeLaPlateforme()}/api/agents/tic`, { method: 'POST' }).catch(() => undefined);
   retour(id, { fait: 'lance', agent });
+}
+
+/**
+ * La clé des appels entrants de l'app (01/12, `lib/agents/l-appel-entrant.ts`) : vavi la crée, scellée comme un secret ;
+ * la renouveler arrête l'ancienne aussitôt. Elle se lit dans cet écran, jamais dans la conversation.
+ */
+export async function creerLaCleDesAppels(id: string) {
+  if (!ID.test(id)) redirect('/projets');
+  const c = await laConsoleDuProjet(id);
+  const r = await c.projets.poserUnSecret(c.compte, id, SECRET_DES_APPELS_ENTRANTS, scellerUnSecret(id, SECRET_DES_APPELS_ENTRANTS, uneCleNeuve()));
+  if (!r.lu) return retour(id, { erreur: 'panne' });
+  retour(id, { fait: 'cle' });
 }

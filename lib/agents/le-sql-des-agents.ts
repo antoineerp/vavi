@@ -12,7 +12,8 @@
  *  · Chaque minute, `pg_cron` appelle `vavi_le_tic` : les heures dues deviennent des courses, et vavi n'est appelé (pg_net)
  *    que s'il y a à faire — le serveur dort le reste du temps.
  *  · Un agent au réveil `appel` (29/11) est inscrit lui aussi, sans heure ni table : un appel reçu au numéro du propriétaire
- *    (`/api/telephone/<projet>/message`) met sa course en file.
+ *    (`/api/telephone/<projet>/message`) met sa course en file. De même un agent au réveil `webhook` (01/12) : l'appel
+ *    d'un logiciel du propriétaire (`/api/agents/<projet>/webhook/<agent>`, `l-appel-entrant.ts`).
  *  · Le serveur prend une course (`vavi_prendre_une_course`, une à la fois entre plusieurs serveurs), la fait tourner, la
  *    finit (`vavi_finir_une_course`) : son issue, son journal, ses appels à l'IA restent 62 jours, lus par la console.
  *    Une course prise et jamais finie (serveur arrêté) se reprend une fois, puis se dit arrêtée.
@@ -120,7 +121,7 @@ BEGIN
   SELECT contenu::jsonb INTO m FROM public.vavi_fichiers WHERE projet = p_projet AND chemin = 'app.json';
   IF jsonb_typeof(m -> 'agents') = 'array' THEN
     SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO seuls FROM jsonb_array_elements(m -> 'agents') x
-      WHERE x -> 'reveil' ->> 'type' IN ('horaire', 'evenement', 'appel') AND x ->> 'nom' ~ '^[a-z][a-z0-9_]{0,62}$';
+      WHERE x -> 'reveil' ->> 'type' IN ('horaire', 'evenement', 'appel', 'webhook') AND x ->> 'nom' ~ '^[a-z][a-z0-9_]{0,62}$';
   END IF;
   DELETE FROM public.vavi_agents_reveils v WHERE v.projet = p_projet
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(seuls) x WHERE x ->> 'nom' = v.agent);
