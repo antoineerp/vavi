@@ -30,7 +30,7 @@ export interface LeTableauBrut {
   readonly reductions: readonly { id: string; compte: string | null; pourcent: number; mois: number; coupon: string; valable_jusqu_au: string; retiree_le: string | null; cree_le: string }[];
   readonly tarifs: Readonly<Record<string, unknown>>;
   readonly ventes: readonly { schema: string; devise: string; nombre: number; centimes: number; recentes: number }[];
-  readonly builds_en_echec: readonly { projet: string; le: string; ecarts: number }[];
+  readonly builds_en_echec: readonly { projet: string; le: string; ecarts: number; premiere?: unknown }[];
   readonly gestes: readonly { geste: string; cible: string | null; detail: Record<string, unknown>; le: string }[];
 }
 
@@ -55,8 +55,25 @@ export interface LeTableau {
   readonly parNature: readonly { readonly nature: string; readonly crees: number; readonly enLigne: number; readonly payants: number; readonly visites: number; readonly ventes: number }[];
   readonly visites: { readonly total: number; readonly parSite: readonly { readonly nom: string; readonly visites: number }[] };
   readonly reductions: LeTableauBrut['reductions'];
-  readonly buildsEnEchec: LeTableauBrut['builds_en_echec'];
+  /** Chaque build en échec, avec sa première erreur en clair (`null` : la base ne la dit pas). */
+  readonly buildsEnEchec: readonly { readonly projet: string; readonly le: string; readonly ecarts: number; readonly erreur: string | null }[];
   readonly gestes: LeTableauBrut['gestes'];
+}
+
+/** PURE — le tableau sans les projets des administrateurs (leurs essais) ni leurs builds en échec : sans ce second
+ * filtre, un essai d'Antoine se lisait « Projet supprimé » dans les builds en échec (incident du 01/12). */
+export function sansLesAdministrateurs(b: LeTableauBrut, admins: ReadonlySet<string>): LeTableauBrut {
+  const leurs = new Set(b.projets.filter((p) => admins.has(p.proprietaire)).map((p) => p.id));
+  return { ...b, projets: b.projets.filter((p) => !leurs.has(p.id)), builds_en_echec: b.builds_en_echec.filter((x) => !leurs.has(x.projet)) };
+}
+
+/** PURE — la première erreur d'un build en échec (`{ fichier, fait }`, `construire.ts`), en une ligne : « fichier — fait ». */
+export function laPremiereErreur(e: unknown): string | null {
+  if (!e || typeof e !== 'object') return null;
+  const { fichier, fait } = e as { fichier?: unknown; fait?: unknown };
+  if (typeof fait !== 'string' || !fait.trim()) return null;
+  const ligne = `${typeof fichier === 'string' && fichier ? `${fichier} — ` : ''}${fait.replace(/\s+/g, ' ').trim()}`;
+  return ligne.length > 300 ? `${ligne.slice(0, 299)}…` : ligne;
 }
 
 /** PURE — le tableau, de la base agrégée et des comptes de Supabase. `schemaDe` : le schéma de la base d'un projet. */
@@ -104,7 +121,7 @@ export function leTableau(b: LeTableauBrut, comptes: readonly UnCompte[], mainte
     projets,
     visites: { total: b.projets.reduce((n, p) => n + Number(p.visites), 0),
       parSite: b.projets.filter((p) => Number(p.visites) > 0).map((p) => ({ nom: p.nom, visites: Number(p.visites) })).sort((x, y) => y.visites - x.visites) },
-    reductions: b.reductions, buildsEnEchec: b.builds_en_echec, gestes: b.gestes,
+    reductions: b.reductions, buildsEnEchec: b.builds_en_echec.map((x) => ({ projet: x.projet, le: x.le, ecarts: x.ecarts, erreur: laPremiereErreur(x.premiere) })), gestes: b.gestes,
   };
 }
 

@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { estAdministrateur, leTableau, lesTableauxDeBord, lEtatDesServices, type LeTableauBrut } from '@/lib/administration/le-tableau';
-import { changerLesPrix, creerUneReduction, lesCentimes, offrir, retirerUneReduction, type DependancesDeLAdministration } from '@/lib/administration/les-gestes';
+import { estAdministrateur, laPremiereErreur, leTableau, lesTableauxDeBord, lEtatDesServices, sansLesAdministrateurs, type LeTableauBrut } from '@/lib/administration/le-tableau';
+import { changerLesPrix, creerUneReduction, lesCentimes, offrir, retirerUneReduction, supprimerUnCompte, type DependancesDeLAdministration } from '@/lib/administration/les-gestes';
 import { CHEMIN_DE_LA_MIGRATION_DE_L_ADMINISTRATION, laMigrationDeLAdministration } from '@/lib/administration/le-sql-de-l-administration';
 
 const A = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -86,7 +86,9 @@ describe('les gestes', () => {
       poserLesTarifs: async (t) => { poses.push(t); return null; },
       ajouterLaReduction: async (r) => { poses.push(r); return null; }, retirerLaReduction: async () => null,
       lesAbonnementsEnCours: async (c) => ({ lu: true, valeur: c ? [{ compte: A, abonnement: 'sub_A000001' }] : [{ compte: A, abonnement: 'sub_A000001' }, { compte: B, abonnement: 'sub_REFUSE1' }] }),
-      noter: async (geste, cible, detail) => { notes.push({ geste, cible, detail }); }, ...x };
+      noter: async (geste, cible, detail) => { notes.push({ geste, cible, detail }); },
+      leCourriel: async (c) => (c === A ? 'Client@Exemple.fr' : null),
+      supprimerLeCompte: async (c) => { poses.push({ supprime: c }); return { lu: true, valeur: { projets: 3 } }; }, ...x };
     return { deps, notes, appels, poses };
   };
   it('offrir : un compte qui existe, une offre de la grille, une durée bornée ; noté au journal', async () => {
@@ -126,6 +128,47 @@ describe('les gestes', () => {
     expect(await creerUneReduction(d({ cle: null }).deps, { compte: A, pourcent: '20', mois: '3', jours: '' })).toMatchObject({ fait: false });
     expect(x.appels).toHaveLength(0);
     expect(await retirerUneReduction(x.deps, 'pas-un-id')).toMatchObject({ fait: false });
+  });
+  // Antoine, 01/12 : « il faut aussi que je puisse supprimer des utilisateurs ».
+  it('supprimer un compte : son adresse retapée et « je comprends », jamais un administrateur ni un abonnement Stripe en cours', async () => {
+    const sansAbonnement = { lesAbonnementsEnCours: async () => ({ lu: true as const, valeur: [] }) };
+    const jamaisAdmin = () => false;
+    const x = d(sansAbonnement);
+    expect(await supprimerUnCompte(x.deps, { compte: C, confirmation: 'x', compris: 'oui' }, jamaisAdmin)).toEqual({ fait: false, pourquoi: 'compte inconnu' });
+    expect(await supprimerUnCompte(x.deps, { compte: A, confirmation: 'autre@exemple.fr', compris: 'oui' }, jamaisAdmin)).toMatchObject({ fait: false });
+    expect(await supprimerUnCompte(x.deps, { compte: A, confirmation: ' client@exemple.fr ', compris: undefined }, jamaisAdmin)).toMatchObject({ fait: false });
+    expect(await supprimerUnCompte(x.deps, { compte: A, confirmation: 'client@exemple.fr', compris: 'oui' }, () => true)).toEqual({ fait: false, pourquoi: 'un compte administrateur ne se supprime pas ici' });
+    expect(await supprimerUnCompte(d({ ...sansAbonnement, admin: A }).deps, { compte: A, confirmation: 'client@exemple.fr', compris: 'oui' }, jamaisAdmin)).toMatchObject({ fait: false });
+    const abonne = d();
+    expect(await supprimerUnCompte(abonne.deps, { compte: A, confirmation: 'client@exemple.fr', compris: 'oui' }, jamaisAdmin)).toMatchObject({ fait: false, pourquoi: expect.stringContaining('résilie-le') });
+    expect(abonne.poses).toEqual([]);
+    expect(x.poses).toEqual([]);
+    expect(x.notes).toEqual([]);
+    expect(await supprimerUnCompte(x.deps, { compte: A, confirmation: ' client@exemple.fr ', compris: 'oui' }, jamaisAdmin)).toEqual({ fait: true, dit: 'compte Client@Exemple.fr supprimé, avec 3 projet(s) et leurs données' });
+    expect(x.poses).toEqual([{ supprime: A }]);
+    expect(x.notes).toEqual([{ geste: 'supprimer_un_compte', cible: A, detail: { courriel: 'Client@Exemple.fr', projets: 3 } }]);
+  });
+});
+
+// INCIDENT 01/12 (Antoine) : « Projet supprimé depuis (f6952e07) » dans les builds en échec : c'était son propre projet,
+// retiré de la liste des projets (essai d'un administrateur) mais pas de ses builds. Et seul le nombre d'erreurs se lisait.
+describe('INCIDENT 01/12 — les builds en échec des administrateurs, et la première erreur', () => {
+  const brut = (): LeTableauBrut => ({ projets: [
+    { id: 'p-admin', proprietaire: B, nom: 'Essai', cree_le: iso(T), en_ligne: false, en_ligne_le: null, modifie_le: iso(T), nature: 'app', visites: 0 },
+    { id: 'p-client', proprietaire: A, nom: 'Client', cree_le: iso(T), en_ligne: false, en_ligne_le: null, modifie_le: iso(T), nature: 'site', visites: 0 }],
+    abonnements: [], offerts: [], reductions: [], tarifs: {}, ventes: [], gestes: [],
+    builds_en_echec: [{ projet: 'p-admin', le: iso(T), ecarts: 8 }, { projet: 'p-client', le: iso(T), ecarts: 2, premiere: { fichier: 'src/pages/index.tsx', fait: 'ligne 12 :\n  JSX non fermé (TS17008)' } }] });
+  it('sans les administrateurs : ni leurs projets ni leurs builds', () => {
+    const b = sansLesAdministrateurs(brut(), new Set([B]));
+    expect(b.projets.map((p) => p.id)).toEqual(['p-client']);
+    expect(b.builds_en_echec.map((x) => x.projet)).toEqual(['p-client']);
+  });
+  it('la première erreur, en une ligne : fichier — fait ; rien d’inventé quand la base ne la dit pas', () => {
+    const t = leTableau(sansLesAdministrateurs(brut(), new Set([B])), [], T, () => null);
+    expect(t.buildsEnEchec).toEqual([{ projet: 'p-client', le: iso(T), ecarts: 2, erreur: 'src/pages/index.tsx — ligne 12 : JSX non fermé (TS17008)' }]);
+    expect(laPremiereErreur(undefined)).toBeNull();
+    expect(laPremiereErreur({ f: 1 })).toBeNull();
+    expect(laPremiereErreur({ fichier: null, fait: 'x'.repeat(400) })).toHaveLength(300);
   });
 });
 

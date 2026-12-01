@@ -25,7 +25,7 @@ describe.runIf(POSTGRES_PRESENT)('l’administration, sur un PostgreSQL réel', 
       insert into public.vavi_fichiers (projet, chemin, contenu) values ('${P1}', 'app.json', '{ "nature": "boutique", "tables": [] }'), ('${P2}', 'app.json', '{ pas du json "nature": ');
       insert into public.vavi_visites (projet, chemin, jour) values ('${P1}', '/', current_date), ('${P1}', '/a', current_date), ('${P1}', '/', current_date - 90);
       insert into public.vavi_ventes_confirmees (session_id, schema_de_l_app, commande, montant_centimes, devise) values ('cs_1', 'app_11111111_1111_4111_8', 'c1', 4500, 'eur'), ('cs_2', 'app_11111111_1111_4111_8', 'c2', 500, 'eur');
-      insert into public.vavi_builds (projet, empreinte, vert, ecarts) values ('${P2}', 'x', false, '[{"f":1},{"f":2}]');
+      insert into public.vavi_builds (projet, empreinte, vert, ecarts) values ('${P2}', 'x', false, '[{"fichier":"src/a.tsx","fait":"ligne 3 : erreur"},{"f":2}]');
       insert into public.vavi_tarifs (cle, centimes) values ('site', 2400);
       insert into public.vavi_offerts (compte, offre, jusqu_au) values ('${MOI}', 'pro', now() + interval '30 days');`);
     pg.service(`insert into public.vavi_gestes_admin (admin, geste, cible) values ('${MOI}', 'offrir', '${MOI}');`);
@@ -38,7 +38,7 @@ describe.runIf(POSTGRES_PRESENT)('l’administration, sur un PostgreSQL réel', 
     const t = JSON.parse(r.sortie) as LeTableauBrut;
     expect(t.projets.map((p) => [p.nom, p.nature, p.visites, p.en_ligne]).sort()).toEqual([['Brouillon', null, 0, false], ['Vélos', 'boutique', 2, true]]);
     expect(t.ventes).toEqual([{ schema: 'app_11111111_1111_4111_8', devise: 'eur', nombre: 2, centimes: 5000, recentes: 2 }]);
-    expect(t.builds_en_echec).toMatchObject([{ projet: P2, ecarts: 2 }]);
+    expect(t.builds_en_echec).toMatchObject([{ projet: P2, ecarts: 2, premiere: { fichier: 'src/a.tsx', fait: 'ligne 3 : erreur' } }]);
     expect(t.tarifs).toEqual({ site: 2400 });
     expect(t.offerts).toMatchObject([{ compte: MOI, offre: 'pro' }]);
     expect(t.gestes).toMatchObject([{ geste: 'offrir', cible: MOI }]);
@@ -119,5 +119,28 @@ describe.runIf(POSTGRES_PRESENT)('l’administration, sur un PostgreSQL réel', 
     expect(pg.service(`insert into public.vavi_tarifs (cle, centimes) values ('gratuit', 0);`).ok).toBe(false);
     expect(pg.service(`insert into public.vavi_reductions (pourcent, mois, coupon_stripe, valable_jusqu_au) values (120, 3, 'cpn_1', now());`).ok).toBe(false);
     expect(pg.service(`insert into public.vavi_reductions (pourcent, mois, coupon_stripe, valable_jusqu_au) values (20, 3, 'cpn_1', now());`).ok).toBe(true);
+  });
+  // Antoine, 01/12 : supprimer un compte depuis /admin — ses projets (et leur schéma de données), puis le compte.
+  it('supprimer un compte : son schéma de données, ses projets, le compte ; jamais un visiteur d’une app ; la plateforme seule', () => {
+    const LUI = 'dddddddd-0000-4000-8000-00000000000d', VISITEUR = 'eeeeeeee-0000-4000-8000-00000000000e';
+    const P3 = '33333333-3333-4333-8333-333333333333';
+    pg.admin(`insert into auth.users (id, email) values ('${LUI}', 'lui@a.fr'), ('${VISITEUR}', 'v@a.fr');
+      insert into public.vavi_projets (id, proprietaire, nom) values ('${P3}', '${LUI}', 'Le sien');
+      insert into public.vavi_builds (projet, empreinte, vert) values ('${P3}', 'y', false);
+      create schema app_33333333_3333_4333_8; create table app_33333333_3333_4333_8.t (x int);
+      create table if not exists public.origine_des_comptes (compte uuid primary key, origine text not null);
+      insert into public.origine_des_comptes values ('${LUI}', 'plateforme'), ('${VISITEUR}', 'app_33333333_3333_4333_8');`);
+    expect(pg.comme(LUI, `select public.vavi_admin_supprimer_un_compte('${LUI}');`).ok).toBe(false);
+    expect(pg.service(`select public.vavi_admin_supprimer_un_compte('${VISITEUR}');`).ok).toBe(false);
+    expect(pg.service(`select public.vavi_admin_supprimer_un_compte('ffffffff-0000-4000-8000-00000000000f');`).ok).toBe(false);
+    const r = pg.service(`select public.vavi_admin_supprimer_un_compte('${LUI}');`);
+    expect(r.ok).toBe(true);
+    expect(JSON.parse(r.sortie)).toEqual({ projets: 1 });
+    expect(pg.admin(`select count(*) from auth.users where id = '${LUI}';`)).toBe('0');
+    expect(pg.admin(`select count(*) from public.vavi_projets where id = '${P3}';`)).toBe('0');
+    expect(pg.admin(`select count(*) from public.vavi_builds where projet = '${P3}';`)).toBe('0');
+    expect(pg.admin(`select count(*) from pg_namespace where nspname = 'app_33333333_3333_4333_8';`)).toBe('0');
+    expect(pg.admin(`select count(*) from public.origine_des_comptes where compte = '${LUI}';`)).toBe('0');
+    expect(pg.admin(`select count(*) from public.vavi_projets where proprietaire = '${MOI}';`)).toBe('2');
   });
 });
