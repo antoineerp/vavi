@@ -82,7 +82,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {!enLigne && <p className="attenue">{m.pasEnLigne}</p>}
       </div>
       {nom && domaineDesApps && (
-        <form action={renommer.bind(null, id)} className="carte" autoComplete="off">
+        <form id="adresse-vavi" action={renommer.bind(null, id)} className="carte" autoComplete="off">
           <label htmlFor="nom">{m.nomDuSite}</label>
           <div className="ligne" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="attenue">https://</span>
@@ -93,8 +93,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <button type="submit">{m.changerLeNom}</button>
         </form>
       )}
-      {!d.lu ? <p role="alert">{m.erreurs.panne} ({d.pourquoi})</p> : !branche && !domaine ? <div className="carte"><p className="attenue">{m.nonActive}</p></div> : !domaine ? (
-        <form action={brancher.bind(null, id)} className="carte" autoComplete="off">
+      {!d.lu ? <p role="alert">{m.erreurs.panne} ({d.pourquoi})</p> : !branche && !domaine ? <div id="nom-de-domaine" className="carte"><p className="attenue">{m.nonActive}</p></div> : !domaine ? (
+        <form id="nom-de-domaine" action={brancher.bind(null, id)} className="carte" autoComplete="off">
           <label htmlFor="domaine">{m.saisir}</label>
           <input id="domaine" name="domaine" placeholder={m.exemple} maxLength={253} required inputMode="url" />
           <button type="submit" style={{ marginTop: '0.75rem' }}>{m.brancher}</button>

@@ -9,15 +9,9 @@
  */
 import { lEtat, lEtatAvecLOffert, estUneOffre, type EtatDeLAbonnement, type Grille, type Offert, laGrille } from '@/lib/abonnements/les-offres';
 
-export const VARIABLE_DES_ADMINISTRATEURS = 'VAVI_ADMINS';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** PURE — le compte est-il administrateur ? Une adresse ne compte que confirmée par Supabase. */
-export function estAdministrateur(liste: string | undefined, personne: { readonly id: string; readonly courriel: string | null; readonly confirme: boolean }): boolean {
-  const entrees = (liste ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return entrees.some((e) => (UUID.test(e) ? e === personne.id.toLowerCase() : personne.confirme && !!personne.courriel && e === personne.courriel.trim().toLowerCase()));
-}
+// Les administrateurs vivent avec les abonnements (un administrateur publie sans offre, 02/12) ; dits ici aussi.
+import { estAdministrateur, VARIABLE_DES_ADMINISTRATEURS } from '@/lib/abonnements/les-administrateurs';
+export { estAdministrateur, VARIABLE_DES_ADMINISTRATEURS };
 
 export interface UnCompte { readonly id: string; readonly courriel: string | null; readonly creeLe: string; readonly derniereConnexion: string | null }
 

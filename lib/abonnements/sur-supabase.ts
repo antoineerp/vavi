@@ -1,11 +1,15 @@
 /** Les abonnements dans la base de la plateforme, sous la clé de service (`le-sql-des-abonnements.ts`). */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { estUneOffre, laGrille } from './les-offres';
+import { estUneOffre, laGrille, JUSQU_AU_SANS_LIMITE, type Offert } from './les-offres';
+import { estAdministrateur, laListeNommeDesAdresses, VARIABLE_DES_ADMINISTRATEURS } from './les-administrateurs';
 import type { DependancesDesAbonnements } from './l-abonnement';
 
-type Base = Pick<SupabaseClient, 'from' | 'rpc'>;
+type Base = Pick<SupabaseClient, 'from' | 'rpc'> & { readonly auth?: Pick<SupabaseClient['auth'], 'admin'> };
 
-export function abonnementsSurSupabase(base: Base): Pick<DependancesDesAbonnements, 'lAbonnement' | 'lOffert' | 'laGrille' | 'lesReductions' | 'appliquer' | 'leCompteDe' | 'autresEnLigne'> {
+/** L'offert d'un administrateur de vavi : sans limite, sans rien poser dans /admin (Antoine, 02/12). */
+const L_OFFERT_DE_L_ADMINISTRATEUR: Offert = { offre: 'agence', projetsEnPlus: 0, jusquAu: JUSQU_AU_SANS_LIMITE };
+
+export function abonnementsSurSupabase(base: Base, administrateurs: string | undefined = process.env[VARIABLE_DES_ADMINISTRATEURS]): Pick<DependancesDesAbonnements, 'lAbonnement' | 'lOffert' | 'laGrille' | 'lesReductions' | 'appliquer' | 'leCompteDe' | 'autresEnLigne'> {
   return {
     async lAbonnement(compte) {
       const r = await base.from('vavi_abonnements').select('offre, projets_en_plus, statut, fin_de_periode, impaye_depuis, resilie_a_la_fin, client_stripe, abonnement_stripe, engage_jusqu_au')
@@ -18,6 +22,14 @@ export function abonnementsSurSupabase(base: Base): Pick<DependancesDesAbonnemen
         resilieALaFin: a.resilie_a_la_fin, client: a.client_stripe, abonnement: a.abonnement_stripe, engageJusquAu: a.engage_jusqu_au } };
     },
     async lOffert(compte) {
+      // UN ADMINISTRATEUR PUBLIE SANS OFFRE (Antoine, 02/12) : l'offert sans limite lui revient d'office. Son adresse n'est
+      // lue que si la liste en nomme une ; une panne de lecture le laisse à son offre (rien d'ouvert sur un doute).
+      if (estAdministrateur(administrateurs, { id: compte, courriel: null, confirme: false })) return { lu: true, valeur: L_OFFERT_DE_L_ADMINISTRATEUR };
+      if (laListeNommeDesAdresses(administrateurs) && base.auth) {
+        const u = await base.auth.admin.getUserById(compte).catch(() => null);
+        const p = u && !u.error ? u.data.user : null;
+        if (p && estAdministrateur(administrateurs, { id: p.id, courriel: p.email ?? null, confirme: !!p.email_confirmed_at })) return { lu: true, valeur: L_OFFERT_DE_L_ADMINISTRATEUR };
+      }
       const r = await base.from('vavi_offerts').select('offre, projets_en_plus, jusqu_au').eq('compte', compte)
         .maybeSingle<{ offre: string; projets_en_plus: number; jusqu_au: string }>();
       if (r.error) return { lu: false, pourquoi: r.error.message };
