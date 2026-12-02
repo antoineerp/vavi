@@ -17,7 +17,7 @@ import { claudeYTravaille, lEtat, laTeinte } from '@/app/_partage/le-pilotage';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lesAbonnementsReels, PAGE_DE_L_ABONNEMENT } from '@/app/_partage/les-abonnements-reels';
 import { completerLAbonnement, lEtatDuCompte, lesFacturesDuCompte, lireLeRetourDuPaiement } from '@/lib/abonnements/l-abonnement';
-import { GRILLE_DU_CODE, OFFRES, OFFRES_PAYANTES, PROJETS_SANS_LIMITE, lesProjetsDits } from '@/lib/abonnements/les-offres';
+import { GRILLE_DU_CODE, laReductionDuPaiement, OFFRES, OFFRES_PAYANTES, PROJETS_SANS_LIMITE, lesProjetsDits } from '@/lib/abonnements/les-offres';
 import { choisir, nommerLaMarque, ouvrirLePortail, resilierALaFin } from './gestes';
 import { LONGUEUR_D_UNE_MARQUE, laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 
@@ -68,8 +68,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (q.fait === 'abonne') await lireLeRetourDuPaiement(d, c.compte, q.session).catch(() => false);
   // Un abonnement actif sans sa période (le prochain paiement) se complète chez Stripe (27/11).
   await completerLAbonnement(d, c.compte).catch(() => undefined);
-  const [e, g, a, f, l] = await Promise.all([lEtatDuCompte(d, c.compte), d.laGrille(), d.lAbonnement(c.compte), lesFacturesDuCompte(d, c.compte), c.projets.lister(c.compte)]);
+  const [e, g, a, f, l, r] = await Promise.all([lEtatDuCompte(d, c.compte), d.laGrille(), d.lAbonnement(c.compte), lesFacturesDuCompte(d, c.compte), c.projets.lister(c.compte),
+    d.lesReductions(c.compte)]);
   const grille = g.lu ? g.valeur : GRILLE_DU_CODE;
+  // LA RÉDUCTION EN COURS (Antoine, 02/12 : « prise en compte par Stripe mais pas dans les tarifs affichés ») : celle
+  // qu'un nouveau paiement de ce compte reçoit (`laReductionDuPaiement`, la même que le paiement), prix barré et remplacé.
+  const remise = r.lu ? laReductionDuPaiement(r.valeur, c.compte, Date.now()) : null;
+  const apresRemise = (centimes: number) => (remise ? Math.round(centimes * (100 - remise.pourcent) / 100) : centimes);
   // La marque blanche (30/11) : réglable dès l'offre Agence en cours.
   const agence = e.lu && laMarqueSeMontre(e.valeur);
   const marque = agence ? await laMarque(c.base, c.compte) : null;
@@ -193,7 +198,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <li key={o} className={`carte-offre ${offre === o ? 'choisie' : ''}`}>
               <div className="ligne" style={{ justifyContent: 'space-between' }}><strong style={{ fontSize: '1.15rem' }}>{OFFRES[o].nom[c.langue]}</strong>{offre === o && <span className="etat bleu">{m.actuelle}</span>}</div>
               <p style={{ margin: 0, fontWeight: 600 }}>{m.pour} {m.pourQui[o]}</p>
-              <div><span className="prix">{euros(grille[o])}</span> <span className="attenue">{t.parMois}</span></div>
+              <div>{remise && <><s className="attenue">{euros(grille[o])}</s>{' '}</>}<span className="prix">{euros(apresRemise(grille[o]))}</span> <span className="attenue">{t.parMois}</span></div>
+              {remise && <p style={{ margin: 0, fontWeight: 600 }}><span className="etat vert">−{remise.pourcent} %</span>{' '}
+                {c.langue === 'fr' ? (remise.mois === 1 ? 'le premier mois' : `les ${remise.mois} premiers mois`) : (remise.mois === 1 ? 'for the first month' : `for the first ${remise.mois} months`)}
+                {c.langue === 'fr' ? ', pour un abonnement pris avant le ' : ', for a subscription taken before '}{date(remise.valableJusquAu)}</p>}
               <p className="attenue" style={{ margin: 0 }}>{t.detail[o]}</p>
               <form action={choisir}>
                 <input type="hidden" name="offre" value={o} />

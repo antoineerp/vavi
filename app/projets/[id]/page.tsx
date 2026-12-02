@@ -64,10 +64,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {/* PUBLIÉ : où, et le nom de domaine (Antoine, 27/11 : « à aucun moment je n'ai eu de message si je voulais publier
           sur mon nom de domaine ou sur celui de vavi »). */}
       {q.fait === 'publie' && enLigne ? (
-        <div className="carte" role="status" style={{ fontSize: '1.05rem' }}>
-          <strong>{fr ? 'C’est en ligne' : 'It is online'}</strong>{fr ? ', à l’adresse ' : ', at '}<a href={enLigne} target="_blank" rel="noreferrer">{enLigne.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>.
-          <br />{fr ? 'Vous pouvez le garder à cette adresse vavi, ou le mettre sur votre propre nom de domaine (www.votre-nom.fr).' : 'You can keep it at this vavi address, or put it on your own domain name (www.your-name.com).'}{' '}
-          <Link href={`/projets/${id}/domaine`}>{fr ? 'Brancher mon nom de domaine' : 'Plug in my domain name'}</Link>
+        <div className="panneau" role="status" style={{ marginTop: '1rem' }}>
+          <div className="panneau-tete"><div><h2>{fr ? 'C’est en ligne. Quelle adresse voulez-vous ?' : 'It is online. Which address do you want?'}</h2>
+            <p className="attenue">{fr ? 'Le site est déjà ouvert à l’adresse vavi. Vous pouvez la garder, ou mettre le site sur votre propre nom de domaine.' : 'The site is already open at the vavi address. You can keep it, or put the site on your own domain name.'}</p></div></div>
+          <div className="ligne" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div className="carte" style={{ flex: '1 1 16rem', margin: 0 }}>
+              <strong>{fr ? 'L’adresse vavi' : 'The vavi address'}</strong>
+              <p style={{ margin: '0.35rem 0 0.75rem' }}><a href={enLigne} target="_blank" rel="noreferrer">{enLigne.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></p>
+              <div className="ligne" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                <Link className="bouton" href={`/projets/${id}`}>{fr ? 'Garder cette adresse' : 'Keep this address'}</Link>
+                <Link className="bouton discret" href={`/projets/${id}/domaine#adresse-vavi`}>{fr ? 'Changer le nom' : 'Change the name'}</Link>
+              </div>
+            </div>
+            <div className="carte" style={{ flex: '1 1 16rem', margin: 0 }}>
+              <strong>{fr ? 'Mon nom de domaine' : 'My own domain name'}</strong>
+              <p className="attenue" style={{ margin: '0.35rem 0 0.75rem' }}>{fr ? 'Par exemple www.votre-nom.fr, acheté chez OVH, GoDaddy, Gandi…' : 'For example www.your-name.com, bought from OVH, GoDaddy, Gandi…'}</p>
+              <Link className="bouton" href={`/projets/${id}/domaine#nom-de-domaine`}>{fr ? 'Utiliser mon nom de domaine' : 'Use my domain name'}</Link>
+            </div>
+          </div>
         </div>
       ) : message && <div className="carte" role="status">{message}{q.erreur && ['aucune_offre', 'suspendu', 'nature', 'quota'].includes(q.erreur) && <> <Link href="/abonnement">{t.abonnement.titre}</Link></>}</div>}
 
