@@ -171,8 +171,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   </select>
                 </label>
               )}
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientId}<input name="id" required style={{ width: '100%' }} /></label>
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientSecret}<input name="secret" type="password" required style={{ width: '100%' }} /></label>
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientId}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="id" required style={{ width: '100%' }} /></label>
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientSecret}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="secret" type="password" required style={{ width: '100%' }} /></label>
               <button type="submit">{m.poser}</button>
             </form>
             {clients.has(f) && <form action={retirerLeClient.bind(null, id, f)} style={{ marginTop: '0.5rem' }}><button type="submit">{m.clientRetirer}</button></form>}
@@ -199,9 +199,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <form action={brancherUnConnecteur.bind(null, id, x.id)} autoComplete="off" style={{ marginTop: '0.5rem' }}>
               <p className="attenue" style={{ marginTop: 0 }}>{m.ouTrouver} {x.ouTrouverLaCle}</p>
               {x.champs.map((ch) => (
-                <label key={ch.id} style={{ display: 'block', marginBottom: '0.5rem' }}>{ch.libelle}<input name={ch.id} required placeholder={ch.exemple} style={{ width: '100%' }} /></label>
+                <label key={ch.id} style={{ display: 'block', marginBottom: '0.5rem' }}>{ch.libelle}<input autoComplete="off" data-1p-ignore data-lpignore="true" name={ch.id} required placeholder={ch.exemple} style={{ width: '100%' }} /></label>
               ))}
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.laCle}<input name="cle" type="password" required style={{ width: '100%' }} /></label>
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.laCle}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="cle" type="password" required style={{ width: '100%' }} /></label>
               <button type="submit">{dejaBranche.has(x.nomDansLApp) ? m.remplacer : m.brancher}</button>
             </form>
           </details>
@@ -209,14 +209,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <details style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
           <summary style={{ cursor: 'pointer' }}><strong>{m.autre}</strong> <span className="attenue">— {m.autreAide}</span></summary>
           <form action={brancherUnConnecteur.bind(null, id, 'autre')} autoComplete="off" style={{ marginTop: '0.5rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.nom}<input name="nom" required pattern="[a-z][a-z0-9_]{1,40}" style={{ width: '100%' }} /></label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.libelle}<input name="libelle" maxLength={120} style={{ width: '100%' }} /></label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.baseUrl}<input name="baseUrl" type="url" required placeholder="https://api.exemple.fr/v1" style={{ width: '100%' }} /></label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.nom}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="nom" required pattern="[a-z][a-z0-9_]{1,40}" style={{ width: '100%' }} /></label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.libelle}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="libelle" maxLength={120} style={{ width: '100%' }} /></label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.baseUrl}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="baseUrl" type="url" required placeholder="https://api.exemple.fr/v1" style={{ width: '100%' }} /></label>
             <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.forme}
               <select name="forme" defaultValue="bearer" style={{ width: '100%' }}>{FORMES_D_ACCES.map((f) => <option key={f} value={f}>{m.formes[f]}</option>)}</select>
             </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.entete}<input name="entete" placeholder="X-Api-Key" style={{ width: '100%' }} /></label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.laCle}<input name="cle" type="password" style={{ width: '100%' }} /></label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.entete}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="entete" placeholder="X-Api-Key" style={{ width: '100%' }} /></label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.laCle}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="cle" type="password" style={{ width: '100%' }} /></label>
             <button type="submit">{m.brancher}</button>
           </form>
         </details>
