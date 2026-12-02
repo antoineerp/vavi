@@ -18,6 +18,12 @@ export async function leDomaineDuProjet(base: SupabaseClient, projet: string): P
   return { lu: true, valeur: r.data ? { hote: r.data.hote, racine: r.data.racine, creeLe: r.data.cree_le, actifLe: r.data.actif_le } : null };
 }
 
+/** L'hôte est-il demandé par un site (branché ou en attente) ? La question de Caddy avant d'émettre un certificat. */
+export async function estDemande(base: SupabaseClient, hote: string): Promise<Issue<boolean>> {
+  const r = await base.from('vavi_domaines').select('projet').eq('hote', hote).maybeSingle<{ projet: string }>();
+  return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data !== null };
+}
+
 /** Le domaine demandé pour ce projet (il remplace le précédent). Pris par un autre projet : refusé, sauf demande jamais branchée depuis 7 jours. */
 export async function demanderLeDomaine(base: SupabaseClient, projet: string, plan: PlanDns, maintenant: number): Promise<Issue<'demande' | 'pris'>> {
   const autre = await base.from('vavi_domaines').select('projet, cree_le, actif_le').eq('hote', plan.hote).maybeSingle<{ projet: string; cree_le: string; actif_le: string | null }>();
