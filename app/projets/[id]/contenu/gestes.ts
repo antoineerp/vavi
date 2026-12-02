@@ -14,8 +14,13 @@ import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUn
 import { changerLaPhotoFournie } from '@/lib/contenus/le-contenu';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
+import { clientDeService } from '@/lib/supabase/service';
+import { deciderUneProposition, laPropositionAValider, reglerLAgent } from '@/lib/veille-seo/sur-supabase';
+import type { Proposition } from '@/lib/veille-seo/les-propositions';
+import { veillerSurLeReel } from '@/app/_partage/la-veille-seo-reelle';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = ID;
 
 /** `images` : le geste sert aussi une personne invitée au projet (ses photos ; jamais l'apparence ni le référencement). */
 async function lesDependances(id: string, images: boolean | 'referencement' = false) {
@@ -208,4 +213,54 @@ export async function enregistrerLePartage(id: string, f: FormData) {
 async function lesPagesPosees(d: Awaited<ReturnType<typeof lesDependances>>, id: string) {
   const f = await d.projets.fichiers(d.compte, id);
   return leReferencementStocke(f.lu ? f.valeur.get(CHEMIN_DU_REFERENCEMENT) : undefined).pages;
+}
+
+/**
+ * « Référencement » → l'agent SEO (`lib/veille-seo`) : la personne APPLIQUE une proposition de titre et de description,
+ * écrite comme si elle l'avait tapée (`changerLeReferencement`), l'aperçu rebâti ; ou l'écarte. Une demande pour Claude
+ * n'écrit rien : la personne la dit faite ou l'écarte.
+ */
+export async function deciderUnePropositionSeo(id: string, proposition: string, geste: 'appliquer' | 'ecarter') {
+  if (!ID.test(id) || !UUID.test(proposition) || !['appliquer', 'ecarter'].includes(geste)) redirect('/projets');
+  const d = await lesDependances(id, 'referencement');
+  const base = clientDeService();
+  const p = await laPropositionAValider(base, id, proposition);
+  if (!p) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'cette proposition n’est plus à valider' }, 'seo', 'referencement');
+  if (geste === 'ecarter' || p!.proposition.genre === 'claude') {
+    const ok = await deciderUneProposition(base, id, proposition, geste === 'ecarter' ? 'ecartee' : 'appliquee');
+    retour(id, ok ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne' }, geste === 'ecarter' ? 'seo_ecartee' : 'seo_faite', 'referencement');
+  }
+  const x = p!.proposition as Extract<Proposition, { genre: 'referencement' }>;
+  const pages = { ...(await lesPagesPosees(d, id)) };
+  pages[x.page] = { ...pages[x.page], titre: x.apres.titre, description: x.apres.description };
+  const r = await changerLeReferencement(d, id, pages);
+  if (r.change) {
+    await deciderUneProposition(base, id, proposition, 'appliquee');
+    console.log(`[seo] ${id.slice(0, 8)} proposition appliquée ${x.page} (version ${r.version}, aperçu ${r.apercu})`);
+  }
+  retour(id, r, 'seo', 'referencement');
+}
+
+/** L'agent SEO coupé ou remis pour ce site. */
+export async function reglerLAgentSeo(id: string, f: FormData) {
+  if (!ID.test(id)) redirect('/projets');
+  await lesDependances(id, 'referencement');
+  const ok = await reglerLAgent(clientDeService(), id, f.get('actif') === 'oui');
+  retour(id, ok ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne' }, 'seo_regle', 'referencement');
+}
+
+/** « Lancer maintenant » : le relevé et les propositions de la semaine, tout de suite ; trois fois par jour au plus. */
+export async function lancerLAgentSeo(id: string) {
+  if (!ID.test(id)) redirect('/projets');
+  const d = await lesDependances(id, 'referencement');
+  const p = await d.projets.lire(d.compte, id);
+  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'seo', 'referencement');
+  const empreinte = p.lu ? p.valeur?.enLigneEmpreinte ?? null : null;
+  if (!empreinte) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'publiez d’abord le site : l’agent lit le site en ligne' }, 'seo', 'referencement');
+  const base = clientDeService();
+  const plafond = await base.rpc('vavi_plafond', { p_cle: `agent-seo:${id}`, p_fenetre_s: 86_400, p_max: 3 });
+  if (plafond.error || plafond.data !== true) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'l’agent a déjà tourné trois fois aujourd’hui : il repasse lundi, ou demain' }, 'seo', 'referencement');
+  const r = await veillerSurLeReel(base, id, empreinte!);
+  if (!r.fait) console.error(`[seo] ${id.slice(0, 8)} : ${r.pourquoi}`);
+  retour(id, r.fait ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne', detail: r.pourquoi }, 'seo_lance', 'referencement');
 }

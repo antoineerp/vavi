@@ -24,6 +24,11 @@ import { leDomaineDuProjet } from '@/lib/domaines/les-domaines';
 import { reglerGoogle } from '../gestes';
 import { deposerLImageDePartage, enregistrerLePartage, enregistrerLesRedirections, enregistrerLeReferencement, enregistrerLeSite } from '../contenu/gestes';
 import { ApercuGoogle } from './l-apercu-google';
+import { LAgentSeo } from './l-agent-seo';
+import { lAgentEstActif, lesPropositions, lesReleves } from '@/lib/veille-seo/sur-supabase';
+import { leSecretScelle } from '@/lib/projets/les-projets';
+import { SECRET_DE_L_IA } from '@/lib/capacites/l-ia';
+import { secretDuConnecteur } from '@/lib/connecteurs/les-connecteurs';
 import { leProjet, ERREURS } from '../le-projet';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 
@@ -46,7 +51,7 @@ const MOTS = {
     assistants: 'Les assistants IA (ChatGPT, Claude, Perplexity…) peuvent lire le site pour le citer avec son lien',
     entrainement: 'Les robots qui collectent pour entraîner des modèles d’IA peuvent lire le site', robotsMoteurs: 'Google et les autres moteurs de recherche ne sont jamais concernés.',
     enregistrerPartage: 'Enregistrer', depuis: 'Venus de la recherche (30 jours)', moteurs: 'depuis un moteur de recherche', depuisAssistants: 'depuis un assistant IA',
-    fait: { site: 'Le site est enregistré.', referencement: 'Titres et descriptions enregistrés.', partage: 'Enregistré.', redirections: 'Redirections enregistrées.' } as Record<string, string>,
+    fait: { site: 'Le site est enregistré.', referencement: 'Titres et descriptions enregistrés.', partage: 'Enregistré.', redirections: 'Redirections enregistrées.', seo: 'Proposition appliquée.', seo_ecartee: 'Proposition écartée.', seo_faite: 'Noté comme fait.', seo_regle: 'Agent SEO réglé.', seo_lance: 'L’agent a relevé la semaine : ses propositions sont ci-dessous.' } as Record<string, string>,
     apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
     titre: 'Référencement (SEO)',
     servi: 'Ce que vavi fait pour chaque site, sans rien à régler',
@@ -91,7 +96,7 @@ const MOTS = {
     assistants: 'AI assistants (ChatGPT, Claude, Perplexity…) may read the site to cite it with its link',
     entrainement: 'Robots that collect data to train AI models may read the site', robotsMoteurs: 'Google and other search engines are never affected.',
     enregistrerPartage: 'Save', depuis: 'From search (30 days)', moteurs: 'from a search engine', depuisAssistants: 'from an AI assistant',
-    fait: { site: 'The site is saved.', referencement: 'Titles and descriptions saved.', partage: 'Saved.', redirections: 'Redirects saved.' } as Record<string, string>,
+    fait: { site: 'The site is saved.', referencement: 'Titles and descriptions saved.', partage: 'Saved.', redirections: 'Redirects saved.', seo: 'Proposal applied.', seo_ecartee: 'Proposal dismissed.', seo_faite: 'Marked as done.', seo_regle: 'SEO agent updated.', seo_lance: 'The agent checked this week: its proposals are below.' } as Record<string, string>,
     apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
     titre: 'Search (SEO)',
     servi: 'What vavi does for every site, with nothing to set',
@@ -158,6 +163,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     c.projets.reglages(c.compte, id), lesVisites(c.base, id, 30)]);
   const passages = await lesPassages(c.base, id, 30);
   const lus = passages ? resumerLesPassages(passages) : null;
+  const [seoActif, seoReleves, seoPropositions, cle, google] = await Promise.all([lAgentEstActif(c.base, id), lesReleves(c.base, id, 12),
+    lesPropositions(c.base, id, ['a_valider']), leSecretScelle(c.base, id, SECRET_DE_L_IA),
+    leSecretScelle(c.base, id, secretDuConnecteur('search_console'))]);
   const fichiers = f.lu ? f.valeur : new Map<string, string>();
   const ref = leReferencementStocke(fichiers.get(CHEMIN_DU_REFERENCEMENT));
   const lu = leManifesteStocke(fichiers.get('app.json'));
@@ -197,6 +205,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           ))}
         </ul>
       </section>
+
+      {!c.espace && (
+        <LAgentSeo id={id} langue={c.langue} site={app?.nom ?? d?.nom ?? ''} actif={seoActif} enLigne={enLigne} cleIA={cle.lu && cle.valeur !== null}
+          searchConsole={google.lu && google.valeur !== null} releves={seoReleves} propositions={seoPropositions} />
+      )}
 
       {app && (
         <form action={enregistrerLeSite.bind(null, id)} className="carte" id="site">
