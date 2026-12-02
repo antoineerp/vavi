@@ -17,6 +17,7 @@ import { CHEMIN_DES_IMAGES, lireLesImages } from '@/lib/images/la-banque';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lesVisites } from '@/lib/formulaires/sur-supabase';
 import { depuisLaRecherche } from '@/lib/formulaires/l-audience';
+import { lesPassages, resumerLesPassages } from '@/lib/seo/les-passages-des-robots';
 import { lesCoordonneesManquantes, pourEtreTrouve, type EtatDUnPas } from '@/lib/seo/etre-trouve';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { leDomaineDuProjet } from '@/lib/domaines/les-domaines';
@@ -69,6 +70,9 @@ const MOTS = {
     } as Record<Critere, string>,
     google: 'Google Search Console', googleExplication: 'Pour suivre vos positions et vos clics dans Google : ajoutez votre site dans Search Console (méthode « Balise HTML »), collez ici la balise qu’il affiche, enregistrez, puis cliquez sur « Valider » dans Search Console.',
     googlePose: 'Balise posée sur le site en ligne.', enregistrer: 'Enregistrer', googleSansBase: 'La balise Google arrive avec la prochaine mise à jour de la base.',
+    lus: 'Lu par Google et les IA (30 jours)', lusAssistants: 'lectures par un assistant IA qui répond à quelqu’un', lusMoteurs: 'par un moteur de recherche', lusEntrainement: 'par un robot qui entraîne une IA',
+    lusPages: 'Les pages que les assistants lisent le plus', lusAucun: 'Aucun passage compté pour l’instant. Le compte commence à la mise en ligne.',
+    lusDernier: (j: string) => `dernier passage d’un assistant le ${j}`, lusNote: 'Chaque robot donne lui-même son nom : vavi le compte tel quel, sans vérifier d’où il vient.',
     googleFait: 'Balise enregistrée : elle est sur le site en ligne, sans republier.', visites: 'Les visites de votre site se suivent dans « Visites ».', modifier: 'Changer les titres et descriptions',
   },
   en: {
@@ -111,6 +115,9 @@ const MOTS = {
     } as Record<Critere, string>,
     google: 'Google Search Console', googleExplication: 'To follow your positions and clicks in Google: add your site in Search Console (“HTML tag” method), paste the tag it shows here, save, then click “Verify” in Search Console.',
     googlePose: 'Tag set on the live site.', enregistrer: 'Save', googleSansBase: 'The Google tag comes with the next database update.',
+    lus: 'Read by Google and AI (30 days)', lusAssistants: 'reads by an AI assistant answering someone', lusMoteurs: 'by a search engine', lusEntrainement: 'by a robot training an AI',
+    lusPages: 'Pages AI assistants read most', lusAucun: 'No visit counted yet. Counting starts once the site is online.',
+    lusDernier: (j: string) => `last read by an assistant on ${j}`, lusNote: 'Each robot gives its own name: vavi counts it as given, without checking where it comes from.',
     googleFait: 'Tag saved: it is on the live site, no need to publish again.', visites: 'Your site’s visits are in “Visits”.', modifier: 'Change titles and descriptions',
   },
 } as const;
@@ -149,6 +156,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const enLigne = Boolean(projet.enLigneEmpreinte);
   const [d, f, reglages, visites] = await Promise.all([laDecouverte(id, projet.enLigneEmpreinte ?? projet.apercuEmpreinte), c.projets.fichiers(c.compte, id),
     c.projets.reglages(c.compte, id), lesVisites(c.base, id, 30)]);
+  const passages = await lesPassages(c.base, id, 30);
+  const lus = passages ? resumerLesPassages(passages) : null;
   const fichiers = f.lu ? f.valeur : new Map<string, string>();
   const ref = leReferencementStocke(fichiers.get(CHEMIN_DU_REFERENCEMENT));
   const lu = leManifesteStocke(fichiers.get('app.json'));
@@ -308,6 +317,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </>
         )}
         <p className="attenue" style={{ marginBottom: 0 }}><Link href={`/projets/${id}/visites`}>{m.visites}</Link></p>
+      </section>
+
+      <section className="carte">
+        <h2>{m.lus}</h2>
+        {lus === null ? <p className="attenue">{t.erreur}</p> : lus.total === 0 ? <p className="attenue">{m.lusAucun}</p> : (
+          <>
+            <p style={{ margin: 0 }}><strong>{lus.parFamille.assistant}</strong> {m.lusAssistants} · <strong>{lus.parFamille.moteur}</strong> {m.lusMoteurs} · <strong>{lus.parFamille.entrainement}</strong> {m.lusEntrainement}</p>
+            <p className="attenue">{lus.parRobot.map((x) => `${x.robot} : ${x.nombre}`).join(' · ')}{lus.dernierPassage.assistant ? ` — ${m.lusDernier(lus.dernierPassage.assistant)}` : ''}</p>
+            {lus.pagesLuesParLesAssistants.length > 0 && (
+              <>
+                <h3>{m.lusPages}</h3>
+                <ul>{lus.pagesLuesParLesAssistants.map((x) => <li key={x.chemin}>{x.chemin} : {x.nombre}</li>)}</ul>
+              </>
+            )}
+          </>
+        )}
+        <p className="attenue" style={{ marginBottom: 0 }}>{m.lusNote}</p>
       </section>
     </main>
   );
