@@ -21,6 +21,7 @@ import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { leDernierPassage } from '@/lib/mcp/la-recette';
 import { leBilan } from '@/lib/parcours/le-cahier';
+import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <main className="console">
       <p className="fil"><span>{fr ? 'Projet' : 'Project'}</span><span>{fr ? 'Vue d’ensemble' : 'Overview'}</span></p>
-      <h1>{fr ? 'Vue d’ensemble' : 'Overview'}</h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+        <h1>{fr ? 'Vue d’ensemble' : 'Overview'}</h1>
+        {/* OUVRIR DANS CLAUDE (Antoine, 02/12) : la conversation neuve, la demande écrite, le projet nommé. */}
+        <a className="bouton" href={lienPourOuvrirDansClaude(projet, c.langue)} target="_blank" rel="noreferrer"><Icone nom="eclair" />{fr ? 'Ouvrir dans Claude' : 'Open in Claude'}</a>
+      </div>
       {/* PUBLIÉ : où, et le nom de domaine (Antoine, 27/11 : « à aucun moment je n'ai eu de message si je voulais publier
           sur mon nom de domaine ou sur celui de vavi »). */}
       {q.fait === 'publie' && enLigne ? (

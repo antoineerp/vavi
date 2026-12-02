@@ -19,6 +19,7 @@ import { retirerClaude } from './retirer-claude';
 import { deplacerLeProjet } from './[id]/gestes';
 import { JOURS_DE_CORBEILLE, laCorbeille, lesJoursRestants } from '@/lib/projets/la-corbeille';
 import { lesProjetsPartages } from '@/lib/projets/les-invites';
+import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,7 @@ const MOTS = {
     traficIllisible: 'Les visites n’ont pas pu être lues ; réessayez dans un moment.',
     parc: 'État des projets', etats: { en_ligne: 'En ligne', a_publier: 'À publier', apercu: 'Aperçu seul', vide: 'Sans aperçu' } as Record<EtatDuProjet, string>,
     vosProjets: 'Vos projets', filtres: { tous: 'Tous', publies: 'Publiés', non_publies: 'Non publiés' } as Record<Filtre, string>,
-    aucunFiltre: { tous: '', publies: 'Aucun projet publié pour l’instant : publiez-en un depuis sa page.', non_publies: 'Tous vos projets sont publiés.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visites 7 j', modifie: 'Modifié', ouvrir: 'Ouvrir', voirLeSite: 'Voir le site', voirLApercu: 'Aperçu',
+    aucunFiltre: { tous: '', publies: 'Aucun projet publié pour l’instant : publiez-en un depuis sa page.', non_publies: 'Tous vos projets sont publiés.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visites 7 j', modifie: 'Modifié', ouvrir: 'Ouvrir', dansClaude: 'Ouvrir dans Claude', voirLeSite: 'Voir le site', voirLApercu: 'Aperçu',
     supprimer: 'Supprimer', mettreALaCorbeille: 'Mettre à la corbeille', supprimerQuoi: (n: string) => `${n} part à la corbeille et son site s’arrête. Vous pourrez le restaurer pendant ${JOURS_DE_CORBEILLE} jours, en bas de cette page.`,
     claudeTravaille: 'Claude travaille', activite: 'Activité récente', aucuneActivite: 'Rien encore.',
     evenements: { claude: 'Claude a travaillé sur', en_ligne: 'Mis en ligne :', version: 'Nouvelle version de' },
@@ -42,7 +43,7 @@ const MOTS = {
     traficIllisible: 'Visits could not be read; try again in a moment.',
     parc: 'Projects by status', etats: { en_ligne: 'Online', a_publier: 'To publish', apercu: 'Preview only', vide: 'No preview' } as Record<EtatDuProjet, string>,
     vosProjets: 'Your projects', filtres: { tous: 'All', publies: 'Published', non_publies: 'Not published' } as Record<Filtre, string>,
-    aucunFiltre: { tous: '', publies: 'No published project yet: publish one from its page.', non_publies: 'All your projects are published.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visits 7 d', modifie: 'Changed', ouvrir: 'Open', voirLeSite: 'View the site', voirLApercu: 'Preview',
+    aucunFiltre: { tous: '', publies: 'No published project yet: publish one from its page.', non_publies: 'All your projects are published.' } as Record<Filtre, string>, version: 'Version', semaine: 'Visits 7 d', modifie: 'Changed', ouvrir: 'Open', dansClaude: 'Open in Claude', voirLeSite: 'View the site', voirLApercu: 'Preview',
     supprimer: 'Delete', mettreALaCorbeille: 'Move to the bin', supprimerQuoi: (n: string) => `${n} goes to the bin and its site stops. You can restore it for ${JOURS_DE_CORBEILLE} days, at the bottom of this page.`,
     claudeTravaille: 'Claude is working', activite: 'Recent activity', aucuneActivite: 'Nothing yet.',
     evenements: { claude: 'Claude worked on', en_ligne: 'Published:', version: 'New version of' },
@@ -161,6 +162,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                       {travaille && p.chantier && <p className="tuile-claude"><span className="pouls" aria-hidden="true" /><strong>{m.claudeTravaille}</strong> · {p.chantier.intention}</p>}
                       <div className="tuile-actions">
                         <Link className="bouton petit" href={`/projets/${p.id}`}>{m.ouvrir}<Icone nom="fleche" taille={16} /></Link>
+                        <a className="bouton discret petit" href={lienPourOuvrirDansClaude(p, c.langue)} target="_blank" rel="noreferrer"><Icone nom="eclair" taille={16} />{m.dansClaude}</a>
                         {p.enLigneEmpreinte ? <a className="bouton discret petit" href={adresseDeLApp(p.id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voirLeSite}</a>
                           : p.apercuEmpreinte ? <a className="bouton discret petit" href={`/projets/${p.id}/entrer`} target="_blank" rel="noreferrer"><Icone nom="oeil" taille={16} />{m.voirLApercu}</a> : null}
                         {/* Supprimer d'ici (Antoine, 29/11) : la même corbeille de 30 jours que la page du projet, confirmée d'un second clic. */}
