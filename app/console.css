@@ -333,6 +333,11 @@ button.danger { color: var(--alerte); border-color: rgba(248, 113, 113, 0.35); b
 @media (prefers-reduced-motion: reduce) { .pouls { animation: none; } .tuile, .tuile:hover { transition: none; transform: none; } }
 .petit-texte { font-size: 0.82rem; color: var(--texte); white-space: nowrap; }
 .panneau.bloc-claude { justify-content: flex-start; flex-wrap: nowrap; }
+/* « Publier » au-dessus de l'état de l'écran (Antoine, 02/12) : posé sur l'écran, hors de son lien. */
+.tuile-tete { position: relative; }
+.tuile-publier { position: absolute; right: 0.8rem; bottom: 3.2rem; z-index: 1; margin: 0; }
+.tuile-publier button { box-shadow: 0 4px 14px rgba(15, 26, 46, 0.12); }
+@media (max-width: 600px) { .tuile-tete:has(.tuile-publier) .tuile-ecran { height: 126px; } }
 @media (max-width: 600px) { .tuile-ecran { height: 104px; } .aire-jours span:nth-child(even):not(:last-child) { display: none; } .aire { grid-template-rows: 150px auto; } .aire-trace { height: 150px; } }
 /* Un projet : son bandeau, puis l'écran ouvert. */
 .pilote .console, .projet-contenu .console { max-width: 1200px; margin: 0; padding: 0; }
