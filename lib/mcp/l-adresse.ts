@@ -17,10 +17,20 @@ export const lienDInstallation = (adresse = adresseMcp(), nom = 'vavi'): string 
  * sur un bouton et ouvrir le projet dans [Claude] ») : une conversation neuve de Claude.ai, la demande déjà écrite
  * (`?q=`), qui nomme le projet par son nom et son identifiant ; Claude appelle alors vavi et montre la fiche. La personne
  * relit et envoie. Remplace le bouton « Nouveau » seul, qui laissait la personne retrouver le projet à la main. */
-export const lienPourOuvrirDansClaude = (projet: { readonly id: string; readonly nom: string }, langue: 'fr' | 'en'): string => {
-  const nom = projet.nom.replace(/\s+/g, ' ').trim().slice(0, 120);
+export const lienPourOuvrirDansClaude = (projet: { readonly id: string; readonly nom?: string }, langue: 'fr' | 'en'): string => {
+  const nom = (projet.nom ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const demande = langue === 'fr'
-    ? `Avec vavi, ouvre mon projet « ${nom} » (${projet.id}) et montre-moi sa fiche.`
-    : `With vavi, open my project "${nom}" (${projet.id}) and show me its card.`;
+    ? `Avec vavi, ouvre mon projet ${nom ? `« ${nom} » ` : ''}(${projet.id}) et montre-moi sa fiche.`
+    : `With vavi, open my project ${nom ? `"${nom}" ` : ''}(${projet.id}) and show me its card.`;
   return `https://claude.ai/new?q=${encodeURIComponent(demande)}`;
 };
+
+/** Quand la fiche ne s'affiche pas là où Claude travaille (Antoine, 02/12 : dans un projet Claude.ai à fils, vavi a
+ * construit le site mais la fiche n'est pas montrée, « il aurait été plus simple que Claude demande s'il veut le rendu
+ * vavi et passe en mode conversation ») : le lien qui ouvre une conversation ordinaire, où la fiche se montre, rendu à
+ * Claude avec chaque build vert pour qu'il l'offre en une ligne. Claude ne change pas de mode lui-même ; il donne le lien. */
+export const laFicheAilleurs = (projet: { readonly id: string; readonly nom?: string }) => ({
+  fr: lienPourOuvrirDansClaude(projet, 'fr'),
+  en: lienPourOuvrirDansClaude(projet, 'en'),
+  when: 'If the vavi project card (live preview and buttons) does not show in this chat, as in a thread of a Claude project, ask the person once whether they want the preview here, and give the link in their language: it opens a normal Claude conversation where the card shows.',
+});

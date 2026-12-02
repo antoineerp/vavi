@@ -20,3 +20,13 @@ describe('le lien « Ouvrir dans Claude » d’un projet', () => {
     expect(u.hash).toBe('');
   });
 });
+
+describe('la fiche ailleurs', () => {
+  it('rend le lien dans les deux langues, sans nom quand le geste ne le connaît pas, et dit quand l’offrir', async () => {
+    const { laFicheAilleurs } = await import('@/lib/mcp/l-adresse');
+    const f = laFicheAilleurs({ id: '0b6683cb' });
+    expect(new URL(f.fr).searchParams.get('q')).toBe('Avec vavi, ouvre mon projet (0b6683cb) et montre-moi sa fiche.');
+    expect(new URL(f.en).searchParams.get('q')).toBe('With vavi, open my project (0b6683cb) and show me its card.');
+    expect(f.when).toMatch(/does not show/);
+  });
+});
