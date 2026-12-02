@@ -167,9 +167,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                       </dl>
                       {travaille && p.chantier && <p className="tuile-claude"><span className="pouls" aria-hidden="true" /><strong>{m.claudeTravaille}</strong> · {p.chantier.intention}</p>}
                       <div className="tuile-actions">
-                        {/* PUBLIER D'ICI (Antoine, 02/12) : le même geste que la vue d'ensemble, qui s'ouvre ensuite sur le choix de l'adresse. */}
-                        {(e === 'apercu' || e === 'a_publier') && <form action={publier.bind(null, p.id)} style={{ display: 'contents' }}>
-                          <button type="submit" className="petit"><Icone nom="envoi" taille={16} />{m.publier}</button></form>}
                         <Link className="bouton petit" href={`/projets/${p.id}`}>{m.ouvrir}<Icone nom="fleche" taille={16} /></Link>
                         <a className="bouton discret petit" href={lienPourOuvrirDansClaude(p, c.langue)} target="_blank" rel="noreferrer"><Icone nom="eclair" taille={16} />{m.dansClaude}</a>
                         {p.enLigneEmpreinte ? <a className="bouton discret petit" href={adresseDeLApp(p.id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voirLeSite}</a>
