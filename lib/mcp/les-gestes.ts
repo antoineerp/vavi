@@ -10,6 +10,7 @@
  *   - on ne publie que le build vert de l'arbre courant.
  * Les dépendances (base, magasin, build) sont passées : les essais jouent les gestes sans réseau.
  */
+import { laFicheAilleurs } from './l-adresse';
 import { LE_PLAN_PAS_A_PAS } from '@/lib/resultats/le-plan';
 import { laConsoleDuProjet, laValidationGoogle, unReglage } from '@/lib/consignes/la-console';
 import { FOURNISSEURS_CONNUS, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
@@ -792,7 +793,7 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   if (deja.lu && deja.valeur?.vert) {
     compterLeBuild(c, a.project, true);
     const designe = await c.projets.publierLApercu(c.compte, a.project, arbre.empreinte);
-    return fait({ project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, rebuilt: false,
+    return fait({ project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), card_elsewhere: laFicheAilleurs({ id: a.project }), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, rebuilt: false,
       preview_updated: designe.lu, note: 'Nothing changed since the last green build.' });
   }
   // Des chemins relatifs : le même build sert l'aperçu, le brouillon et le site public (`poserLEnvironnement`).
@@ -867,7 +868,7 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   const menu = lOrdreDuMenu(siens);
   const vides = lesTablesSansExemple(arbre.manifeste, siens);
   return fait({
-    project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, duration_ms: b.duree, timings_ms: temps,
+    project: a.project, green: true, preview_url: urlDeLApercu(c, a.project), owner_url: urlDuProprietaire(c, a.project), card_elsewhere: laFicheAilleurs({ id: a.project }), draft_url: urlDuBrouillon(c, a.project, arbre.empreinte), fingerprint: arbre.empreinte, duration_ms: b.duree, timings_ms: temps,
     preview_updated: designe.lu,
     ...(vues ? { screens: vues.captures.length ? { images_below: lesVuesDites(vues.captures),
       next: 'These are the whole pages, from top to bottom, as a visitor sees them. Look at each as an art director before showing the person: does the first screen hold the subject? Does every photo show the subject, in the same light as the others? Do titles, overlines and spacing follow one scale from section to section? Is any text unreadable on its photo, any section empty, any gap or overflow? Fix what you see. `build_preview` with `pages` shows other pages.',
