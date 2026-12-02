@@ -133,6 +133,13 @@ export const MODELES_DE_CONNECTEURS: readonly ModeleDeConnecteur[] = [
     baseUrl: 'https://api.brevo.com/v3', acces: { forme: 'entete', entete: 'api-key' },
   },
   {
+    id: 'firecrawl', nom: 'Firecrawl', nomDansLApp: 'firecrawl',
+    aide: 'Lit une page ou un site entier, en texte propre : « /scrape » en POST ({ url, formats: [\'markdown\'] }) pour une page, « /crawl » en POST puis « /crawl/<id> » pour tout un site, « /search » pour chercher sur le web. Chaque page lue coûte un crédit Firecrawl.',
+    ouTrouverLaCle: 'firecrawl.dev → votre tableau de bord → API Keys : la clé commence par « fc- ».',
+    champs: [],
+    baseUrl: 'https://api.firecrawl.dev/v2', acces: { forme: 'bearer' },
+  },
+  {
     id: 'dropcontact', nom: 'Dropcontact', nomDansLApp: 'dropcontact',
     aide: 'Complète une fiche professionnelle (nom, société → courriel pro, site, SIREN) : « /v1/enrich/all » en POST, puis le résultat par « /v1/enrich/all/<request_id> ». Des données personnelles partent chez Dropcontact (société française) : dites-le à la personne.',
     ouTrouverLaCle: 'app.dropcontact.com → Intégrations → API : votre clé (un crédit par fiche trouvée).',
