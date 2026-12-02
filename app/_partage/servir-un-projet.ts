@@ -19,6 +19,7 @@ import { secretDeLaPreuve } from './les-formulaires-reels';
 import { leSiteDuProprietaireEstServi } from './les-abonnements-reels';
 import { laCarteDesDomainesReelle } from './les-domaines-reels';
 import { lesHotesDuSite } from '@/lib/publication/les-adresses-des-apps';
+import { aCompter, leRobot, noterUnPassage } from '@/lib/seo/les-passages-des-robots';
 
 const leCookie = (requete: Request): string | null =>
   (requete.headers.get('cookie') ?? '').split(';').map((x) => x.trim()).find((x) => x.startsWith(`${COOKIE_DU_BROUILLON}=`))?.slice(COOKIE_DU_BROUILLON.length + 1) ?? null;
@@ -62,6 +63,10 @@ export async function servirUnProjet(requete: Request, brut: string, chemin: rea
     : { empreinte: designe.valeur, cookie: 'garder' as const };
   const r = await servirLeSite(magasin.magasin, choix.empreinte ? racineDuBuild(id, choix.empreinte) : null, chemin,
     { supabaseUrl: publique.valeur.url, cleAnonyme: publique.valeur.cleAnonyme, schema, base, projet: id, console: adresseDeLaPlateforme(), editeurs: lesEditeurs }, lequel, racinePublique, verificationGoogle);
+  // Google ou une IA qui lit le site en ligne : compté, sans rien du visiteur, sans retenir la page (`lib/seo/les-passages-des-robots`).
+  const robot = leRobot(requete.headers.get('user-agent'));
+  const adresse = `/${chemin.flatMap((s) => s.split('/')).filter(Boolean).join('/')}`;
+  if (robot && aCompter(lequel, r.statut, r.type, adresse)) void noterUnPassage(clientDeService(), id, robot, adresse);
   const entetes = new Headers({ 'content-type': r.type, 'cache-control': r.cache, 'x-content-type-options': 'nosniff', vary: 'cookie', ...r.entetes });
   // Les fichiers de l'app (code, styles, images), publics, se chargent d'une autre origine : la vue de vavi dans Claude
   // exécute l'aperçu (essai du 24/11). Jamais une page : elle porte la preuve de visite et le cookie du brouillon.

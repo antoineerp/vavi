@@ -60,7 +60,7 @@ export function resumerLAudience(lignes: readonly LigneDeVisite[]): Resume {
  * Les moteurs de recherche et les assistants IA qui répondent en citant le site, reconnus à l'hôte d'où l'on vient.
  * Repris de constructor-v13@32d18f3 (`lib/audience/visite.ts`) : la liste ne fait que regrouper, l'hôte reste lu.
  */
-export const HOTES_D_ASSISTANTS = ['perplexity.ai', 'chatgpt.com', 'chat.openai.com', 'claude.ai', 'copilot.microsoft.com', 'gemini.google.com'] as const;
+export const HOTES_D_ASSISTANTS = ['perplexity.ai', 'chatgpt.com', 'chat.openai.com', 'claude.ai', 'copilot.microsoft.com', 'gemini.google.com', 'chat.mistral.ai', 'grok.com', 'chat.deepseek.com', 'meta.ai', 'you.com'] as const;
 const MOTEURS = ['google.', 'bing.com', 'duckduckgo.com', 'qwant.com', 'ecosia.org', 'search.brave.com', 'yandex.', 'baidu.com', 'yahoo.', 'startpage.com'] as const;
 const sansWww = (h: string): string => (h.startsWith('www.') ? h.slice(4) : h);
 export const estUnAssistant = (hote: string): boolean => HOTES_D_ASSISTANTS.some((h) => sansWww(hote) === h || hote.endsWith(`.${h}`));

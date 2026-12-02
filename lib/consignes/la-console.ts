@@ -17,7 +17,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   textes: { fr: 'Textes', en: 'Texts', sert: 'leads to Manage content' },
   contenu: { fr: 'Apparence et titres', en: 'Appearance and titles', sert: 'leads to Manage content' },
   recette: { fr: 'Recette (tests)', en: 'Acceptance tests', sert: 'the journeys of src/recette.json, replayed after each build' },
-  referencement: { fr: 'Référencement (SEO)', en: 'Search (SEO)', sert: 'page titles and descriptions, Google verification' },
+  referencement: { fr: 'Référencement (SEO)', en: 'Search (SEO)', sert: 'page titles and descriptions, Google verification, what Google and AI assistants read; the SEO agent (weekly report, proposals the owner applies or dismisses; it writes with the owner’s Anthropic key)' },
   versions: { fr: 'Versions', en: 'Versions', sert: 'every saved version; going back to one' },
   planning: { fr: 'Planning', en: 'Schedule', sert: 'the periods a table holds (bookings, appointments) on a calendar; a free slot opens a dated row' },
   calendriers: { fr: 'Synchroniser les calendriers', en: 'Calendar sync', sert: 'for a table whose periods cannot overlap (a rental, a room): the iCal address vavi serves, to paste into Airbnb, Booking, Google Calendar…, and the iCal addresses of those platforms, pasted here, read every 15 minutes and just before each payment; a period taken elsewhere can no longer be booked in the app' },
