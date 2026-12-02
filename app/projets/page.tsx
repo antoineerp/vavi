@@ -147,11 +147,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                 const travaille = claudeYTravaille(p, maintenant);
                 return (
                   <li key={p.id} className="tuile" style={{ ['--teinte' as string]: laTeinte(p.id) }}>
+                    <div className="tuile-tete">
                     <Link href={`/projets/${p.id}`} className="tuile-ecran" aria-label={p.nom}>
                       <span className="tuile-fenetre" aria-hidden="true"><i /><i /><i /><span>vavi.dev/p/{p.id.slice(0, 8)}</span></span>
                       <span className="tuile-initiale" aria-hidden="true">{[...p.nom.trim()][0]?.toUpperCase() ?? '·'}</span>
                       <span className={`tuile-etat ${e}`}><span className={`diode ${e}`} aria-hidden="true" />{m.etats[e]}</span>
                     </Link>
+                    {/* PUBLIER D'ICI (Antoine, 02/12 : « juste au-dessus de Aperçu seul ») : le même geste que la vue d'ensemble, qui
+                        s'ouvre ensuite sur le choix de l'adresse. Hors du lien de l'écran (un formulaire ne vit pas dans un lien). */}
+                    {(e === 'apercu' || e === 'a_publier') && <form action={publier.bind(null, p.id)} className="tuile-publier">
+                      <button type="submit" className="petit"><Icone nom="envoi" taille={14} />{m.publier}</button></form>}
+                    </div>
                     <div className="tuile-corps">
                       <Link href={`/projets/${p.id}`} className="tuile-nom">{p.nom}</Link>
                       <dl className="tuile-mesures">
@@ -161,9 +167,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                       </dl>
                       {travaille && p.chantier && <p className="tuile-claude"><span className="pouls" aria-hidden="true" /><strong>{m.claudeTravaille}</strong> · {p.chantier.intention}</p>}
                       <div className="tuile-actions">
-                        {/* PUBLIER D'ICI (Antoine, 02/12) : le même geste que la vue d'ensemble, qui s'ouvre ensuite sur le choix de l'adresse. */}
-                        {(e === 'apercu' || e === 'a_publier') && <form action={publier.bind(null, p.id)} style={{ display: 'contents' }}>
-                          <button type="submit" className="petit"><Icone nom="envoi" taille={16} />{m.publier}</button></form>}
                         <Link className="bouton petit" href={`/projets/${p.id}`}>{m.ouvrir}<Icone nom="fleche" taille={16} /></Link>
                         <a className="bouton discret petit" href={lienPourOuvrirDansClaude(p, c.langue)} target="_blank" rel="noreferrer"><Icone nom="eclair" taille={16} />{m.dansClaude}</a>
                         {p.enLigneEmpreinte ? <a className="bouton discret petit" href={adresseDeLApp(p.id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voirLeSite}</a>
