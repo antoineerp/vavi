@@ -14,7 +14,7 @@ const ADRESSE = '11 rue du Docteur Sérullaz, 69670 Vaugneray, France';
 export const MENTIONS: Readonly<Record<'fr' | 'en', Politique>> = {
   fr: {
     titre: 'Mentions légales',
-    version: 'Mise à jour le 27 novembre 2026',
+    version: 'Mise à jour le 1er décembre 2026',
     sections: [
       { titre: 'Éditeur', liste: [
         `${EDITEUR} (entrepreneur individuel), sous le nom commercial vavi.`,
@@ -24,7 +24,8 @@ export const MENTIONS: Readonly<Record<'fr' | 'en', Politique>> = {
       ] },
       { titre: 'Directeur de la publication', paragraphes: ['Antoine Cirier.'] },
       { titre: 'Hébergement', liste: [
-        'Site et applications : Fly.io, Inc., Chicago (Illinois, États-Unis), https://fly.io ; serveurs à Paris.',
+        'Site et applications : OVH SAS, 2 rue Kellermann, 59100 Roubaix, France, https://www.ovhcloud.com ; serveur en France.',
+        'Serveur de secours pendant le changement d’hébergeur : Fly.io, Inc., Chicago (Illinois, États-Unis), https://fly.io ; serveurs à Paris.',
         'Base de données : Supabase, Inc., https://supabase.com ; région Europe.',
       ] },
       { titre: 'Société en création', paragraphes: [
@@ -37,7 +38,7 @@ export const MENTIONS: Readonly<Record<'fr' | 'en', Politique>> = {
   },
   en: {
     titre: 'Legal notice',
-    version: 'Updated on 27 November 2026',
+    version: 'Updated on 1 December 2026',
     sections: [
       { titre: 'Publisher', liste: [
         `${EDITEUR} (French sole trader), trading as vavi.`,
@@ -47,7 +48,8 @@ export const MENTIONS: Readonly<Record<'fr' | 'en', Politique>> = {
       ] },
       { titre: 'Publication director', paragraphes: ['Antoine Cirier.'] },
       { titre: 'Hosting', liste: [
-        'Site and apps: Fly.io, Inc., Chicago (Illinois, USA), https://fly.io; servers in Paris.',
+        'Site and apps: OVH SAS, 2 rue Kellermann, 59100 Roubaix, France, https://www.ovhcloud.com; server in France.',
+        'Backup server during the change of host: Fly.io, Inc., Chicago (Illinois, USA), https://fly.io; servers in Paris.',
         'Database: Supabase, Inc., https://supabase.com; Europe region.',
       ] },
       { titre: 'Company being formed', paragraphes: [

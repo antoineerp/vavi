@@ -12,7 +12,7 @@ const CONTACT = 'info@vavi.dev';
 export const SOUS_TRAITANCE: Readonly<Record<'fr' | 'en', Politique>> = {
   fr: {
     titre: 'Accord de sous-traitance des données (RGPD, article 28)',
-    version: 'Version du 29 novembre 2026',
+    version: 'Version du 1er décembre 2026',
     sections: [
       { titre: '1. Les parties et l’objet', paragraphes: [
         'Cet accord lie vous, propriétaire d’un compte vavi, responsable du traitement des données que vos applications recueillent, et Antoine Cirier, entrepreneur individuel, qui fournit vavi (voir /mentions-legales), sous-traitant. Il fait partie des conditions générales (/cgv) et s’applique dès la création du compte, sans autre signature. Sur demande à ' + CONTACT + ', nous vous en envoyons un exemplaire signé.',
@@ -35,7 +35,8 @@ export const SOUS_TRAITANCE: Readonly<Record<'fr' | 'en', Politique>> = {
       { titre: '4. Les sous-traitants de vavi', paragraphes: [
         'Vous autorisez vavi à faire appel à ces prestataires, tenus aux mêmes obligations par contrat :',
       ], liste: [
-        'Fly.io, Inc. : hébergement des applications, serveurs à Paris.',
+        'OVH SAS : hébergement des applications, serveur en France.',
+        'Fly.io, Inc. : serveur de secours le temps du changement d’hébergeur, serveurs à Paris.',
         'Supabase, Inc. : base de données, région Europe.',
         'Tigris (stockage de fichiers de Fly.io) : fichiers construits.',
         'Resend : envoi des courriels de la plateforme.',
@@ -56,7 +57,7 @@ export const SOUS_TRAITANCE: Readonly<Record<'fr' | 'en', Politique>> = {
   },
   en: {
     titre: 'Data processing agreement (GDPR, Article 28)',
-    version: 'Version of 29 November 2026',
+    version: 'Version of 1 December 2026',
     sections: [
       { titre: '1. The parties and the purpose', paragraphes: [
         'This agreement binds you, the owner of a vavi account, controller of the data your apps collect, and Antoine Cirier, French sole trader, who provides vavi (see /mentions-legales), processor. It is part of the terms (/cgv) and applies from account creation, with no further signature. On request to ' + CONTACT + ', we send you a signed copy.',
@@ -79,7 +80,8 @@ export const SOUS_TRAITANCE: Readonly<Record<'fr' | 'en', Politique>> = {
       { titre: '4. vavi’s sub-processors', paragraphes: [
         'You authorise vavi to use these providers, bound by contract to the same obligations:',
       ], liste: [
-        'Fly.io, Inc.: hosting of the apps, servers in Paris.',
+        'OVH SAS: hosting of the apps, server in France.',
+        'Fly.io, Inc.: backup server during the change of host, servers in Paris.',
         'Supabase, Inc.: database, Europe region.',
         'Tigris (file storage of Fly.io): built files.',
         'Resend: sending the platform’s e-mails.',
