@@ -1,6 +1,6 @@
 /** Le jugement du relevé de la page rendue (26/11) : seuils purs, dits avec leur remplaçant, jamais sur un écran de travail. */
 import { describe, expect, it } from 'vitest';
-import { ceQuiTrahitLaPage, FORMES_QUI_TRAHISSENT, leDessinDeLaPage } from '@/lib/design/ce-qui-trahit-la-page';
+import { ceQuiTrahitLaPage, FORMES_QUI_TRAHISSENT, leDessinDeLaPage, leLogoDeLaPage } from '@/lib/design/ce-qui-trahit-la-page';
 import { FORMES_RELEVEES } from '@/lib/seo/le-releve-de-la-page';
 import { unManifeste } from '../aides/un-manifeste';
 
@@ -40,5 +40,15 @@ describe('ce qui trahit la page rendue', () => {
         vente: { prix: 'prix', libelle: 'nom' } }],
       vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 5 } } }), { ...vide, dessin: { n: 0, exemple: '' } })).toBeUndefined();
     expect(leDessinDeLaPage(site, vide)).toBeUndefined();
+  });
+  it('le logo de l’en-tête (Antoine, 02/12) : le nom tapé ou un pictogramme, dit ; dessiné, ou déposé par le propriétaire, rien', () => {
+    const site = unManifeste({ nature: 'site' });
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 0, exemple: 'TERAVELO' } })).toMatch(/plain text/);
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 2, exemple: 'TERAVELO' } })).toMatch(/2 shapes: a pictogram/);
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 14, exemple: '' } })).toBeUndefined();
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: -1, exemple: '' } })).toBeUndefined();
+    const depose = { ...site, direction: { ...site.direction, logo: 'https://exemple.test/logo.png' } } as typeof site;
+    expect(leLogoDeLaPage(depose, { ...vide, logo: { n: 0, exemple: '' } })).toBeUndefined();
+    expect(leLogoDeLaPage(site, null)).toBeUndefined();
   });
 });

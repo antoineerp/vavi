@@ -1,5 +1,5 @@
 /**
- * LES SECTIONS PRÊTES D'UNE PAGE PUBLIQUE — galerie, tarifs, avis, plan, contact, questions. Habillées par la direction
+ * LES SECTIONS PRÊTES D'UNE PAGE PUBLIQUE — galerie, tarifs, avis, plan, contact, questions, onglets. Habillées par la direction
  * de l'app (ses jetons), montées et écrites par Claude, qui reste libre d'écrire les siennes. Chacune tient ce qu'une page
  * réécrite à la main oublie : les tarifs et les avis lus EN BASE (jamais écrits dans la page, rien d'inventé ; sans ligne,
  * la section ne s'affiche pas), le plan chargé chez Google seulement sur le geste du visiteur (aucun traceur posé
@@ -12,6 +12,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Check, Mail, MapPin, Phone, Star, X } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { buttonVariants } from '../ui/button';
 import { cn } from '../ui/cn';
 import { Input } from '../ui/input';
@@ -278,6 +279,51 @@ export function QuestionsFrequentes({ surtitre, titre, questions }: {
           </AccordionItem>
         ))}
       </Accordion>
+    </section>
+  );
+}
+
+export interface Onglet { readonly nom: string; readonly titre?: string; readonly texte: ReactNode; readonly points?: readonly string[]; readonly visuel?: ReactNode; readonly geste?: Geste }
+
+/**
+ * La section à onglets (Antoine, 02/12 : « les sections avec onglets, cela manque ») : plusieurs facettes d'un même sujet
+ * (des formules, des publics, des étapes, des usages) montrées une à la fois, chacune avec son texte, ses points, son
+ * visuel et son geste. Tous les panneaux sont dans la page (lus sans JS, par les moteurs) ; seul l'actif se voit. Le rang
+ * des onglets défile sur un téléphone ; `cote` les range en colonne à gauche sur un grand écran. Ce qu'elle remplace :
+ * l'onglet de base du kit (`@/ui/tabs`), posé nu en pilule grise, que les pages n'utilisaient pas.
+ */
+export function SectionAOnglets({ surtitre, titre, chapeau, onglets, cote = false }: {
+  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly onglets: readonly Onglet[]; readonly cote?: boolean;
+}) {
+  const premier = onglets[0]?.nom;
+  if (!premier) return null;
+  return (
+    <section data-piece="onglets" className="apparait section">
+      <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
+      <Tabs defaultValue={premier} orientation={cote ? 'vertical' : 'horizontal'} className={cn('gap-8', cote && 'md:grid md:grid-cols-[minmax(12rem,1fr)_3fr] md:gap-12')}>
+        <TabsList className={cn('w-full justify-start gap-6 overflow-x-auto rounded-none border-0 border-b border-border bg-transparent p-0 [scrollbar-width:none]',
+          cote && 'md:flex-col md:items-stretch md:gap-1 md:border-b-0 md:border-l')}>
+          {onglets.map((o) => (
+            <TabsTrigger key={o.nom} value={o.nom} className={cn('-mb-px shrink-0 rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-base shadow-none',
+              'data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none',
+              cote && 'md:-ml-px md:mb-0 md:justify-start md:border-b-0 md:border-l-2 md:px-4 md:py-2.5 md:text-left')}>{o.nom}</TabsTrigger>
+          ))}
+        </TabsList>
+        {onglets.map((o) => (
+          <TabsContent key={o.nom} value={o.nom} forceMount className={cn('data-[state=inactive]:hidden',
+            'grid items-center gap-8', o.visuel ? 'md:grid-cols-2 md:gap-12' : 'max-w-3xl')}>
+            <div className="space-y-4">
+              {o.titre ? <h3 className="titre-bloc">{o.titre}</h3> : null}
+              <div className="text-pretty text-muted-foreground">{o.texte}</div>
+              {o.points?.length ? (
+                <ul className="grid gap-2.5">{o.points.map((p) => <li key={p} className="flex gap-3"><Check aria-hidden className="mt-1 size-4 shrink-0 text-primary" strokeWidth={1.5} />{p}</li>)}</ul>
+              ) : null}
+              {o.geste ? <Link to={o.geste.vers} className={cn(buttonVariants(), 'rounded-bouton')}>{o.geste.libelle}</Link> : null}
+            </div>
+            {o.visuel ? <div className="overflow-hidden rounded-lg bg-muted [&_img]:aspect-[4/3] [&_img]:w-full [&_img]:object-cover">{o.visuel}</div> : null}
+          </TabsContent>
+        ))}
+      </Tabs>
     </section>
   );
 }

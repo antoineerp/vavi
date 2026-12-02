@@ -37,7 +37,7 @@ import { leGabaritCourant } from '@/squelette/registre';
 import { revenirA } from '@/lib/versions/revenir';
 import type { LecturesDeLaVue } from './les-gestes-de-la-vue';
 import { leGuideAvantLeProjet, leGuideDeDesign, lesEcartsDeLAccueil, type MesureVue } from '@/lib/design/le-guide';
-import { ceQuiTrahitLaPage, leDessinDeLaPage, type ReleveVu } from '@/lib/design/ce-qui-trahit-la-page';
+import { ceQuiTrahitLaPage, leDessinDeLaPage, leLogoDeLaPage, type ReleveVu } from '@/lib/design/ce-qui-trahit-la-page';
 import { lesLiensMorts } from '@/squelette/les-liens';
 import { lesEcartsDeDroit } from '@/squelette/les-droits-des-pages';
 import { lesPagesSansDescription } from '@/squelette/les-descriptions';
@@ -860,6 +860,7 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   const releve = vues && 'releve' in vues ? vues.releve : undefined;
   const trahit = ceQuiTrahitLaPage(arbre.manifeste, releve);
   const dessin = leDessinDeLaPage(arbre.manifeste, releve);
+  const logo = leLogoDeLaPage(arbre.manifeste, releve);
   const siens = new Map([...f.valeur].filter(([ch]) => !estFige(ch)));
   const liens = lesLiensMorts(siens);
   const droits = lesEcartsDeDroit(arbre.manifeste, siens);
@@ -875,7 +876,7 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
       ...(vues.manquees.length ? { not_taken: vues.manquees } : {}) }
       : `not taken: ${vues.manquees.join(' | ')}` } : {}),
     ...(vues?.mesure ? { home_checks: ecarts.length ? { to_fix: ecarts, measured: vues.mesure } : 'no broken image, one main title' } : {}),
-    ...(trahit.length || dessin ? { design_checks: { ...(trahit.length ? { looks_generated: trahit } : {}), ...(dessin ? { drawing: dessin } : {}),
+    ...(trahit.length || dessin || logo ? { design_checks: { ...(trahit.length ? { looks_generated: trahit } : {}), ...(dessin ? { drawing: dessin } : {}), ...(logo ? { logo } : {}),
       next: 'Measured on the rendered home page: these are the shapes every AI site builder produces, and the drawing. Change each one as said, unless the person asked for it. Never a refusal.' } } : {}),
     ...(liens.length ? { broken_links: { links: liens.slice(0, 20).map((l) => `${l.fichier}:${l.ligne} ${l.lien}`), next: 'Each of these links leads to no page of the app (or to no `id` for an anchor): point it to a page that exists, create the page, or remove the link.' } } : {}),
     ...(droits.length ? { access_checks: { to_fix: droits.slice(0, 20), next: 'Each page here shows a table its audience cannot read, or saves into one it cannot write: change the `acces` of the table with `configure_backend`, or the `acces` of the page.' } } : {}),
