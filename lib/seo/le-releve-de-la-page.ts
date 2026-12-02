@@ -22,7 +22,8 @@ export const FORMES_RELEVEES = [
 ] as const;
 export type FormeRelevee = (typeof FORMES_RELEVEES)[number];
 /** `dessin` (26/11) : le dessin le plus travaillé de l'accueil, `n` ses formes (0 : aucun dessin), `exemple` son titre. */
-export type ReleveDeLaPage = Readonly<Record<FormeRelevee | 'dessin', { readonly n: number; readonly exemple: string }>>;
+/** `logo` (02/12) : les formes du SVG du lien de la marque de l'en-tête (0 : pas de SVG ; -1 : une image, le logo déposé). */
+export type ReleveDeLaPage = Readonly<Record<FormeRelevee | 'dessin' | 'logo', { readonly n: number; readonly exemple: string }>>;
 
 export const RELEVER_LA_PAGE = `(() => {
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -201,6 +202,11 @@ export const RELEVER_LA_PAGE = `(() => {
     const n = [...d.querySelectorAll('path, rect, circle, ellipse, polygon, polyline, line')].filter((e) => !e.closest('defs')).length;
     if (n > releve['dessin'].n) releve['dessin'] = { n, exemple: court(d.getAttribute('aria-label')) };
   }
+
+  // ── LE LOGO (02/12) : le lien de l'en-tête vers l'accueil porte-t-il un logo dessiné (un SVG, ses formes) ou le déposé ?
+  const marque = document.querySelector('header a[href="/"]');
+  const svg = marque ? marque.querySelector('svg') : null;
+  releve['logo'] = { n: svg ? [...svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline, line')].filter((e) => !e.closest('defs')).length : marque && marque.querySelector('img') ? -1 : 0, exemple: court(marque ? marque.textContent : '') };
 
   return releve;
 })()`;

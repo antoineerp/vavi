@@ -74,3 +74,19 @@ export function leDessinDeLaPage(m: Manifeste, releve: ReleveVu | null | undefin
   if (d.n < FORMES_D_UN_DESSIN_TRAVAILLE) return `The drawing « ${d.exemple} » has ${d.n} shapes: too basic for a scene. Draw it as an illustrator would (rule \`le-dessin\`): three planes and a focal point, people with a posture and hands, objects with their details, shadows and materials with the ready hatchings (\`url(#dessin-hachures-foreground)\`), varied outlines; ${FORMES_D_UN_DESSIN_TRAVAILLE} shapes or more.`;
   return undefined;
 }
+
+/** Un logo de moins de formes n'est qu'un pictogramme posé à côté du nom. */
+export const FORMES_D_UN_LOGO_TRAVAILLE = 6;
+
+/**
+ * Le logo de l'en-tête rendu (règle `le-logo`, Antoine 02/12) : rendu avec le build vert, jamais un refus. Le logo déposé
+ * par le propriétaire (`direction.logo`) le remplace : rien à dire.
+ */
+export function leLogoDeLaPage(m: Manifeste, releve: ReleveVu | null | undefined): string | undefined {
+  if (!releve || m.direction?.logo) return undefined;
+  const l = releve['logo'];
+  if (!l || l.n < 0) return undefined;
+  if (l.n === 0) return 'The header shows the name as plain text: draw this project\'s logo in SVG (`src/Logo.tsx`) and put it in `src/Chrome.tsx` where the brand links to the home page (rule `le-logo`).';
+  if (l.n < FORMES_D_UN_LOGO_TRAVAILLE) return `The logo has ${l.n} shapes: a pictogram next to the name, not a mark. Draw it as a graphic designer would (rule \`le-logo\`): a symbol drawn from the subject, a drawn wordmark, ${FORMES_D_UN_LOGO_TRAVAILLE} shapes or more.`;
+  return undefined;
+}
