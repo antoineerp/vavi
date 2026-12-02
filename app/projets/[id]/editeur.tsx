@@ -5,7 +5,7 @@
  * renvoie réécrits, puis recharge l'aperçu rebâti. Rien d'autre n'est écrit.
  */
 import { useEffect, useRef, useState } from 'react';
-import { lesTextes, reecrire } from './gestes';
+import { laSituationDuTexte, lesTextes, reecrire } from './gestes';
 import { fournirUnePhoto } from './contenu/gestes';
 import { lesLignesDuTexteClique } from './donnees/gestes';
 import type { LigneDuTexte } from '@/lib/donnees/les-donnees';
@@ -63,7 +63,7 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
   useEffect(() => {
     const ecouter = async (e: MessageEvent) => {
       if (e.origin !== origine || e.source !== cadre.current?.contentWindow) return;
-      const d = e.data as { type?: string; source?: string; image?: string; texte?: string; chemin?: string; titreDeLaPage?: string; section?: string } | null;
+      const d = e.data as { type?: string; source?: string; image?: string; texte?: string; chemin?: string; titreDeLaPage?: string; section?: string; avant?: string; apres?: string } | null;
       if (d?.type === 'EDITION_DISPONIBLE' && actif) dire(true);
       if (d?.type !== 'EDITION_CIBLE') return;
       if (mode === 'claude') {
@@ -79,7 +79,10 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
         return;
       }
       setPhoto(null); setLignes(null);
-      if (!d.source) {
+      // UN PRIX, UN TITRE PASSÉ À UN COMPOSANT (Antoine, 02/12) : sans `data-texte`, l'attribut qui le porte, entre ses voisins.
+      const source = d.source ?? (typeof d.texte === 'string' && d.texte
+        ? await laSituationDuTexte(id, d.texte, typeof d.avant === 'string' ? d.avant : null, typeof d.apres === 'string' ? d.apres : null).catch(() => null) : null);
+      if (!source) {
         setChoix(null);
         // Pas un texte de la page : peut-être une donnée de l'app, qui se modifie dans « Données de l'app ».
         const texte = typeof d.texte === 'string' ? d.texte : '';
@@ -87,10 +90,10 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
         if (trouvees.length) { setMessage(mp.donnee); setLignes({ texte, trouvees }); } else setMessage(t.textesPasIci);
         return;
       }
-      const r = await lesTextes(id, d.source);
+      const r = await lesTextes(id, source);
       if (!r.lu) { setChoix(null); setMessage(t.textesRefus[r.pourquoi] ?? t.textesPasIci); return; }
       setMessage(null);
-      setChoix({ situation: d.source, passages: r.passages });
+      setChoix({ situation: source, passages: r.passages });
     };
     window.addEventListener('message', ecouter);
     return () => window.removeEventListener('message', ecouter);

@@ -8,7 +8,7 @@
  */
 import type { Projets } from '@/lib/projets/les-projets';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
-import { lesPassagesDesignes, reecrireLesPassages, type Passage, type Pourquoi } from './les-textes';
+import { laSituationDUnAttribut, lesPassagesDesignes, reecrireLesPassages, type Passage, type Pourquoi } from './les-textes';
 
 /** Le build de l'arbre courant et, s'il est vert, l'aperçu désigné dessus. Injecté : l'atelier de la plateforme. */
 export type ConstruireLApercu = (projet: string) => Promise<{ readonly vert: true } | { readonly vert: false; readonly detail: string }>;
@@ -25,6 +25,12 @@ export async function lesTextesDUnElement(d: Pick<DependancesDeLaReecriture, 'co
   if (!f.lu) return { lu: false, pourquoi: 'panne' };
   const p = lesPassagesDesignes(f.valeur, situation);
   return p.lu ? { lu: true, passages: p.valeur.passages } : p;
+}
+
+/** Le texte cliqué qui n'est pas situé : l'attribut qui le porte, entre ses voisins situés (`laSituationDUnAttribut`) ; `null` sinon. */
+export async function laSituationDuTexteClique(d: Pick<DependancesDeLaReecriture, 'compte' | 'projets'>, id: string, texte: string, voisins: { readonly avant?: string | null; readonly apres?: string | null }): Promise<string | null> {
+  const f = await d.projets.fichiers(d.compte, id);
+  return f.lu ? laSituationDUnAttribut(f.valeur, texte, voisins) : null;
 }
 
 export async function reecrireUnTexte(d: DependancesDeLaReecriture, id: string, situation: string, apres: readonly string[]): Promise<Reecriture> {

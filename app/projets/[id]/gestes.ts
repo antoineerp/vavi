@@ -24,7 +24,7 @@ import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { construireLApercu as batir, estUnRefus } from '@/lib/mcp/les-gestes';
 import { leContexteReel } from '@/lib/mcp/le-contexte-reel';
-import { lesTextesDUnElement, reecrireUnTexte, type Reecriture } from '@/lib/contenus/reecrire';
+import { laSituationDuTexteClique, lesTextesDUnElement, reecrireUnTexte, type Reecriture } from '@/lib/contenus/reecrire';
 import { leDroitDePublier } from '@/lib/abonnements/l-abonnement';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
@@ -207,6 +207,13 @@ export async function lesTextes(id: string, situation: string): Promise<{ lu: tr
   const c = await laConsoleDuContenu(id, `/projets/${id}/gerer`);
   const r = await lesTextesDUnElement(c, id, situation);
   return r.lu ? { lu: true, passages: r.passages.map((p) => p.texte) } : r;
+}
+
+/** Un texte cliqué sans `data-texte` (un prix, un titre passé à un composant, 02/12) : où il est écrit, ou `null`. */
+export async function laSituationDuTexte(id: string, texte: string, avant: string | null, apres: string | null): Promise<string | null> {
+  if (!ID.test(id) || typeof texte !== 'string' || texte.length > 2000 || [avant, apres].some((x) => x !== null && (typeof x !== 'string' || x.length > 2000))) return null;
+  const c = await laConsoleDuContenu(id, `/projets/${id}/gerer`);
+  return laSituationDuTexteClique(c, id, texte, { avant, apres });
 }
 
 /** Réécrit les passages, puis rebâtit l'aperçu sans modèle et le désigne s'il est vert. */
