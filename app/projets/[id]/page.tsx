@@ -22,6 +22,8 @@ import { magasinS3 } from '@/lib/publication/le-magasin';
 import { leDernierPassage } from '@/lib/mcp/la-recette';
 import { leBilan } from '@/lib/parcours/le-cahier';
 import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
+import { ResterAJour } from './rester-a-jour';
+import { lEtatDuProjetEnUneLigne } from './l-etat-de-la-page';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +57,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const marche = (fait: boolean, ici: boolean) => (fait ? 'fait' : ici ? 'ici' : '');
   return (
     <main className="console">
+      {/* La page suit ce que Claude fait au projet : « Publier » s'active sans recharger (Antoine, 02/12). */}
+      <ResterAJour id={id} etat={lEtatDuProjetEnUneLigne(projet)} />
       <p className="fil"><span>{fr ? 'Projet' : 'Project'}</span><span>{fr ? 'Vue d’ensemble' : 'Overview'}</span></p>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
         <h1>{fr ? 'Vue d’ensemble' : 'Overview'}</h1>
