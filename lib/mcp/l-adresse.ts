@@ -12,3 +12,15 @@ export const metadonneesDeLaRessource = (base = adresseDeLaPlateforme()): string
  * dans les réglages, qui reste l'issue de secours. */
 export const lienDInstallation = (adresse = adresseMcp(), nom = 'vavi'): string =>
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(nom)}&connectorUrl=${encodeURIComponent(adresse)}`;
+
+/** Le lien « Ouvrir dans Claude » d'un projet (Antoine, 02/12 : « dans un projet visible dans vavi on doit pouvoir cliquer
+ * sur un bouton et ouvrir le projet dans [Claude] ») : une conversation neuve de Claude.ai, la demande déjà écrite
+ * (`?q=`), qui nomme le projet par son nom et son identifiant ; Claude appelle alors vavi et montre la fiche. La personne
+ * relit et envoie. Remplace le bouton « Nouveau » seul, qui laissait la personne retrouver le projet à la main. */
+export const lienPourOuvrirDansClaude = (projet: { readonly id: string; readonly nom: string }, langue: 'fr' | 'en'): string => {
+  const nom = projet.nom.replace(/\s+/g, ' ').trim().slice(0, 120);
+  const demande = langue === 'fr'
+    ? `Avec vavi, ouvre mon projet « ${nom} » (${projet.id}) et montre-moi sa fiche.`
+    : `With vavi, open my project "${nom}" (${projet.id}) and show me its card.`;
+  return `https://claude.ai/new?q=${encodeURIComponent(demande)}`;
+};
