@@ -38,6 +38,8 @@ async function laBanque(essayer: boolean): Promise<string> {
  * quand Fly reconnaît le jeton pour l'app, ou `refuses` (29/11 : rien ne prouvait que le branchement marchait). */
 let dernierEssaiDeFly: { readonly a: number; readonly r: string } | null = null;
 async function lesDomaines(essayer: boolean): Promise<string> {
+  // Derrière Caddy (OVH) : les certificats s'émettent à la première visite d'un hôte demandé.
+  if (process.env.VAVI_CERTIFICATS?.trim().toLowerCase() === 'caddy') return 'caddy';
   const f = flyDeLEnvironnement(process.env);
   if (!f) return 'absents';
   if (!essayer) return 'poses';

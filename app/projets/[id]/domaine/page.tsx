@@ -3,7 +3,8 @@
  * enregistrement DNS à créer chez le registrar, l'état du certificat, le retirer. Repris de `CustomDomainManager`
  * (constructor-v13@32d18f3), au vous.
  */
-import { flyDeLEnvironnement } from '@/lib/domaines/les-certificats';
+import { lesCertificats } from '@/lib/domaines/les-certificats';
+import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { laCibleDns, lePlanDns } from '@/lib/domaines/le-domaine';
 import { leDomaineDuProjet } from '@/lib/domaines/les-domaines';
 import { adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
@@ -62,9 +63,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const m = MOTS[c.langue];
   const d = await leDomaineDuProjet(c.base, id);
   const domaine = d.lu ? d.valeur : null;
-  const plan = domaine ? lePlanDns(domaine.hote, { cible: laCibleDns(process.env), interdits: [] }) : null;
+  const plan = domaine ? lePlanDns(domaine.hote, { cible: laCibleDns(process.env, new URL(adresseDeLaPlateforme()).hostname), interdits: [] }) : null;
   const enLigne = p.lu && Boolean(p.valeur?.enLigneEmpreinte);
-  const branche = flyDeLEnvironnement(process.env) !== null;
+  const branche = lesCertificats(process.env, new URL(adresseDeLaPlateforme()).hostname) !== null;
   // Le nom lisible du site (`<nom>.<domaine des apps>`), posé s'il manque ; avant sa migration ou sans domaine des apps : aucun.
   const domaineDesApps = leDomaineDesApps(process.env);
   const nom = domaineDesApps && p.lu && p.valeur ? await nommerLeSite(c.base, id, p.valeur.nom).then((r) => (r.lu ? r.valeur : null), () => null) : null;

@@ -6,6 +6,7 @@
  * personne tient le domaine. Ne lève pas : `lu: false` dit pourquoi.
  */
 import { lEtatDuCertificat, type EtatDuCertificat } from './le-domaine';
+import { caddyDeLEnvironnement, lEtatParCaddy } from './par-caddy';
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 export interface Fly { readonly jeton: string; readonly app: string; readonly appeler?: typeof fetch }
@@ -50,4 +51,22 @@ export function flyDeLEnvironnement(env: Readonly<Record<string, string | undefi
 export async function essayerFly(f: Fly): Promise<Issue<true>> {
   const r = await gql<{ app: { name: string } | null }>(f, 'query($app: String!) { app(name: $app) { name } }', { app: f.app });
   return !r.lu ? r : r.valeur.app ? { lu: true, valeur: true } : { lu: false, pourquoi: `app ${f.app} introuvable chez Fly` };
+}
+
+/** Les certificats des domaines, quel que soit l'hébergeur : Caddy (`VAVI_CERTIFICATS=caddy`, OVH) émet à la première
+ * visite d'un hôte demandé, rien à ajouter ni à retirer ; Fly, par son API. `null` : aucun branchement possible. */
+export interface Certificats {
+  readonly qui: 'caddy' | 'fly';
+  ajouter(hote: string): Promise<Issue<true>>;
+  etat(hote: string): Promise<Issue<EtatDuCertificat>>;
+  retirer(hote: string): Promise<Issue<true>>;
+}
+export function lesCertificats(env: Readonly<Record<string, string | undefined>>, hoteDeLaConsole: string): Certificats | null {
+  const caddy = caddyDeLEnvironnement(env, hoteDeLaConsole);
+  if (caddy) {
+    const fait = async (): Promise<Issue<true>> => ({ lu: true, valeur: true });
+    return { qui: 'caddy', ajouter: fait, retirer: fait, etat: (h) => lEtatParCaddy(caddy, h) };
+  }
+  const f = flyDeLEnvironnement(env);
+  return f ? { qui: 'fly', ajouter: (h) => ajouterLeCertificat(f, h), etat: (h) => lEtatChezFly(f, h), retirer: (h) => retirerLeCertificat(f, h) } : null;
 }

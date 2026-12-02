@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { laMigrationDesProjets } from '@/lib/projets/le-sql-des-projets';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from './aides/un-postgres';
 import { laCibleDns, lEtatDuCertificat, lePlanDns } from '@/lib/domaines/le-domaine';
-import { ajouterLeCertificat, essayerFly, flyDeLEnvironnement, lEtatChezFly } from '@/lib/domaines/les-certificats';
+import { ajouterLeCertificat, essayerFly, flyDeLEnvironnement, lEtatChezFly, lesCertificats } from '@/lib/domaines/les-certificats';
+import { caddyDeLEnvironnement, laPreuve, lEtatParCaddy } from '@/lib/domaines/par-caddy';
 import { laCarte, laCarteDesDomaines } from '@/lib/domaines/les-domaines';
 import { laDecision } from '@/lib/publication/les-adresses-des-apps';
 import { laMigrationDesDomaines, laMigrationDesNoms, SQL_DES_DOMAINES } from '@/lib/domaines/le-sql-des-domaines';
@@ -129,5 +130,33 @@ describe.runIf(POSTGRES_PRESENT)('la table des domaines, sur un PostgreSQL réel
     pg.service(`delete from public.vavi_projets where id = '${P}';`);
     expect(pg.service('select count(*) from public.vavi_domaines;').sortie.trim()).toBe('0');
     expect(pg.service('select count(*) from public.vavi_noms_des_sites;').sortie.trim()).toBe('0');
+  });
+});
+
+describe('les certificats par Caddy (OVH, 02/12)', () => {
+  const H = 'www.le-the.fr';
+  const reponse = (corps: unknown, status = 200) => (async () => new Response(JSON.stringify(corps), { status })) as unknown as typeof fetch;
+  const panne = (async () => { throw new Error('certificat inconnu'); }) as unknown as typeof fetch;
+  const dns = (t: Record<string, string[]>) => async (h: string) => { if (!t[h]) throw new Error('NXDOMAIN'); return t[h]!; };
+  it('choisi par VAVI_CERTIFICATS=caddy, la cible du CNAME est VAVI_CIBLE_DNS ou l’hôte de la console', () => {
+    expect(caddyDeLEnvironnement({ FLY_API_TOKEN: 't' }, 'www.vavi.dev')).toBeNull();
+    expect(caddyDeLEnvironnement({ VAVI_CERTIFICATS: 'caddy' }, 'www.vavi.dev')).toEqual({ cible: 'www.vavi.dev' });
+    expect(laCibleDns({ VAVI_CERTIFICATS: 'caddy', FLY_APP_NAME: 'vavi' }, 'www.vavi.dev')).toBe('www.vavi.dev');
+    expect(laCibleDns({ VAVI_CERTIFICATS: 'caddy', VAVI_CIBLE_DNS: 'Cible.vavi.dev' }, 'www.vavi.dev')).toBe('cible.vavi.dev');
+    // Caddy prime sur un jeton Fly resté dans l'environnement copié de Fly.
+    expect(lesCertificats({ VAVI_CERTIFICATS: 'caddy', FLY_API_TOKEN: 't' }, 'www.vavi.dev')?.qui).toBe('caddy');
+    expect(lesCertificats({ FLY_API_TOKEN: 't' }, 'www.vavi.dev')?.qui).toBe('fly');
+    expect(lesCertificats({}, 'www.vavi.dev')).toBeNull();
+  });
+  it('actif seulement quand le domaine répond la preuve de vavi, pour cet hôte, en HTTPS', async () => {
+    expect((await lEtatParCaddy({ cible: 'www.vavi.dev', appeler: reponse(laPreuve(`${H}:443`)) }, H)).valeur).toBe('actif');
+    // Un autre serveur, ou la preuve d'un autre hôte : pas actif.
+    const t = dns({ [H]: ['9.9.9.9'], 'www.vavi.dev': ['1.2.3.4'] });
+    expect((await lEtatParCaddy({ cible: 'www.vavi.dev', appeler: reponse({ ok: 1 }), resoudre: t }, H)).valeur).toBe('en_attente');
+    expect((await lEtatParCaddy({ cible: 'www.vavi.dev', appeler: reponse(laPreuve('autre.fr')), resoudre: t }, H)).valeur).toBe('en_attente');
+  });
+  it('sans réponse en HTTPS : DNS vu s’il mène au serveur de vavi, sinon en attente', async () => {
+    expect((await lEtatParCaddy({ cible: 'www.vavi.dev', appeler: panne, resoudre: dns({ [H]: ['1.2.3.4'], 'www.vavi.dev': ['1.2.3.4'] }) }, H)).valeur).toBe('dns_vu');
+    expect((await lEtatParCaddy({ cible: 'www.vavi.dev', appeler: panne, resoudre: dns({ 'www.vavi.dev': ['1.2.3.4'] }) }, H)).valeur).toBe('en_attente');
   });
 });
