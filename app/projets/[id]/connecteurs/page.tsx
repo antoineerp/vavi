@@ -31,7 +31,7 @@ const MOTS = {
     comptes: 'Relier un compte', comptesAide: 'Ces logiciels ne donnent pas de clé : vous reliez votre compte sur leur page, une fois. L’accès à Google se renouvelle tout seul ; Facebook, Instagram et LinkedIn le donnent pour 60 jours, puis vous cliquez « Reconnecter ». Vous pouvez le retirer ici ou dans votre compte chez eux.',
     relier: (nom: string) => `Relier ${nom}`, reconnecter: 'Reconnecter', relie: (compte: string | null) => (compte ? `relié à ${compte}` : 'compte relié'),
     aReconnecter: 'à reconnecter : l’accès a été retiré ou a expiré', bientot: (f: string) => `Collez d’abord votre client ${f} ci-dessous.`,
-    client: (f: string) => `Votre client ${f}`, clientPose: 'Client posé : la page d’accord porte le nom de votre application.', clientRetirer: 'Retirer le client',
+    client: (f: string) => `Votre client ${f} (facultatif : seulement pour relier un compte ${f})`, clientPose: 'Client posé : la page d’accord porte le nom de votre application.', clientRetirer: 'Retirer le client',
     clientAide: {
       google: 'Google demande que chaque application ait son propre client OAuth : c’est le nom de votre application qui s’affiche sur la page d’accord, et c’est vous qui faites vérifier l’accès par Google (obligatoire pour Gmail au-delà de 100 personnes ; en mode test, l’accès expire après 7 jours).',
       meta: 'Meta demande votre propre app Meta : son nom s’affiche sur la page d’accord. En mode développement, vous seul (et les personnes qui ont un rôle dans l’app) pouvez la relier : cela suffit pour publier sur votre page. Pour d’autres pages, Meta demande l’examen de l’app.',
@@ -63,7 +63,7 @@ const MOTS = {
     comptes: 'Connect an account', comptesAide: 'These services give no key: you connect your account on their page, once. Google access renews by itself; Facebook, Instagram and LinkedIn give it for 60 days, then you click “Reconnect”. You can remove it here or in your account with them.',
     relier: (nom: string) => `Connect ${nom}`, reconnecter: 'Reconnect', relie: (compte: string | null) => (compte ? `connected to ${compte}` : 'account connected'),
     aReconnecter: 'to reconnect: access was removed or expired', bientot: (f: string) => `Paste your ${f} client below first.`,
-    client: (f: string) => `Your ${f} client`, clientPose: 'Client saved: the consent page shows the name of your application.', clientRetirer: 'Remove the client',
+    client: (f: string) => `Your ${f} client (optional: only to link a ${f} account)`, clientPose: 'Client saved: the consent page shows the name of your application.', clientRetirer: 'Remove the client',
     clientAide: {
       google: 'Google requires each application to have its own OAuth client: the consent page shows your application\'s name, and you get the access verified by Google (required for Gmail beyond 100 people; in test mode, access expires after 7 days).',
       meta: 'Meta requires your own Meta app: its name shows on the consent page. In development mode, only you (and people with a role on the app) can connect: enough to post on your own page. For other pages, Meta requires an app review.',
@@ -157,7 +157,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           })}
         </ul>
         {FOURNISSEURS_CONNUS.map((f) => (
-          <details key={f} open={!clients.has(f)} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
+          <details key={f} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
             <summary style={{ cursor: 'pointer' }}><strong>{m.client(FOURNISSEURS[f].libelle)}</strong>{clients.has(f) && <span className="attenue"> · {m.clientPose}</span>}</summary>
             <p className="attenue">{m.clientAide[f]}</p>
             <p className="attenue">{m.clientEtapes[f]} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
