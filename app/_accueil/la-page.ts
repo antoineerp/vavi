@@ -121,8 +121,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .editeur .s{color:var(--chaine)}
 .editeur .c{color:var(--nuit-douce)}
 .editeur figcaption{padding:.8rem 1.1rem;border-top:1px solid var(--nuit-trait);font-size:.82rem;color:var(--nuit-douce)}
-.limites{margin-top:3rem;border:1px solid var(--nuit-trait);border-radius:12px;padding:1.4rem 1.6rem;display:grid;gap:.6rem}
-.limites ul{margin:0;padding-left:1.1rem;color:var(--nuit-douce);display:grid;gap:.3rem;font-size:.95rem}
 
 .etapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem;margin-top:2.5rem}
 .etapes>div{display:grid;gap:.7rem;align-content:start;min-width:0}
@@ -188,7 +186,6 @@ body::before{background:var(--nuit)}
 .offre{box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .offre.vedette{border-color:var(--nuit);box-shadow:0 0 0 1px var(--nuit)}
 .securite .repere{color:#f6a98d}
-.limites{background:var(--nuit-2)}
 .repere{color:#2c4f8f}
 .langue{font:500 .88rem var(--f-texte)}
 .sous-entete{background:var(--carte);border-bottom:1px solid var(--trait);color:var(--encre)}
@@ -301,14 +298,6 @@ __SITES__
 <pre>__SQL_DE_L_EXEMPLE__</pre>
         <figcaption>Le SQL que vavi génère, tel quel, pour la table des notes d'une app de notes de frais. Chaque modification de vavi rejoue ces règles sur un vrai PostgreSQL avant de partir en ligne.</figcaption>
       </figure>
-    </div>
-    <div class="limites">
-      <h3>Ce que vavi ne fait pas encore</h3>
-      <ul>
-        <li>Les clés sont chiffrées sur le disque par l'hébergeur de la base, pas une seconde fois par vavi.</li>
-        <li>Aucun audit de sécurité externe n'a encore été fait.</li>
-        <li>Le code de vavi n'est pas public. Je montre volontiers le SQL d'un projet à qui le demande.</li>
-      </ul>
     </div>
   </div>
 </section>
