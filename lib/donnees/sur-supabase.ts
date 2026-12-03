@@ -7,10 +7,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 export type Ligne = Readonly<Record<string, unknown>>;
 
+export type Suppression = { readonly supprimees: number; readonly gardees: number; readonly lot: string | null };
+export type LotALaCorbeille = { readonly lot: string; readonly nombre: number; readonly le: string };
+
 export interface LesDonnees {
   lire(schema: string, table: string, o: { readonly cherche?: string; readonly decalage?: number; readonly limite?: number }): Promise<Issue<{ readonly total: number; readonly lignes: readonly Ligne[] }>>;
   ecrire(schema: string, table: string, id: string | null, valeurs: Readonly<Record<string, unknown>>, proprietaire: string, ouverts: readonly string[] | null): Promise<Issue<Ligne | null>>;
-  supprimer(schema: string, table: string, id: string, ouverts: readonly string[] | null): Promise<Issue<boolean>>;
+  /** Des lignes à la corbeille (30 jours) : les `ids`, ou `toutes` celles que `cherche` trouve ; une ligne à cycle seulement dans ses états ouverts. */
+  supprimer(schema: string, table: string, quoi: { readonly ids: readonly string[] } | { readonly toutes: true; readonly cherche?: string }, ouverts: readonly string[] | null): Promise<Issue<Suppression>>;
+  /** Un lot de la corbeille rendu à l'app (le nombre de lignes revenues ; 0 : lot inconnu ou expiré). */
+  restaurer(schema: string, lot: string): Promise<Issue<number>>;
+  /** Les derniers lots encore restaurables d'une table. */
+  corbeille(schema: string, table: string): Promise<Issue<readonly LotALaCorbeille[]>>;
   /** Les lignes d'une table à période qui touchent la fenêtre [du, au) (62 jours au plus), triées par leur début. */
   periode(schema: string, table: string, debut: string, fin: string, du: Date, au: Date): Promise<Issue<readonly Ligne[]>>;
 }
@@ -61,9 +69,20 @@ export function donneesSurSupabase(base: SupabaseClient): LesDonnees {
       const r = await base.rpc('vavi_console_ecrire', { p_schema: schema, p_table: table, p_id: id, p_valeurs: valeurs, p_proprietaire: proprietaire, p_ouverts: ouverts });
       return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_ecrire') } : { lu: true, valeur: (r.data as Ligne | null) ?? null };
     },
-    async supprimer(schema, table, id, ouverts) {
-      const r = await base.rpc('vavi_console_supprimer', { p_schema: schema, p_table: table, p_id: id, p_ouverts: ouverts });
-      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_supprimer') } : { lu: true, valeur: Boolean(r.data) };
+    async supprimer(schema, table, quoi, ouverts) {
+      const r = await base.rpc('vavi_console_supprimer_lignes', { p_schema: schema, p_table: table, p_ids: 'ids' in quoi ? quoi.ids : null,
+        p_toutes: 'toutes' in quoi, p_cherche: 'toutes' in quoi ? (quoi.cherche ?? null) : null, p_ouverts: ouverts });
+      if (r.error) return { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_supprimer_lignes') };
+      const d = r.data as { supprimees: number; gardees: number; lot: string | null };
+      return { lu: true, valeur: { supprimees: Number(d.supprimees), gardees: Number(d.gardees), lot: d.lot ?? null } };
+    },
+    async restaurer(schema, lot) {
+      const r = await base.rpc('vavi_console_restaurer_lignes', { p_schema: schema, p_lot: lot });
+      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_restaurer_lignes') } : { lu: true, valeur: Number(r.data ?? 0) };
+    },
+    async corbeille(schema, table) {
+      const r = await base.rpc('vavi_console_corbeille', { p_schema: schema, p_table: table });
+      return r.error ? { lu: false, pourquoi: pourquoi(r.error, 'vavi_console_corbeille') } : { lu: true, valeur: (r.data as LotALaCorbeille[] | null) ?? [] };
     },
     async periode(schema, table, debut, fin, du, au) {
       const r = await base.rpc('vavi_console_periode', { p_schema: schema, p_table: table, p_debut: debut, p_fin: fin, p_du: du.toISOString(), p_au: au.toISOString() });

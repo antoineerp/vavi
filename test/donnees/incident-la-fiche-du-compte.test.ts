@@ -61,7 +61,9 @@ describe.runIf(POSTGRES_PRESENT)('la fiche d’un compte, sur un PostgreSQL rée
       const r = pg.service(`select public.vavi_console_ecrire('${schema}', '${table}', ${id ? `'${id}'` : 'null'}, '${JSON.stringify(valeurs)}'::jsonb, '${proprietaire}', null);`);
       return r.ok ? { lu: true, valeur: JSON.parse(r.sortie) } : { lu: false, pourquoi: r.sortie };
     },
-    async supprimer() { return { lu: true, valeur: false }; },
+    async supprimer() { return { lu: true, valeur: { supprimees: 0, gardees: 0, lot: null } }; },
+    async restaurer() { return { lu: true, valeur: 0 }; },
+    async corbeille() { return { lu: true, valeur: [] }; },
     async periode() { return { lu: true, valeur: [] }; },
   };
   let ana = '', leo = '';
