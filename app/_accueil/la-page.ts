@@ -195,6 +195,25 @@ body::before{background:var(--nuit)}
 .qui .initiales{background:var(--nuit);color:#fff}
 .repere{color:#2c4f8f}
 .langue{font:500 .88rem var(--f-texte)}
+.sous-entete{background:var(--carte);border-bottom:1px solid var(--trait);color:var(--encre)}
+.sous-entete .enveloppe{display:flex;gap:2rem;overflow-x:auto}
+.sous-entete a{display:block;padding:.85rem 0;font-weight:500;font-size:.95rem;text-decoration:none;color:var(--encre);border-bottom:3px solid transparent;white-space:nowrap}
+.sous-entete a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.entete .enveloppe{justify-content:flex-start}
+.entete .langue{margin-left:auto}
+.preuves ul{gap:.5rem}
+.preuves li{padding:.35rem .8rem;border-radius:999px;background:#eaf1fb;color:#1e3f75;font-size:.85rem}
+.preuves li::before{color:#1e3f75}
+.trois h3,.offre h3,.etapes h3,.faits h3{text-transform:uppercase;letter-spacing:.02em;font-size:1rem;font-weight:650}
+.offre h3{font-size:.9rem}
+.console-exemple{margin:2.5rem 0 0;border:1px solid var(--trait);border-radius:12px;overflow:hidden;background:var(--carte);box-shadow:0 1px 2px rgba(16,24,40,.05),0 16px 40px -20px rgba(16,24,40,.25)}
+.console-exemple .barre{display:flex;gap:6px;align-items:center;padding:.6rem .9rem;border-bottom:1px solid var(--trait);font:.75rem var(--f-mono);color:var(--douce)}
+.console-exemple .barre i{width:10px;height:10px;border-radius:50%;background:var(--trait);display:inline-block}
+.console-exemple .barre span{margin-left:.6rem}
+.console-exemple img{display:block;width:100%;height:auto}
+.console-exemple figcaption{padding:.7rem 1rem;border-top:1px solid var(--trait);font-size:.85rem;color:var(--douce)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .preuves li{background:#1a2740;color:#c7d6f2}}
+:root[data-theme="dark"] .preuves li{background:#1a2740;color:#c7d6f2}
 .pied{background:var(--nuit);border-top:0}
 .pied .enveloppe,.pied a{color:#c9d2e0}
 .pied a:hover{color:#fff}
@@ -211,15 +230,17 @@ body::before{background:var(--nuit)}
       </svg>
       vavi
     </a>
-    <nav class="nav" aria-label="Sections">
+    __AUTRE_LANGUE__
+    <a class="bouton" href="__CONSOLE__/projets">Ma console</a>
+  </div>
+  <nav class="sous-entete" aria-label="Sections">
+    <div class="enveloppe">
       <a href="#freelances">Freelances</a>
       <a href="#securite">Sécurité</a>
       <a href="#etapes">Comment ça marche</a>
       <a href="#prix">Prix</a>
-    </nav>
-    __AUTRE_LANGUE__
-    <a class="bouton" href="__CONSOLE__/projets">Ma console</a>
-  </div>
+    </div>
+  </nav>
 </header>
 <main id="haut">
 <div class="ouverture">
@@ -259,6 +280,11 @@ __SITES__
       <div><h3>Votre client modifie seul</h3><p>Il change un prix, un texte ou une photo sur son site, à l'adresse /manage. Il ne voit ni Claude ni le code.</p></div>
       <div><h3>À votre nom</h3><p>L'espace de votre client porte le nom de votre agence. L'offre Agence couvre dix projets.</p></div>
     </div>
+    <figure class="console-exemple">
+      <div class="barre" aria-hidden="true"><i></i><i></i><i></i><span>vavi.dev/projets</span></div>
+      <img src="__CONSOLE__/accueil/console.jpg" alt="La console de vavi : vos projets, leur état, leurs visites" width="1440" height="900" loading="lazy">
+      <figcaption>La console, montrée ici avec des projets d'exemple (données fictives).</figcaption>
+    </figure>
   </div>
 </section>
 <section id="securite" class="securite" aria-labelledby="t-securite">

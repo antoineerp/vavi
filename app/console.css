@@ -403,7 +403,7 @@ button.google:hover { background: #f8f9fa; }
 .integre .bouton { display: flex; width: 100%; justify-content: center; }
 .ou { text-align: center; margin: 0.8rem 0 0.4rem; font-size: 0.9rem; }
 
-/* ═══ SOBRE (Antoine, 03/12 : « plus clair et moins cheap », exemple d'une console d'affaires : barre bleu nuit, cartes
+/* ═══ CONSOLE D'AFFAIRES (Antoine, 03/12 : « plus clair et moins cheap », exemple d'une console d'affaires : barre bleu nuit, cartes
    blanches nettes, gros chiffres, une seule couleur d'action). Remplace les effets du « pilotage » du 25/11 : quadrillage,
    halos, liserés lumineux, dégradés, étiquettes en chasse fixe et majuscules. Les classes restent, seul l'habillage change. */
 :root { --fond: #f3f4f7; --surface: #ffffff; --surface-haute: #f6f7f9; --menu: #ffffff; --texte: #111c2e; --attenue: #5b6576;
@@ -431,22 +431,6 @@ button.danger:not(.discret) { background: var(--alerte); border-color: var(--ale
 button.icone-seule { background: transparent; border-color: transparent; }
 input, select, textarea { background: var(--surface); border: 1px solid var(--bord-fort); border-radius: 8px; color: var(--texte); font-family: inherit; }
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid #9db8e6; outline-offset: 1px; }
-
-/* La colonne : bleu nuit, le texte clair, l'écran ouvert marqué d'un trait orange. */
-.colonne { background: var(--nuit); border-right: 0; color: var(--nuit-texte); align-self: start; }
-.colonne .marque, .colonne .marque:hover { color: #fff; }
-.marque-console { font-family: var(--police); font-size: 0.68rem; letter-spacing: 0.02em; text-transform: none; color: var(--nuit-texte); background: rgba(255, 255, 255, 0.08); border: 0; padding: 0.12rem 0.45rem; border-radius: 5px; font-weight: 500; }
-.colonne a:not(.marque), .colonne .projet-menu a { color: var(--nuit-texte); font-weight: 500; border-radius: 7px; }
-.colonne a:not(.marque):hover, .colonne .projet-menu a:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-.colonne a.actif, .colonne .projet-menu a.actif { color: #fff; background: rgba(255, 255, 255, 0.1); box-shadow: none; font-weight: 600; }
-.colonne a.actif::before, .colonne .projet-menu a.actif::before { content: ''; position: absolute; left: -0.85rem; top: 20%; bottom: 20%; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: none; }
-.colonne a.actif .icone, .colonne-projets .icone { color: #fff; }
-.colonne-titre, .colonne .projet-menu-titre { font-family: var(--police); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.01em; text-transform: none; color: var(--nuit-douce); }
-.colonne-pied { border-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); }
-.colonne-courriel { color: var(--nuit-texte); }
-.colonne button.icone-seule { color: var(--nuit-texte); }
-.colonne button.icone-seule:hover { color: #fff; }
-.avatar { background: var(--accent); color: #fff; }
 
 /* Les états : une pastille de couleur, sans halo. */
 .diode, .diode.en_ligne, .diode.a_publier, .diode.apercu { box-shadow: none; }
@@ -536,15 +520,116 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .offre-chiffres > div { background: var(--surface-haute); }
 .carte-offre.choisie { border-color: var(--nuit); box-shadow: 0 0 0 1px var(--nuit); }
 
-@media (max-width: 860px) {
-  .colonne a.actif::before, .colonne .projet-menu a.actif::before { display: none; }
-  .colonne a.actif, .colonne .projet-menu a.actif { box-shadow: inset 0 -2px 0 var(--accent); border-radius: 7px 7px 0 0; }
-  .pilote { padding: 1.25rem 1rem 3rem; }
-  .indicateur strong { font-size: 1.8rem; }
-}
-/* La colonne garde son bleu nuit jusqu'en bas, même quand la page est plus haute que l'écran. */
-@media (min-width: 861px) { .coquille { background: linear-gradient(90deg, var(--nuit) 252px, var(--fond) 252px); } }
 /* Une seule action orange par écran : dans les tuiles, « Ouvrir » passe en bleu nuit, « Publier » reste orange. */
 .tuile-actions .bouton:not(.discret), .lignes-de-projets .bouton:not(.discret) { background: var(--nuit); border-color: var(--nuit); }
 .tuile-actions .bouton:not(.discret):hover, .lignes-de-projets .bouton:not(.discret):hover { background: var(--nuit-2); border-color: var(--nuit-2); }
 .chaine a { text-decoration: none; }
+
+/* La structure (Antoine, 03/12 : « reprends bien l'esprit de l'image ») : une barre bleu nuit en haut, le menu du compte
+   dedans, l'écran ouvert souligné d'orange ; dessous, un panneau latéral blanc à rubriques et la page sur fond gris clair. */
+.coquille, .coquille.projet { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; background: var(--fond); }
+.coquille:not(:has(> aside.colonne)) { grid-template-columns: minmax(0, 1fr); }
+.barre-haute { grid-column: 1 / -1; position: sticky; top: 0; z-index: 30; display: flex; align-items: stretch; gap: 2rem; height: 60px; padding: 0 1.5rem; background: var(--nuit); color: #fff; }
+.barre-haute .marque { align-self: center; color: #fff; font-size: 1.2rem; gap: 0.5rem; padding: 0; }
+.barre-haute .marque-console { font-family: var(--police); font-size: 0.7rem; letter-spacing: 0.02em; text-transform: none; color: #d5dcea; background: rgba(255, 255, 255, 0.1); border: 0; padding: 0.12rem 0.45rem; border-radius: 5px; font-weight: 500; }
+.barre-haute .colonne-menu { display: flex; flex-direction: row; gap: 0.25rem; }
+.barre-haute .colonne-menu a { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.9rem; color: #d5dcea; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; background: none; }
+.barre-haute .colonne-menu a:hover { color: #fff; }
+.barre-haute .colonne-menu a.actif { color: #ff8d6b; border-bottom-color: var(--accent); }
+.barre-haute .colonne-menu a::before { content: none; }
+.barre-haute .colonne-menu .icone { display: none; }
+.barre-haute .colonne-pied { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 0.6rem; padding: 0; border: 0; background: none; }
+.barre-haute .colonne-courriel { color: #d5dcea; font-size: 0.85rem; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barre-haute .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; }
+.barre-haute button.icone-seule { color: #d5dcea; }
+.barre-haute button.icone-seule:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+/* Le panneau latéral : blanc, des rubriques séparées par des filets, comme les filtres d'une base d'entreprises. */
+aside.colonne { position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; display: block; padding: 0.5rem 0 2rem; background: var(--surface); border-right: 1px solid var(--bord); color: var(--texte); }
+aside.colonne .projet-menu { display: block; padding: 0; background: none; border: 0; }
+aside.colonne .projet-menu > div, aside.colonne .colonne-projets { display: block; border-bottom: 1px solid var(--bord); padding: 0 0 0.6rem; }
+aside.colonne .projet-menu-titre, aside.colonne .colonne-titre { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0.95rem 1.25rem 0.5rem; font-family: var(--police); font-size: 0.95rem; font-weight: 650; letter-spacing: -0.01em; text-transform: none; color: var(--texte); }
+aside.colonne a:not(.marque) { display: flex; align-items: center; gap: 0.6rem; margin: 1px 0.6rem; padding: 0.5rem 0.75rem; border-radius: 7px; color: var(--attenue); text-decoration: none; font-size: 0.92rem; font-weight: 500; position: relative; background: none; box-shadow: none; }
+aside.colonne a:not(.marque):hover { color: var(--texte); background: var(--surface-haute); }
+aside.colonne a:not(.marque).actif { color: var(--texte); background: var(--accent-doux); font-weight: 650; box-shadow: none; }
+aside.colonne a:not(.marque).actif::before { content: ''; position: absolute; left: -0.6rem; top: 15%; bottom: 15%; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: none; }
+aside.colonne .icone { color: var(--gris); }
+.pilote { padding: 1.75rem 2rem 4rem; }
+
+/* Les compteurs : une carte « Total » à la manière de l'exemple, l'étiquette à gauche, le nombre à droite. */
+.compteurs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.compteur { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 1.1rem 1.3rem; display: grid; gap: 0.35rem; }
+.compteur b { font-size: 0.95rem; font-weight: 650; }
+.compteur div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.compteur span { color: var(--attenue); font-size: 0.88rem; }
+.compteur strong { font-size: 1.75rem; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+/* La barre d'outils au-dessus des cartes : l'action orange à gauche, les filtres à droite. */
+.barre-outils { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 1.25rem 0 1rem; padding: 0.6rem; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); }
+.barre-outils .onglets { margin-left: auto; }
+
+/* Le corps de « Mes projets » : les cartes au centre, les graphiques dans une colonne à droite. */
+.corps-a-droite { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.a-droite { display: grid; gap: 1rem; position: sticky; top: 76px; }
+.a-droite .panneau { padding: 1.2rem 1.25rem; }
+
+/* Les cartes de projet : le nom en capitales, l'adresse, les pastilles de chiffres, puis les gestes. */
+.cartes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.carte-p { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 1.35rem 1.4rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.carte-p:hover { border-color: var(--bord-fort); }
+.carte-p-nom { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.01em; text-transform: uppercase; color: var(--texte); text-decoration: none; line-height: 1.25; }
+.carte-p-nom:hover { color: var(--lien); }
+.carte-p-ident { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.9rem; align-items: center; }
+.carte-p-logo { width: 52px; height: 52px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 1.35rem; color: #fff; background: hsl(var(--teinte) 42% 34%); }
+.carte-p-ident p { margin: 0; font-size: 0.95rem; }
+.carte-p-liens { display: flex; gap: 0.7rem; margin-top: 0.3rem; }
+.carte-p-liens a { color: var(--accent); display: inline-flex; }
+.carte-p-liens a:hover { color: var(--accent-fonce); }
+.pastilles { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.pastille-chiffre { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--bleu-doux); color: var(--bleu-texte); font-size: 0.85rem; font-weight: 500; }
+.pastille-chiffre.vert { background: var(--vert-doux); color: var(--vert); }
+.pastille-chiffre.ambre { background: var(--ambre-doux); color: var(--ambre); }
+.pastille-chiffre.gris { background: var(--surface-haute); color: var(--attenue); }
+.carte-p .tuile-claude { margin: 0; }
+.carte-p-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--bord); align-items: center; }
+.carte-p-actions .tuile-supprimer { margin-left: auto; }
+.carte-p-actions .bouton:not(.discret) { background: var(--nuit); border-color: var(--nuit); }
+.carte-p-actions .bouton:not(.discret):hover { background: var(--nuit-2); border-color: var(--nuit-2); }
+
+/* Les barres : horizontales pour une répartition (le mot à gauche, la valeur au bout), verticales pour une suite. */
+.barres-h { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.barres-h li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; font-size: 0.88rem; }
+.barres-h span:first-child { text-align: right; color: var(--texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barres-h i { display: block; height: 14px; background: var(--nuit); border-radius: 2px; min-width: 2px; }
+.barres-h b { font-weight: 650; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.barres-v { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.6rem; align-items: end; height: 190px; padding-top: 1.4rem; border-bottom: 1px solid var(--bord-fort); }
+.barres-v div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.3rem; }
+.barres-v b { font-size: 0.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.barres-v i { display: block; width: 60%; max-width: 26px; background: var(--nuit); border-radius: 2px 2px 0 0; min-height: 2px; }
+.barres-v-noms { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.4rem; font-size: 0.72rem; color: var(--attenue); text-align: center; }
+
+/* Le bandeau d'un projet : le nom en capitales, comme les cartes. */
+.bandeau-titre .projet-nom { text-transform: uppercase; letter-spacing: 0.01em; font-size: 1.2rem; font-weight: 650; }
+.bandeau-initiale { border-radius: 8px; }
+.indicateurs { gap: 1rem; }
+
+@media (max-width: 1180px) { .corps-a-droite { grid-template-columns: 1fr; } .a-droite { position: static; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } .compteurs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .coquille, .coquille.projet { grid-template-columns: minmax(0, 1fr); }
+  .barre-haute { height: auto; flex-wrap: wrap; gap: 0 1rem; padding: 0.6rem 1rem 0; position: static; }
+  .barre-haute .colonne-menu { order: 3; width: 100%; overflow-x: auto; height: 44px; }
+  .barre-haute .colonne-menu a { white-space: nowrap; padding: 0 0.7rem; font-size: 0.9rem; }
+  .barre-haute .colonne-courriel { display: none; }
+  aside.colonne { position: static; height: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--bord); }
+  aside.colonne .projet-menu { display: flex; overflow-x: auto; padding: 0.4rem; }
+  aside.colonne .projet-menu > div { display: contents; }
+  aside.colonne .projet-menu-titre, aside.colonne .colonne-projets { display: none; }
+  aside.colonne a:not(.marque) { white-space: nowrap; margin: 0 2px; }
+  aside.colonne a:not(.marque).actif::before { display: none; }
+  .pilote { padding: 1.25rem 1rem 3rem; }
+  .compteur strong { font-size: 1.4rem; }
+  .cartes { grid-template-columns: 1fr; }
+}
+.barre-haute .colonne-pied { margin-top: 0; }
+@media (min-width: 861px) { .coquille:has(> aside.colonne) { background: linear-gradient(90deg, var(--surface) 263px, var(--bord) 263px, var(--bord) 264px, var(--fond) 264px); } }
+@media (max-width: 560px) { .compteurs { grid-template-columns: 1fr; } }

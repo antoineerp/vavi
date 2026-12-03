@@ -7,6 +7,8 @@ export const EN: Readonly<Record<string, string>> = {
   "vavi : le site que Claude écrit, en ligne et tenu": "vavi: the site Claude writes, live and looked after",
   "Claude écrit votre site ou votre app. vavi l'héberge en Europe avec la base de données, les comptes, la réservation et le paiement, et montre comment c'est sécurisé.": "Claude writes your site or app. vavi hosts it in Europe with the database, accounts, bookings and payments, and shows how it is secured.",
   "Freelances": "Freelancers",
+  "La console de vavi : vos projets, leur état, leurs visites": "The vavi console: your projects, their status, their visits",
+  "La console, montrée ici avec des projets d'exemple (données fictives).": "The console, shown here with sample projects (fictitious data).",
   "Sécurité": "Security",
   "Comment ça marche": "How it works",
   "Prix": "Pricing",
@@ -115,4 +117,4 @@ export const EN: Readonly<Record<string, string>> = {
 };
 
 /** Les textes de la page qui se lisent pareil dans les deux langues. */
-export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC", "curl -I https://www.vavi.dev", "notes.sql", "AC"];
+export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC", "vavi.dev/projets"];

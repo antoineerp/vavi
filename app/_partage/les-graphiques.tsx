@@ -98,3 +98,25 @@ export function Courbe({ serie, largeur = 120, hauteur = 32 }: { readonly serie:
     </svg>
   );
 }
+
+/** Des barres horizontales (03/12, sur l'exemple d'Antoine) : une répartition, le mot à gauche, la valeur au bout. */
+export function BarresHorizontales({ parts }: { readonly parts: readonly { readonly nom: string; readonly valeur: number }[] }) {
+  const max = Math.max(1, ...parts.map((p) => p.valeur));
+  return (
+    <ul className="barres-h">
+      {parts.map((p) => <li key={p.nom}><span title={p.nom}>{p.nom}</span><i style={{ width: `${(p.valeur / max) * 100}%` }} aria-hidden="true" /><b>{p.valeur}</b></li>)}
+    </ul>
+  );
+}
+
+/** Des barres verticales : une suite (les semaines), chaque barre dit son nombre au-dessus. */
+export function BarresVerticales({ barres }: { readonly barres: readonly { readonly nom: string; readonly valeur: number }[] }) {
+  const max = Math.max(1, ...barres.map((b) => b.valeur));
+  const n = { ['--n' as string]: String(Math.max(1, barres.length)) };
+  return (
+    <div role="img" aria-label={barres.map((b) => `${b.nom} : ${b.valeur}`).join(', ')}>
+      <div className="barres-v" style={n}>{barres.map((b) => <div key={b.nom}><b>{b.valeur}</b><i style={{ height: `${(b.valeur / max) * 100}%` }} /></div>)}</div>
+      <div className="barres-v-noms" style={n} aria-hidden="true">{barres.map((b) => <span key={b.nom}>{b.nom}</span>)}</div>
+    </div>
+  );
+}
