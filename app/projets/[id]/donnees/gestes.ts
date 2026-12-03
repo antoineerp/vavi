@@ -1,6 +1,7 @@
 'use server';
 /**
- * Les gestes de la console sur les données d'une app : enregistrer une ligne (nouvelle ou modifiée), la supprimer. La saisie
+ * Les gestes de la console sur les données d'une app : enregistrer une ligne (nouvelle ou modifiée), en supprimer (une,
+ * plusieurs, toutes ; restaurables 30 jours). La saisie
  * est relue à la déclaration (`relireLaSaisie`) ; la base refuse encore ce qui ne s'écrit pas, et une ligne figée par son
  * cycle. Le résultat revient à la page par son adresse.
  */
@@ -37,19 +38,44 @@ export async function enregistrer(id: string, table: string, ligne: string | nul
   retour(id, { table, ...vue, fait: ligne ? 'modifiee' : 'ajoutee' });
 }
 
-export async function supprimer(id: string, table: string, ligne: string) {
-  if (!ID.test(id) || !ID.test(ligne)) redirect('/projets');
+/**
+ * Supprimer des lignes (Antoine, 03/12) : une seule (`seule`, le bouton de sa ligne ou sa fiche), celles cochées (`ids`),
+ * ou toutes celles de la table que la recherche trouve (`toutes`, confirmé par une case cochée). Elles vont à la corbeille
+ * des lignes, restaurables 30 jours ; le message rend le lot pour « Annuler ».
+ */
+export async function supprimer(id: string, table: string, cherche: string, formulaire: FormData) {
+  if (!ID.test(id)) redirect('/projets');
   const p = await leProjet(id);
   if (!p.ok) retour(id, { erreur: p.pourquoi });
   if (!p.ok) return;
   const t = p.tables.find((x) => x.nom === table);
   if (!t) retour(id, { erreur: 'table' });
-  const s = await p.donnees.supprimer(p.schema, table, ligne, t!.cycle ? t!.cycle.ouverts : null);
-  if (!s.lu) retour(id, { table, erreur: 'base', pourquoi: s.pourquoi });
-  console.log(`[donnees] ${id.slice(0, 8)} ${table} ${s.lu && s.valeur ? 'supprimée' : 'non supprimée'}`);
-  retour(id, { table, ...(s.lu && s.valeur ? { fait: 'supprimee' } : { erreur: 'figee' }) });
+  const ici = { table, ...(cherche ? { q: cherche } : {}) };
+  const seule = formulaire.get('seule');
+  const toutes = formulaire.get('toutes') === 'oui';
+  const ids = typeof seule === 'string' && seule ? [seule] : formulaire.getAll('ids').filter((x): x is string => typeof x === 'string');
+  if (toutes && formulaire.get('confirme') !== 'oui') retour(id, { ...ici, erreur: 'confirmer' });
+  if (!toutes && (ids.length === 0 || ids.some((x) => !ID.test(x)))) retour(id, { ...ici, erreur: 'aucune' });
+  const s = await p.donnees.supprimer(p.schema, table, toutes ? { toutes: true, cherche } : { ids }, t!.cycle ? t!.cycle.ouverts : null);
+  if (!s.lu) retour(id, { ...ici, erreur: 'base', pourquoi: s.pourquoi });
+  if (!s.lu) return;
+  console.log(`[donnees] ${id.slice(0, 8)} ${table} ${s.valeur.supprimees} supprimée(s), ${s.valeur.gardees} figée(s)`);
+  if (s.valeur.supprimees === 0) retour(id, { ...ici, erreur: 'figee' });
+  retour(id, { ...ici, fait: 'supprimees', n: String(s.valeur.supprimees), gardees: String(s.valeur.gardees), lot: s.valeur.lot ?? '' });
 }
 
+/** « Annuler » une suppression, ou la reprendre de la corbeille : le lot revient tel qu'il était. */
+export async function restaurer(id: string, table: string, lot: string) {
+  if (!ID.test(id) || !ID.test(lot)) redirect('/projets');
+  const p = await leProjet(id);
+  if (!p.ok) retour(id, { erreur: p.pourquoi });
+  if (!p.ok) return;
+  const r = await p.donnees.restaurer(p.schema, lot);
+  if (!r.lu) retour(id, { table, erreur: 'restauration', pourquoi: r.pourquoi });
+  if (!r.lu) return;
+  console.log(`[donnees] ${id.slice(0, 8)} ${table} ${r.valeur} restaurée(s)`);
+  retour(id, { table, ...(r.valeur > 0 ? { fait: 'restaurees', n: String(r.valeur) } : { erreur: 'expiree' }) });
+}
 
 /** Un CSV importé dans une table : toutes les lignes relues d'abord (une seule fausse refuse tout), puis écrites une à une. */
 export async function importer(id: string, table: string, formulaire: FormData) {
