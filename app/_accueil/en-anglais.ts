@@ -11,9 +11,9 @@ export const EN: Readonly<Record<string, string>> = {
   "Comment ça marche": "How it works",
   "Prix": "Pricing",
   "Ma console": "My console",
-  "Le site que Claude écrit,": "The site Claude writes,",
+  "Ce que Claude construit,": "What Claude builds,",
   "en ligne et tenu": "live and looked after",
-  "Claude écrit le site ou l'app. vavi l'héberge en Europe, avec la base de données, les comptes, la réservation et le paiement. Votre client modifie ses textes lui-même.": "Claude writes the site or app. vavi hosts it in Europe, with the database, accounts, bookings and payments. Your client edits their own texts.",
+  "vavi ajoute à Claude ce qui manque pour la production : l'hébergement en Europe, la base de données, les comptes, les paiements et une console pour votre client. Claude reste celui qui écrit.": "vavi adds what Claude lacks for production: hosting in Europe, the database, accounts, payments and a console for your client. Claude remains the one who writes.",
   "Ajouter vavi à Claude": "Add vavi to Claude",
   "Comment c'est sécurisé": "How it is secured",
   "Fait en France par Antoine Cirier. Je réponds moi-même à antoine@vavi.dev.": "Made in France by Antoine Cirier. I answer antoine@vavi.dev myself.",
@@ -23,10 +23,10 @@ export const EN: Readonly<Record<string, string>> = {
   "Code et données exportables": "Exportable code and data",
   "Démo de 52 s, sous-titrée": "52 s demo, subtitled",
   "Freelances et agences": "Freelancers and agencies",
-  "Acceptez les projets que vous refusiez": "Take on the projects you used to turn down",
-  "Réservation, espace client, boutique : ce que vos clients demandent et qu'un site vitrine ne fait pas.": "Bookings, client area, shop: what your clients ask for and a brochure site cannot do.",
-  "Dites oui à la réservation": "Say yes to bookings",
-  "Réservation synchronisée avec Airbnb et Booking, paiement Stripe avec la TVA, espace client. Déjà en place, rien à brancher.": "Bookings synced with Airbnb and Booking.com, Stripe payments with VAT, a client area. Already in place, nothing to wire up.",
+  "Livrez à vos clients ce que Claude a construit": "Deliver to your clients what Claude built",
+  "Claude écrit très bien le site, la réservation ou l'espace client. Ce qu'il n'a pas, c'est un serveur qui garde tout cela en marche une fois la conversation fermée. C'est ce que vavi ajoute.": "Claude writes the site, the booking system or the client area very well. What it does not have is a server that keeps it all running once the conversation is closed. That is what vavi adds.",
+  "Ça tourne sans la conversation": "It runs without the conversation",
+  "Hébergement, base de données, comptes et versions. Les paiements confirmés par Stripe, les calendriers synchronisés, les tâches à l'heure dite : le serveur que Claude n'a pas.": "Hosting, database, accounts and versions. Payments confirmed by Stripe, synced calendars, tasks on schedule: the server Claude does not have.",
   "Votre client modifie seul": "Your client edits on their own",
   "Il change un prix, un texte ou une photo sur son site, à l'adresse /manage. Il ne voit ni Claude ni le code.": "They change a price, a text or a photo on their site, at the /manage address. They never see Claude or the code.",
   "À votre nom": "Under your name",
@@ -115,4 +115,4 @@ export const EN: Readonly<Record<string, string>> = {
 };
 
 /** Les textes de la page qui se lisent pareil dans les deux langues. */
-export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC"];
+export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC", "curl -I https://www.vavi.dev", "notes.sql", "AC"];

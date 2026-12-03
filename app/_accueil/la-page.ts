@@ -191,8 +191,8 @@ details.plus>div{display:grid;gap:.8rem;margin-top:1rem;color:var(--douce);max-w
 <main id="haut">
 <div class="ouverture">
   <div class="enveloppe">
-    <h1>Le site que Claude écrit, <span>en ligne et tenu</span>.</h1>
-    <p class="chapeau">Claude écrit le site ou l'app. vavi l'héberge en Europe, avec la base de données, les comptes, la réservation et le paiement. Votre client modifie ses textes lui-même.</p>
+    <h1>Ce que Claude construit, <span>en ligne et tenu</span>.</h1>
+    <p class="chapeau">vavi ajoute à Claude ce qui manque pour la production : l'hébergement en Europe, la base de données, les comptes, les paiements et une console pour votre client. Claude reste celui qui écrit.</p>
     <div class="actions">
       <a class="bouton plein" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a>
       <a class="bouton" href="#securite">Comment c'est sécurisé</a>
@@ -219,10 +219,10 @@ __SITES__
 <section id="freelances" aria-labelledby="t-freelances">
   <div class="enveloppe">
     <span class="repere">Freelances et agences</span>
-    <h2 id="t-freelances">Acceptez les projets que vous refusiez</h2>
-    <p class="chapeau">Réservation, espace client, boutique : ce que vos clients demandent et qu'un site vitrine ne fait pas.</p>
+    <h2 id="t-freelances">Livrez à vos clients ce que Claude a construit</h2>
+    <p class="chapeau">Claude écrit très bien le site, la réservation ou l'espace client. Ce qu'il n'a pas, c'est un serveur qui garde tout cela en marche une fois la conversation fermée. C'est ce que vavi ajoute.</p>
     <div class="trois">
-      <div><h3>Dites oui à la réservation</h3><p>Réservation synchronisée avec Airbnb et Booking, paiement Stripe avec la TVA, espace client. Déjà en place, rien à brancher.</p></div>
+      <div><h3>Ça tourne sans la conversation</h3><p>Hébergement, base de données, comptes et versions. Les paiements confirmés par Stripe, les calendriers synchronisés, les tâches à l'heure dite : le serveur que Claude n'a pas.</p></div>
       <div><h3>Votre client modifie seul</h3><p>Il change un prix, un texte ou une photo sur son site, à l'adresse /manage. Il ne voit ni Claude ni le code.</p></div>
       <div><h3>À votre nom</h3><p>L'espace de votre client porte le nom de votre agence. L'offre Agence couvre dix projets.</p></div>
     </div>
