@@ -11,6 +11,7 @@ import { resumerLesPassages, type PassageCompte } from '@/lib/seo/les-passages-d
 import { depuisLaRecherche, type Visite } from '@/lib/formulaires/l-audience';
 import { laRequete, lireLaReponse, type ReponseDuModele } from '@/lib/capacites/l-ia';
 import { leReleve, type Google, type Releve } from './le-releve';
+import { lesConstats } from './les-constats';
 import { laDemande, lireLesPropositions, SCHEMA_DES_PROPOSITIONS, type Proposition } from './les-propositions';
 
 type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
@@ -71,7 +72,10 @@ export async function veiller(d: DependancesDeLaVeille): Promise<IssueDeLaVeille
       }
     }
   }
-  if (!(await d.garderLeReleve(releve, resume, jetons))) return { fait: false, pourquoi: 'the weekly report could not be saved' };
+  const ia: NonNullable<Releve['ia']> = !sansIA ? { etat: 'propositions', propositions: propositions.length }
+    : sansIA === 'sans_cle' || sansIA === 'en_attente' ? { etat: sansIA, propositions: 0 } : { etat: 'echec', propositions: 0, pourquoi: sansIA };
+  const complet: Releve = { ...releve, constats: lesConstats(notes, releve), ia };
+  if (!(await d.garderLeReleve(complet, resume, jetons))) return { fait: false, pourquoi: 'the weekly report could not be saved' };
   if (propositions.length && !(await d.garderLesPropositions(propositions))) return { fait: false, pourquoi: 'the proposals could not be saved' };
-  return { fait: true, releve, propositions: propositions.length, ecartees, jetons, ...(sansIA ? { sansIA } : {}) };
+  return { fait: true, releve: complet, propositions: propositions.length, ecartees, jetons, ...(sansIA ? { sansIA } : {}) };
 }

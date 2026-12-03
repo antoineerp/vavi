@@ -8,6 +8,7 @@
  * les fasse »). Remplace la note figée de l'écran, que rien ne suivait dans le temps.
  */
 import type { ResumeDesPassages } from '@/lib/seo/les-passages-des-robots';
+import type { Constat } from './les-constats';
 
 export interface RechercheGoogle { readonly requete: string; readonly page: string | null; readonly clics: number; readonly impressions: number; readonly position: number }
 export interface Google { readonly clics: number; readonly impressions: number; readonly position: number | null; readonly recherches: readonly RechercheGoogle[] }
@@ -23,6 +24,10 @@ export interface Releve {
   readonly google: Google | null;
   readonly googlePourquoi?: string;
   readonly pagesLuesParLesAssistants: readonly { readonly chemin: string; readonly nombre: number }[];
+  /** Ce que l'agent a trouvé à corriger, sans modèle (`les-constats.ts`). */
+  readonly constats?: readonly Constat[];
+  /** Ce que l'IA a fait : des propositions, ou pourquoi aucune (pas de clé, trop en attente, refus d'Anthropic). */
+  readonly ia?: { readonly etat: 'propositions' | 'sans_cle' | 'en_attente' | 'echec'; readonly propositions: number; readonly pourquoi?: string };
 }
 
 /** Le lundi (UTC) de la semaine d'une date. PUR. */
@@ -51,7 +56,8 @@ export function lireUnReleve(x: unknown): Releve | null {
     lectures: { assistant: Number(r.lectures.assistant) || 0, moteur: Number(r.lectures.moteur) || 0, entrainement: Number(r.lectures.entrainement) || 0 },
     visites: { total: Number(r.visites.total) || 0, moteurs: Number(r.visites.moteurs) || 0, assistants: Number(r.visites.assistants) || 0 },
     google: r.google ?? null, ...(r.googlePourquoi ? { googlePourquoi: String(r.googlePourquoi) } : {}),
-    pagesLuesParLesAssistants: Array.isArray(r.pagesLuesParLesAssistants) ? r.pagesLuesParLesAssistants : [] };
+    pagesLuesParLesAssistants: Array.isArray(r.pagesLuesParLesAssistants) ? r.pagesLuesParLesAssistants : [],
+    ...(Array.isArray(r.constats) ? { constats: r.constats } : {}), ...(r.ia && typeof r.ia === 'object' ? { ia: r.ia } : {}) };
 }
 
 /**

@@ -131,3 +131,21 @@ describe('une course de l’agent', () => {
     expect(sql).toMatch(/cron\.schedule\('vavi-agent-seo', '0 5-9 \* \* 1'/);
   });
 });
+
+import { lesConstats, enMots } from '@/lib/veille-seo/les-constats';
+describe('les constats, sans modèle (incident du 03/12 : sans clé, l’agent ne disait rien de ce qu’il avait vu)', () => {
+  it('dit le site entier puis chaque page, et où corriger', () => {
+    const c = lesConstats([
+      { adresse: '/', titre: 'Agence Vavi', description: 'x', note: 50, points: [{ critere: 'titre', ok: false, mesure: 11 }, { critere: 'image', ok: false }, { critere: 'editeur', ok: false }] },
+      { adresse: '/contact', titre: 'Contact · Agence Vavi', description: 'y', note: 67, points: [{ critere: 'titre', ok: true, mesure: 21 }, { critere: 'image', ok: false }] },
+    ], { google: null, lectures: { assistant: 0, moteur: 0, entrainement: 0 } });
+    expect(c.map((x) => x.code)).toEqual(['editeur', 'image', 'google', 'aucune_lecture_ia', 'titre']);
+    expect(enMots(c[4]!, 'fr')).toMatch(/^Le titre de l’accueil fait 11 caractères : trop court/);
+  });
+  it('une course sans clé garde ses constats et dit pourquoi rien n’est rédigé', async () => {
+    const d = deps();
+    await veiller(d);
+    expect(d.gardes.releve?.ia).toEqual({ etat: 'sans_cle', propositions: 0 });
+    expect(d.gardes.releve?.constats?.some((x) => x.code === 'titre' && x.page === '/')).toBe(true);
+  });
+});
