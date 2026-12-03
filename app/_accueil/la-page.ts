@@ -1,7 +1,7 @@
 /**
  * LA PAGE D'ACCUEIL PUBLIQUE de vavi (vavi.dev), refaite le 03/12 après le retour d'un freelance (« trop de texte »,
  * « vous parlez de sécurité sans montrer comment ») : peu de mots, la démo, le SQL réellement généré
- * (`le-sql-montre.ts`, tenu par le test), ce que vavi ne fait pas encore, et qui est derrière. Elle ne promet rien que
+ * (`le-sql-montre.ts`, tenu par le test). Elle ne promet rien que
  * vavi ne fasse déjà : le domaine à soi est marqué « bientôt ». Les trous `__…__` sont remplis par `laPageDAccueil`.
  */
 import { adresseDeLaPlateforme, adresseMcp, lienDInstallation } from '@/lib/mcp/l-adresse';
