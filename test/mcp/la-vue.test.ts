@@ -107,7 +107,7 @@ describe('la vue dans Claude', () => {
     const r = await servirLeMcp({ jsonrpc: '2.0', id: 2, method: 'resources/read', params: { uri: RESSOURCE_DE_LA_VUE } }, ctx) as { result: { contents: { text: string }[] } };
     const page = r.result.contents[0]!.text;
     const script = page.slice(page.lastIndexOf('<script>') + 8, page.lastIndexOf('</script>'));
-    expect(script).toContain('if(f.app_html)ecrire(f.app_html)');
+    expect(script).toContain('if(f.app_html){ecrire(f.app_html);');
     expect(script).toContain('attachShadow');
     expect(script).toContain('position:fixed');
     // Les écouteurs (messages de l'hôte, retour sur l'onglet) sont reposés après chaque écriture (document.open les efface).

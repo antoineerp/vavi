@@ -156,6 +156,8 @@ async function laFiche(c: Contexte, id: string, connue?: string): Promise<Rendu>
     building: projet.chantier !== null && projet.chantier !== undefined, preview_fingerprint: projet.apercuEmpreinte ?? null,
     ...(connue && connue === projet.apercuEmpreinte ? { app_html_unchanged: true } : {}),
     app_html: projet.apercuEmpreinte && projet.apercuEmpreinte !== connue && c.vue?.pageDeLApercu
-      ? await c.vue.pageDeLApercu(id, projet.apercuEmpreinte, lAdresseDeLApp(id, 'apercu', adresses)).catch(() => null) : null,
+      ? await c.vue.pageDeLApercu(id, projet.apercuEmpreinte, lAdresseDeLApp(id, 'apercu', adresses))
+      // Une page qui n'arrive pas est dite au journal ; la vue la redemande à la lecture suivante (elle dit ce qu'elle montre).
+      .catch((e: unknown) => { console.error(`[fiche] ${id.slice(0, 8)} : page d'aperçu illisible (${String((e as Error)?.message ?? e).slice(0, 200)})`); return null; }) : null,
   };
 }

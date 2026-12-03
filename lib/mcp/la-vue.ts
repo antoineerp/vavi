@@ -18,7 +18,7 @@
  * la page qu'il a lue à une adresse (26/11 : une vue corrigée et déployée restait l'ancienne chez Antoine) ; une page
  * changée prend une adresse neuve, que l'hôte lit. `test/mcp/la-vue.test.ts` exige l'empreinte de la page servie.
  */
-export const EMPREINTE_DE_LA_VUE = '54ae73e6d7';
+export const EMPREINTE_DE_LA_VUE = 'f009e13e0b';
 export const RESSOURCE_DE_LA_VUE = `ui://vavi/projet/${EMPREINTE_DE_LA_VUE}`;
 /**
  * Une adresse de la vue d'une version passée : une conversation ouverte avant un déploiement garde la liste des outils
@@ -283,22 +283,28 @@ main{padding:12px 14px;display:grid;gap:10px}
     var l=el('ol',{reversed:'reversed'});(f.versions||[]).forEach(function(x){l.appendChild(el('li',{texte:T.version+' '+x.version+' · '+(x.why||'')}));});
     if(l.childNodes.length)v.appendChild(l);}
   // Le « C'est en ligne » du clic reste deux minutes (27/11 : la relecture suivante l'effaçait).
-  var garde=null;
+  // L'APERÇU MONTRÉ EST LE DERNIER (Antoine, 03/12 : la fiche montrait une version d'avant, sans « Fonction » ni
+  // « Téléphone », alors que l'aperçu les avait) : la vue dit au serveur l'empreinte de l'aperçu qu'elle AFFICHE, jamais
+  // celle de la dernière fiche lue. Avant, une page d'aperçu qui n'arrivait pas une fois (app_html vide) marquait quand
+  // même l'empreinte nouvelle comme connue : le serveur répondait ensuite « inchangé » et l'ancienne version restait.
+  var garde=null,montree=null;
   function montrer(f,message,alerte){var avant=derniere;derniere=f;
     if(!message&&garde&&Date.now()<garde.jusqua)message=garde.texte;
-    if(f.app_html)ecrire(f.app_html);
+    if(f.app_html){ecrire(f.app_html);montree=f.preview_fingerprint||null;}
     else if(f.app_html_unchanged&&avant&&ecrite){f.app_html=avant.app_html;}
     else lAvancement(f);
     laBarre(f,message,alerte);if(!f.app_html)setTimeout(taille,50);
     suivre(f);
   }
   var debutDuSuivi=Date.now(),minuteur=null;
+  // Elle suit sans fin (Antoine, 03/12) : vite pendant un chantier, toutes les 15 s les 45 premières minutes, puis chaque
+  // minute ; avant, elle s'arrêtait après 45 min et gardait l'aperçu d'alors, même après une modification.
   function suivre(f){if(minuteur)clearTimeout(minuteur);minuteur=null;
-    if(!projet||Date.now()-debutDuSuivi>45*60000)return;
+    if(!projet)return;
     // UNE SEULE VUE PAR CONVERSATION (Antoine, 26/11 : « je vois 2 fois le rendu dans le même message ») : seuls create_project
     // et get_project_state la portent, et elle suit le projet elle-même, vite pendant un chantier, lentement sinon.
-    minuteur=setTimeout(function(){minuteur=null;relire();},f.building?5000:15000);}
-  function relire(){if(!projet)return;outil('vavi_fiche_du_projet',{project:projet,geste:JETON,known:(derniere&&derniere.preview_fingerprint)||undefined})
+    minuteur=setTimeout(function(){minuteur=null;relire();},f.building?5000:Date.now()-debutDuSuivi>45*60000?60000:15000);}
+  function relire(){if(!projet)return;outil('vavi_fiche_du_projet',{project:projet,geste:JETON,known:montree||undefined})
     .then(function(f){montrer(f);},function(){if(derniere)suivre(derniere);});}
   // LE PANNEAU S'OUVRE DE LUI-MÊME (Antoine, 26/11 : « comme Claude Design ») : la ressource de la vue déclare
   // preferredDisplayMode: 'fullscreen' et c'est l'HÔTE qui ouvre le panneau, une fois, quand la vue démarre (Claude.ai, 01/12 :
