@@ -27,9 +27,9 @@ const GABARIT = String.raw`<!doctype html>
 <style>
 /* Mise en page : une colonne nette, des preuves (la démo, le SQL, les commandes) plutôt que des promesses ; la sécurité sur une bande sombre, comme un éditeur. */
 :root{
-  --fond:#ffffff; --fond-2:#f7f8fa; --carte:#ffffff; --encre:#0e1726; --douce:#556070; --trait:#e6e8ec;
-  --vert:#14804a; --sur-vert:#ffffff; --jaune:#f6d94a; --code:#f3f4f6;
-  --nuit:#0b1220; --nuit-2:#111a2b; --nuit-trait:#1f2a3d; --nuit-texte:#e6ebf2; --nuit-douce:#8e9bb0;
+  --fond:#ffffff; --fond-2:#f3f4f7; --carte:#ffffff; --encre:#111c2e; --douce:#5b6576; --trait:#e4e7ec;
+  --accent:#e4572e; --accent-fonce:#c9461f; --sur-accent:#ffffff; --jaune:#f6d94a; --code:#f3f4f6;
+  --nuit:#0f1c36; --nuit-2:#18284a; --nuit-trait:#26375a; --nuit-texte:#e6ebf2; --nuit-douce:#9aa7bd;
   --mot:#7cc4ff; --chaine:#f2c879; --nom:#9be7b4;
   --ombre:0 1px 2px rgba(14,23,38,.06),0 12px 32px rgba(14,23,38,.10);
   --f-titre:"Geist","Helvetica Neue",Arial,sans-serif;
@@ -38,11 +38,11 @@ const GABARIT = String.raw`<!doctype html>
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --fond:#0b1018; --fond-2:#0f151f; --carte:#121a26; --encre:#e8edf3; --douce:#97a3b4; --trait:#222c3a;
-  --vert:#3fb57a; --sur-vert:#06150d; --jaune:#e8c93a; --code:#18212e;
+  --accent:#f0764f; --accent-fonce:#e4572e; --sur-accent:#ffffff; --jaune:#e8c93a; --code:#18212e;
   --nuit:#070b12; --nuit-2:#0d1420; --nuit-trait:#1c2636; --ombre:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5); color-scheme:dark}}
 :root[data-theme="dark"]{
   --fond:#0b1018; --fond-2:#0f151f; --carte:#121a26; --encre:#e8edf3; --douce:#97a3b4; --trait:#222c3a;
-  --vert:#3fb57a; --sur-vert:#06150d; --jaune:#e8c93a; --code:#18212e;
+  --accent:#f0764f; --accent-fonce:#e4572e; --sur-accent:#ffffff; --jaune:#e8c93a; --code:#18212e;
   --nuit:#070b12; --nuit-2:#0d1420; --nuit-trait:#1c2636; --ombre:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5); color-scheme:dark}
 
 *{box-sizing:border-box}
@@ -53,9 +53,9 @@ h2{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:700;letter-spacing:-.03em}
 h3{font-size:1.05rem;font-weight:600;letter-spacing:-.01em}
 p{margin:0}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--vert);outline-offset:3px;border-radius:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 section{padding-block:6rem}
-.repere{font:500 .78rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--vert);margin-bottom:.9rem;display:block}
+.repere{font:500 .78rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:.9rem;display:block}
 .chapeau{color:var(--douce);max-width:58ch;margin-top:1rem;font-size:1.06rem}
 code,kbd{font:.86em var(--f-mono);background:var(--code);padding:.1rem .4rem;border-radius:5px}
 
@@ -80,7 +80,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ouverture{padding-block:5rem 0;background:linear-gradient(var(--fond),var(--fond-2))}
 .ouverture .enveloppe{display:grid;gap:1.5rem}
 .ouverture h1{font-size:clamp(2.5rem,6vw,4.4rem);font-weight:700;letter-spacing:-.045em;max-width:15ch}
-.ouverture h1 span{color:var(--vert)}
+.ouverture h1 span{color:var(--accent)}
 .ouverture .chapeau{font-size:1.2rem;margin-top:0;max-width:52ch}
 .signe{font-size:.9rem;color:var(--douce)}
 .fenetre{margin:2.5rem 0 0;border:1px solid var(--trait);border-bottom:0;border-radius:14px 14px 0 0;background:var(--carte);box-shadow:var(--ombre);overflow:hidden}
@@ -90,12 +90,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .fenetre video{display:block;width:100%;height:auto;max-width:100%;background:var(--code)}
 .preuves{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);background:var(--fond)}
 .preuves ul{list-style:none;margin-block:0;padding-block:1.1rem;display:flex;flex-wrap:wrap;gap:.6rem 2.2rem;font:.82rem var(--f-mono);color:var(--douce)}
-.preuves li::before{content:"✓ ";color:var(--vert)}
+.preuves li::before{content:"✓ ";color:var(--accent)}
 
 .trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:2.5rem;background:var(--trait);border:1px solid var(--trait);border-radius:14px;overflow:hidden}
 .trois>div{display:grid;gap:.6rem;align-content:start;min-width:0;background:var(--carte);padding:1.8rem}
 .trois p{color:var(--douce);font-size:.98rem}
-.trois .chiffre{font:500 .8rem var(--f-mono);color:var(--vert)}
+.trois .chiffre{font:500 .8rem var(--f-mono);color:var(--accent)}
 
 .sites{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4rem;margin-top:2.5rem}
 .site{display:grid;gap:.6rem;min-width:0;text-decoration:none}
@@ -126,7 +126,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 .etapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem;margin-top:2.5rem}
 .etapes>div{display:grid;gap:.7rem;align-content:start;min-width:0}
-.etapes .num{font:500 .8rem var(--f-mono);color:var(--vert)}
+.etapes .num{font:500 .8rem var(--f-mono);color:var(--accent)}
 .etapes p{color:var(--douce);font-size:.98rem}
 .copie{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .copie code{padding:.45rem .6rem;word-break:break-all}
@@ -139,13 +139,13 @@ details.plus>div{display:grid;gap:.8rem;margin-top:1rem;color:var(--douce);max-w
 .bandeau-promo{margin-top:1.5rem;padding:.8rem 1rem;border-radius:10px;background:var(--carte);border:1px solid var(--trait)}
 .offres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.9rem;margin-top:2.5rem}
 .offre{border:1px solid var(--trait);border-radius:12px;padding:1.3rem;display:grid;gap:.6rem;background:var(--carte);align-content:start;min-width:0}
-.offre.vedette{border-color:var(--vert);box-shadow:0 0 0 3px color-mix(in srgb,var(--vert) 18%,transparent)}
+.offre.vedette{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .offre h3{font-size:.95rem}
 .offre .prix{font:700 1.7rem var(--f-titre);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .offre .prix small{font:400 .82rem var(--f-texte);color:var(--douce);letter-spacing:0}
-.offre .promo{color:var(--vert);font-size:.82rem;font-weight:600}
+.offre .promo{color:var(--accent);font-size:.82rem;font-weight:600}
 .offre ul{margin:0;padding:0;list-style:none;color:var(--douce);font-size:.88rem;display:grid;gap:.35rem}
-.offre li::before{content:"✓ ";color:var(--vert)}
+.offre li::before{content:"✓ ";color:var(--accent)}
 .en-plus{margin-top:1.4rem;color:var(--douce);font-size:.9rem;max-width:80ch}
 
 .questions{display:grid;margin-top:2rem;max-width:75ch;border-top:1px solid var(--trait)}
@@ -167,6 +167,39 @@ details.plus>div{display:grid;gap:.8rem;margin-top:1rem;color:var(--douce);max-w
 @media (max-width:860px){.trois,.etapes,.sites,.secu{grid-template-columns:1fr}.editeur{position:static}section{padding-block:4.5rem}}
 @media (max-width:480px){.offres{grid-template-columns:1fr}.qui{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* La même famille que la console (Antoine, 03/12 : « cette cohérence graphique et le même esprit ») : la barre du haut en
+   bleu nuit comme la colonne de la console, une seule couleur d'action (orange), des cartes blanches sur fond gris clair,
+   des repères en phrases et non en capitales de chasse fixe. */
+.entete{background:var(--nuit);border-bottom:0;backdrop-filter:none;color:#fff}
+body::before{background:var(--nuit)}
+.entete .logo{color:#fff}
+.nav,.langue{color:#c9d2e0}
+.nav a:hover,.langue:hover{color:#fff}
+.entete .bouton{background:var(--accent);border-color:var(--accent);color:var(--sur-accent);font-weight:600}
+.entete .bouton:hover{background:var(--accent-fonce);border-color:var(--accent-fonce)}
+.bouton{border-radius:8px}
+.bouton.plein{background:var(--accent);border-color:var(--accent);color:var(--sur-accent);font-weight:600}
+.bouton.plein:hover{background:var(--accent-fonce);border-color:var(--accent-fonce)}
+.repere{font:600 .88rem var(--f-texte);letter-spacing:0;text-transform:none}
+.preuves ul{font:500 .88rem var(--f-texte)}
+.trois .chiffre,.etapes .num{font:600 .85rem var(--f-texte)}
+.ouverture{background:var(--fond)}
+.ouverture h1{color:var(--encre)}
+#freelances,.tarifs{background:var(--fond-2)}
+.trois{gap:1rem;background:none;border:0;border-radius:0;overflow:visible}
+.trois>div{border:1px solid var(--trait);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.offre{box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.offre.vedette{border-color:var(--nuit);box-shadow:0 0 0 1px var(--nuit)}
+.securite .repere{color:#f6a98d}
+.limites{background:var(--nuit-2)}
+.qui .initiales{background:var(--nuit);color:#fff}
+.repere{color:#2c4f8f}
+.langue{font:500 .88rem var(--f-texte)}
+.pied{background:var(--nuit);border-top:0}
+.pied .enveloppe,.pied a{color:#c9d2e0}
+.pied a:hover{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .repere{color:#8fb0e8}}
+:root[data-theme="dark"] .repere{color:#8fb0e8}
 </style>
 </head>
 <body>
