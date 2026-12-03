@@ -34,6 +34,18 @@ function cibleDe(depart: EventTarget | null): Cible | null {
   return null;
 }
 
+/** Le `data-texte` le plus proche avant l'élément, et le plus proche après, dans l'ordre de la page. */
+function lesVoisinsSitues(el: HTMLElement): { avant?: string; apres?: string } {
+  let avant: string | undefined, apres: string | undefined;
+  for (const x of Array.from(document.querySelectorAll<HTMLElement>('[data-texte]'))) {
+    if (x === el || x.contains(el) || el.contains(x)) continue;
+    const ou = el.compareDocumentPosition(x);
+    if (ou & Node.DOCUMENT_POSITION_PRECEDING) avant = x.dataset.texte;
+    else if (ou & Node.DOCUMENT_POSITION_FOLLOWING && apres === undefined) apres = x.dataset.texte;
+  }
+  return { ...(avant ? { avant } : {}), ...(apres ? { apres } : {}) };
+}
+
 export function ecouterLEdition(): void {
   if (typeof window === 'undefined' || window.parent === window) return;
   const origine = origineDeLaPlateforme();
@@ -60,7 +72,10 @@ export function ecouterLEdition(): void {
     // Où est la cible, pour « Montrer à Claude » dans la console : la page, son titre, la section qui la contient.
     const section = c?.el.closest('section, header, footer, aside, article')?.querySelector('h1, h2, h3')?.textContent?.trim().slice(0, 200);
     const ou = { chemin: window.location.pathname, titreDeLaPage: document.title.slice(0, 200), ...(section ? { section } : {}) };
-    if (c) dire({ type: 'EDITION_CIBLE', ...ou, ...(c.image ? { image: c.image } : { texte: c.texte ?? '', ...(c.source ? { source: c.source } : {}) }) });
+    // Un texte sans `data-texte` (un prix, un titre passé à un composant, 02/12) : ses voisins situés, juste avant et juste
+    // après dans la page, disent à la plateforme entre quels textes du code il est écrit.
+    const voisins = c && !c.image && !c.source ? lesVoisinsSitues(c.el) : {};
+    if (c) dire({ type: 'EDITION_CIBLE', ...ou, ...(c.image ? { image: c.image } : { texte: c.texte ?? '', ...(c.source ? { source: c.source } : {}), ...voisins }) });
   };
   window.addEventListener('message', (e) => {
     if (e.origin !== origine || e.source !== window.parent) return;

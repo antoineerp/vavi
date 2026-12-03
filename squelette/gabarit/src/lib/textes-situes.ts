@@ -13,8 +13,8 @@ export interface TexteDuCode {
   readonly fin: number;
   /** Ce que l'écran affiche : les lignes jointes par une espace, les entités décodées. */
   readonly texte: string;
-  /** `jsx` : un texte entre balises ; `expression` : `{'…'}` entre balises. */
-  readonly forme: 'jsx' | 'expression';
+  /** `jsx` : un texte entre balises ; `expression` : `{'…'}` entre balises ; `attribut` : `titre="…"` passé à un composant. */
+  readonly forme: 'jsx' | 'expression' | 'attribut';
   /** L'espace gardé autour d'un texte entre balises. */
   readonly avant: string;
   readonly apres: string;
@@ -50,8 +50,11 @@ function estUneDonnee(s: string): boolean {
   return !/\s/.test(t) && /[\d_/\\]/.test(t);
 }
 
-/** Un texte que la personne lit : au moins un mot de deux lettres, et pas une donnée. */
-export const estUnTexte = (s: string): boolean => /\p{L}{2}/u.test(s) && !estUneDonnee(s);
+/**
+ * Un texte que la personne lit : au moins un mot de deux lettres, ou un nombre écrit avec son unité (« 50 € », « 1 h 30 » :
+ * un prix, une durée, Antoine, 02/12 : « on devrait pouvoir changer aussi les prix ») ; et pas une donnée.
+ */
+export const estUnTexte = (s: string): boolean => (/\p{L}{2}/u.test(s) || (/\d/.test(s) && /\s/.test(s.trim()))) && !estUneDonnee(s);
 
 function texteDeLEnfant(n: ts.Node, source: ts.SourceFile): TexteDuCode | null {
   if (ts.isJsxText(n) && !n.containsOnlyTriviaWhiteSpaces) {
@@ -82,6 +85,34 @@ function lesElements(code: string): { readonly ou: number; readonly textes: read
   };
   visiter(source);
   return out;
+}
+
+/**
+ * Les noms d'attribut qui ne portent jamais un texte lu : la forme, l'adresse, la clé, l'accessibilité, le choix d'une
+ * variante. Les autres (`titre`, `texte`, `prix`, `duree`, `resume`…) sont des textes que Claude passe à ses composants.
+ */
+const ATTRIBUTS_QUI_NE_SONT_PAS_DU_TEXTE = /^(?:className|class|style|href|to|src|srcSet|sizes|tailles|id|key|ref|nom|name|type|value|valeur|defaultValue|role|lang|target|rel|variant|size|side|align|orientation|mode|icone|icon|as|asChild|htmlFor|form|method|action|pattern|inputMode|autoComplete|loading|decoding|accept|vers|chemin|lien|url|image|photo|data-[\w-]+|aria-[\w-]+)$/;
+
+/**
+ * LES TEXTES PASSÉS À UN COMPOSANT (Antoine, 02/12 : « Gérer le contenu » ne changeait ni les prix ni les titres que
+ * Claude passe en attribut, `<Prix prix="50 €" />`). Ils ne sont posés sur aucun élément au build : l'élément qui les
+ * affiche vit dans un autre fichier. La console les retrouve par le texte cliqué, entre ses voisins situés
+ * (`laSituationDUnAttribut`, `lib/contenus/les-textes.ts`).
+ */
+export function textesDesAttributs(code: string): TexteDuCode[] {
+  const source = ts.createSourceFile('ecran.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out: TexteDuCode[] = [];
+  const visiter = (n: ts.Node): void => {
+    if (ts.isJsxAttribute(n) && n.initializer && !ATTRIBUTS_QUI_NE_SONT_PAS_DU_TEXTE.test(n.name.getText(source))) {
+      const i = n.initializer;
+      const lit = ts.isStringLiteral(i) ? i : ts.isJsxExpression(i) && i.expression && (ts.isStringLiteral(i.expression) || ts.isNoSubstitutionTemplateLiteral(i.expression)) ? i.expression : null;
+      const v = lit ? (ts.isStringLiteral(i) ? decoder(lit.text) : lit.text) : null;
+      if (v !== null && estUnTexte(v)) out.push({ debut: i.getStart(source), fin: i.getEnd(), texte: v, forme: 'attribut', avant: '', apres: '' });
+    }
+    ts.forEachChild(n, visiter);
+  };
+  visiter(source);
+  return out.sort((a, b) => a.debut - b.debut);
 }
 
 /** Les textes d'un fichier, dans l'ordre où il les écrit. */

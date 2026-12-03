@@ -24,11 +24,12 @@ import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { construireLApercu as batir, estUnRefus } from '@/lib/mcp/les-gestes';
 import { leContexteReel } from '@/lib/mcp/le-contexte-reel';
-import { lesTextesDUnElement, reecrireUnTexte, type Reecriture } from '@/lib/contenus/reecrire';
+import { laSituationDuTexteClique, lesTextesDUnElement, reecrireUnTexte, type Reecriture } from '@/lib/contenus/reecrire';
 import { leDroitDePublier } from '@/lib/abonnements/l-abonnement';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 import { deplacer } from '@/lib/projets/la-corbeille';
+import { lEtatDuProjetEnUneLigne } from './l-etat-de-la-page';
 
 const ID = /^[0-9a-f-]{36}$/;
 const retour = (id: string, q: Record<string, string>, ecran = ''): never => redirect(`/projets/${id}${ecran ? `/${ecran}` : ''}?${new URLSearchParams(q)}`);
@@ -208,6 +209,13 @@ export async function lesTextes(id: string, situation: string): Promise<{ lu: tr
   return r.lu ? { lu: true, passages: r.passages.map((p) => p.texte) } : r;
 }
 
+/** Un texte cliqué sans `data-texte` (un prix, un titre passé à un composant, 02/12) : où il est écrit, ou `null`. */
+export async function laSituationDuTexte(id: string, texte: string, avant: string | null, apres: string | null): Promise<string | null> {
+  if (!ID.test(id) || typeof texte !== 'string' || texte.length > 2000 || [avant, apres].some((x) => x !== null && (typeof x !== 'string' || x.length > 2000))) return null;
+  const c = await laConsoleDuContenu(id, `/projets/${id}/gerer`);
+  return laSituationDuTexteClique(c, id, texte, { avant, apres });
+}
+
 /** Réécrit les passages, puis rebâtit l'aperçu sans modèle et le désigne s'il est vert. */
 export async function reecrire(id: string, situation: string, apres: string[]): Promise<Reecriture> {
   if (!ID.test(id) || situation.length > 2000 || !Array.isArray(apres) || apres.length > 50 || apres.some((x) => typeof x !== 'string')) return { reecrit: false, pourquoi: 'designation_illisible' };
@@ -242,4 +250,17 @@ export async function deplacerLeProjet(id: string, geste: 'corbeille' | 'restaur
   if (r.lu && r.valeur) console.log(`[console] ${id.slice(0, 8)} ${geste === 'corbeille' ? 'mis à la corbeille' : 'restauré'}`);
   if (geste === 'restaurer' && r.lu && r.valeur) redirect(`/projets/${id}?fait=restaure`);
   redirect(`/projets?${new URLSearchParams(r.lu && r.valeur ? { fait: geste } : { erreur: r.lu ? 'introuvable' : 'panne' })}`);
+}
+
+/**
+ * CE QUI CHANGE L'ÉCRAN D'UN PROJET (Antoine, 02/12 : « Publier » restait grisé, la page ouverte avant que le changement
+ * demandé à Claude soit construit) : la version, l'aperçu, le site en ligne et le travail en cours, en une ligne. La page
+ * ouverte la relit (`ResterAJour`) et se redessine quand elle change. Rien d'autre ne sort : ni fichier, ni secret.
+ */
+export async function lEtatDeLaPage(id: string): Promise<string | null> {
+  if (!ID.test(id)) return null;
+  const c = await laConsole(`/projets/${id}`);
+  const p = await c.projets.lire(c.compte, id);
+  if (!p.lu || !p.valeur) return null;
+  return lEtatDuProjetEnUneLigne(p.valeur);
 }
