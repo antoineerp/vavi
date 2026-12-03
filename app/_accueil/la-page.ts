@@ -153,9 +153,6 @@ details.plus>div{display:grid;gap:.8rem;margin-top:1rem;color:var(--douce);max-w
 .questions summary{cursor:pointer;font-weight:500}
 .questions p{color:var(--douce);margin-top:.6rem}
 
-.qui{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.6rem;align-items:center;margin-top:2rem;max-width:760px}
-.qui .initiales{width:72px;height:72px;border-radius:50%;background:var(--jaune);color:#0e1726;display:grid;place-items:center;font:700 1.4rem var(--f-titre)}
-.qui p{color:var(--douce)}
 .fin{display:flex;gap:1rem;flex-wrap:wrap;margin-top:2.5rem}
 
 .pied{border-top:1px solid var(--trait)}
@@ -165,7 +162,7 @@ details.plus>div{display:grid;gap:.8rem;margin-top:1rem;color:var(--douce);max-w
 
 @media (max-width:1000px){.offres{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){.trois,.etapes,.sites,.secu{grid-template-columns:1fr}.editeur{position:static}section{padding-block:4.5rem}}
-@media (max-width:480px){.offres{grid-template-columns:1fr}.qui{grid-template-columns:1fr}}
+@media (max-width:480px){.offres{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* La même famille que la console (Antoine, 03/12 : « cette cohérence graphique et le même esprit ») : la barre du haut en
    bleu nuit comme la colonne de la console, une seule couleur d'action (orange), des cartes blanches sur fond gris clair,
@@ -192,7 +189,6 @@ body::before{background:var(--nuit)}
 .offre.vedette{border-color:var(--nuit);box-shadow:0 0 0 1px var(--nuit)}
 .securite .repere{color:#f6a98d}
 .limites{background:var(--nuit-2)}
-.qui .initiales{background:var(--nuit);color:#fff}
 .repere{color:#2c4f8f}
 .langue{font:500 .88rem var(--f-texte)}
 .sous-entete{background:var(--carte);border-bottom:1px solid var(--trait);color:var(--encre)}
@@ -378,15 +374,6 @@ __SITES__
       <details><summary>Claude peut-il casser mon site en ligne ?</summary><p>Non. Claude travaille sur l'aperçu. Le site en ligne ne change que lorsque vous cliquez sur Publier, et vous revenez à une version précédente d'un clic.</p></details>
       <details><summary>À qui appartiennent mon site et mes données ?</summary><p>À vous. Vous exportez le code et les données (un PostgreSQL standard) pour partir ailleurs.</p></details>
       <details><summary>Mon site sera-t-il conforme au RGPD ?</summary><p>vavi pose les mentions légales, la politique de confidentialité, une mesure d'audience sans cookie et le registre des traitements tiré de la déclaration de l'app. Le contenu reste sous votre responsabilité.</p></details>
-    </div>
-  </div>
-</section>
-<section aria-labelledby="t-qui">
-  <div class="enveloppe">
-    <h2 id="t-qui">Qui est derrière</h2>
-    <div class="qui">
-      <span class="initiales" aria-hidden="true">AC</span>
-      <p>Je suis Antoine Cirier. J'ai construit vavi parce que Claude sait écrire un site, mais pas le faire tourner une fois la conversation fermée. Écrivez-moi à antoine@vavi.dev : je réponds moi-même, et je vous montre volontiers le SQL d'un projet.</p>
     </div>
     <div class="fin"><a class="bouton plein" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a></div>
   </div>
