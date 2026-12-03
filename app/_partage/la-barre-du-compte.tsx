@@ -1,8 +1,7 @@
 /**
- * Le menu du compte, le même sur toutes les pages (Mes projets, Mon compte, chaque projet, Commencer) : une colonne fixe à
- * gauche (Antoine, 25/11 : « des écrans de pilotage modernes, plus high tech »), la page ouverte en surbrillance, les
- * projets du compte à un clic, puis ce que la page ajoute (le menu d'un projet). Sur un téléphone, elle passe en haut.
- * Remplace la barre horizontale du 25/11 après-midi.
+ * Le menu du compte, le même sur toutes les pages (Mes projets, Mon compte, chaque projet, Commencer) : une barre bleu nuit
+ * en haut (Antoine, 03/12 : l'esprit d'une console d'affaires), la page ouverte soulignée, puis un panneau latéral blanc pour
+ * ce que la page ajoute (le menu d'un projet, les projets du compte). Remplace la colonne fixe du 25/11.
  */
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -32,33 +31,42 @@ export function BarreDuCompte({ langue, courriel, ici, projets, projetOuvert, ch
   const lien = (vers: string, cle: Exclude<Ici, null>, icone: 'projets' | 'compte' | 'prise' | 'courbe') => (
     <Link href={vers} className={ici === cle ? 'actif' : undefined} aria-current={ici === cle ? 'page' : undefined}><Icone nom={icone} />{m[cle]}</Link>
   );
+  // La barre du haut, bleu nuit (Antoine, 03/12, sur l'exemple d'une console d'affaires) : la marque, le menu du compte, la
+  // personne. Le panneau latéral, blanc, ne porte que ce que la page ajoute (le menu d'un projet, ou les projets du compte).
+  const panneau = children || (projets && projets.length > 0);
   return (
-    <aside className="colonne">
-      {marque ? <Link href="/projets" className="marque" aria-label={marque}>{marque}</Link>
-        : <Link href="/projets" className="marque" aria-label="vavi"><LogoVavi taille={28} /> vavi <span className="marque-console">{m.console}</span></Link>}
-      <nav className="colonne-menu" aria-label={m.menu}>
-        {lien('/projets', 'projets', 'projets')}
-        {lien('/abonnement', 'compte', 'compte')}
-        {lien('/commencer', 'commencer', 'prise')}
-        {admin && lien('/admin', 'admin', 'courbe')}
-      </nav>
-      {children}
-      {projets && projets.length > 0 && (
-        <div className="colonne-projets">
-          <p className="colonne-titre">{m.vosProjets}</p>
-          {projets.slice(0, 8).map((p) => (
-            <Link key={p.id} href={`/projets/${p.id}`} className={projetOuvert === p.id ? 'actif' : undefined}>
-              <span className={`diode ${p.etat}`} aria-hidden="true" /><span className="colonne-nom">{p.nom}</span>{p.claude && <Icone nom="eclair" taille={14} />}
-            </Link>
-          ))}
+    <>
+      <header className="barre-haute">
+        {marque ? <Link href="/projets" className="marque" aria-label={marque}>{marque}</Link>
+          : <Link href="/projets" className="marque" aria-label="vavi"><LogoVavi taille={26} /> vavi <span className="marque-console">{m.console}</span></Link>}
+        <nav className="colonne-menu" aria-label={m.menu}>
+          {lien('/projets', 'projets', 'projets')}
+          {lien('/abonnement', 'compte', 'compte')}
+          {lien('/commencer', 'commencer', 'prise')}
+          {admin && lien('/admin', 'admin', 'courbe')}
+        </nav>
+        <div className="colonne-pied">
+          <span className="avatar" aria-hidden="true">{[...courriel][0]?.toUpperCase() ?? '·'}</span>
+          <span className="colonne-courriel" title={courriel}>{courriel}</span>
+          <form action={seDeconnecter}><button type="submit" className="discret icone-seule" aria-label={m.deconnexion} title={m.deconnexion}><Icone nom="sortie" /></button></form>
         </div>
+      </header>
+      {panneau && (
+        <aside className="colonne">
+          {children}
+          {projets && projets.length > 0 && (
+            <div className="colonne-projets">
+              <p className="colonne-titre">{m.vosProjets}</p>
+              {projets.slice(0, 12).map((p) => (
+                <Link key={p.id} href={`/projets/${p.id}`} className={projetOuvert === p.id ? 'actif' : undefined}>
+                  <span className={`diode ${p.etat}`} aria-hidden="true" /><span className="colonne-nom">{p.nom}</span>{p.claude && <Icone nom="eclair" taille={14} />}
+                </Link>
+              ))}
+            </div>
+          )}
+        </aside>
       )}
-      <div className="colonne-pied">
-        <span className="avatar" aria-hidden="true">{[...courriel][0]?.toUpperCase() ?? '·'}</span>
-        <span className="colonne-courriel" title={courriel}>{courriel}</span>
-        <form action={seDeconnecter}><button type="submit" className="discret icone-seule" aria-label={m.deconnexion} title={m.deconnexion}><Icone nom="sortie" /></button></form>
-      </div>
-    </aside>
+    </>
   );
 }
 

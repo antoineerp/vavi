@@ -20,7 +20,13 @@ export default async function Racine({ children }: { children: ReactNode }) {
   const script = leScriptDeLaConfiguration(process.env);
   return (
     <html lang={await laLangue()}>
-      <head>{script && <script dangerouslySetInnerHTML={{ __html: script }} />}</head>
+      <head>
+        {/* La police de la console, la même que la page d'accueil (03/12). */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+        {script && <script dangerouslySetInnerHTML={{ __html: script }} />}
+      </head>
       <body>{children}</body>
     </html>
   );

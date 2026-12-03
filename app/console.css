@@ -402,3 +402,234 @@ button.google:hover { background: #f8f9fa; }
 .integre p { margin: 0 0 0.6rem; }
 .integre .bouton { display: flex; width: 100%; justify-content: center; }
 .ou { text-align: center; margin: 0.8rem 0 0.4rem; font-size: 0.9rem; }
+
+/* ═══ CONSOLE D'AFFAIRES (Antoine, 03/12 : « plus clair et moins cheap », exemple d'une console d'affaires : barre bleu nuit, cartes
+   blanches nettes, gros chiffres, une seule couleur d'action). Remplace les effets du « pilotage » du 25/11 : quadrillage,
+   halos, liserés lumineux, dégradés, étiquettes en chasse fixe et majuscules. Les classes restent, seul l'habillage change. */
+:root { --fond: #f3f4f7; --surface: #ffffff; --surface-haute: #f6f7f9; --menu: #ffffff; --texte: #111c2e; --attenue: #5b6576;
+  --bord: #e4e7ec; --bord-fort: #d3d8e0; --gris: #8b95a5; --accent: #e4572e; --accent-fonce: #c9461f; --accent-texte: #ffffff;
+  --accent-doux: #fdeee9; --lien: #1f4fa3; --nuit: #0f1c36; --nuit-2: #18284a; --nuit-texte: #c9d2e0; --nuit-douce: #8391a9;
+  --vert: #12805c; --vert-doux: #e7f5ef; --ambre: #b45309; --ambre-doux: #fdf3e4; --bleu-doux: #eaf1fb; --bleu-texte: #1e3f75;
+  --alerte: #c8312b; --rayon: 12px; --ombre: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --police: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'Geist Mono', ui-monospace, Menlo, Consolas, monospace; }
+body { font-family: var(--police); font-size: 15px; color: var(--texte); background: var(--fond); letter-spacing: -0.005em; }
+a { color: var(--lien); }
+::selection { background: var(--bleu-doux); color: var(--texte); }
+.mono { font-family: var(--police); font-size: inherit; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+code, pre, kbd { font-family: var(--mono); }
+
+/* Boutons : une action pleine (orange), le reste en blanc bordé. Jamais d'ombre colorée. */
+button, .bouton { border-radius: 8px; font-weight: 600; font-size: 0.9rem; white-space: nowrap; box-shadow: none; }
+button:not(.discret):not(:disabled), .bouton:not(.discret):not(.pastille) { background: var(--accent); border-color: var(--accent); color: var(--accent-texte); box-shadow: none; }
+button:not(.discret):not(:disabled):hover, .bouton:not(.discret):not(.pastille):hover { background: var(--accent-fonce); border-color: var(--accent-fonce); box-shadow: none; }
+button.discret, .bouton.discret { background: var(--surface); border-color: var(--bord-fort); color: var(--texte); font-weight: 500; }
+button.discret:hover, .bouton.discret:hover { background: var(--surface-haute); border-color: var(--gris); }
+.bouton.pastille { background: var(--nuit); border-color: var(--nuit); color: #fff; }
+.bouton.pastille:hover { background: var(--nuit-2); }
+button.danger, button.discret.danger { color: var(--alerte); background: var(--surface); border-color: #efc9c6; }
+button.danger:not(.discret) { background: var(--alerte); border-color: var(--alerte); color: #fff; }
+button.icone-seule { background: transparent; border-color: transparent; }
+input, select, textarea { background: var(--surface); border: 1px solid var(--bord-fort); border-radius: 8px; color: var(--texte); font-family: inherit; }
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid #9db8e6; outline-offset: 1px; }
+
+/* Les états : une pastille de couleur, sans halo. */
+.diode, .diode.en_ligne, .diode.a_publier, .diode.apercu { box-shadow: none; }
+.diode.apercu { background: #3b6fd1; }
+.etat { font-size: 0.78rem; font-weight: 500; border: 0; background: var(--surface-haute); color: var(--attenue); }
+.etat.vert { background: var(--vert-doux); color: var(--vert); }
+.etat.ambre { background: var(--ambre-doux); color: var(--ambre); }
+.etat.bleu { background: var(--bleu-doux); color: var(--bleu-texte); }
+.etat.rouge { background: #fbeceb; color: var(--alerte); }
+
+/* La page : un fond uni, des titres nets. */
+.pilote { background: var(--fond); padding: 2rem 2.5rem 4rem; }
+.fil { font-family: var(--police); font-size: 0.82rem; letter-spacing: 0; text-transform: none; color: var(--gris); }
+.fil span:last-child { color: var(--attenue); }
+.en-tete h1, .pilote h1 { font-size: 1.75rem; font-weight: 650; letter-spacing: -0.025em; }
+.en-tete p.attenue { font-size: 0.95rem; }
+
+/* Les panneaux : blancs, un filet, rien de lumineux. */
+.panneau, .indicateur, .carte, .carte-offre, .chiffre-du-compte, .pilote .carte, .pilote .chiffres .carte { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); }
+.panneau::before, .indicateur::before, .indicateur::after { content: none; }
+.panneau { padding: 1.35rem 1.5rem; }
+.panneau-tete h2, .titre-de-section, .pilote .console h2 { font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
+.titre-de-section { font-size: 1.15rem; }
+.panneau-tete p { font-size: 0.85rem; }
+.chiffre-tete { font-family: var(--police); color: var(--texte); font-weight: 650; font-size: 1.6rem; letter-spacing: -0.02em; }
+
+/* Les chiffres : grands, en encre, lisibles d'un coup d'œil. */
+.indicateur { padding: 1.2rem 1.35rem; }
+.indicateur-icone, .indicateur.vert .indicateur-icone { width: 32px; height: 32px; border-radius: 8px; color: var(--attenue); background: var(--surface-haute); box-shadow: none; }
+.indicateur-nom { font-size: 0.88rem; color: var(--attenue); font-weight: 500; }
+.indicateur strong, .pilote .chiffres .carte strong, .chiffre-du-compte strong, .anneau-centre strong, .carte-offre .prix, .offre-chiffres dd { font-family: var(--police); font-weight: 650; letter-spacing: -0.03em; color: var(--texte); }
+.indicateur strong { font-size: 2.25rem; }
+.indicateur.actif { border-color: var(--bord); }
+.indicateur.actif strong { color: var(--texte); }
+.evolution { font-family: var(--police); }
+.pouls { box-shadow: none; animation: none; background: var(--accent); }
+
+/* Les graphiques : un trait bleu nuit, une aire pâle, sans lueur. */
+.aire { color: #2c4f8f; }
+.aire-trace svg { filter: none; }
+.aire-axe, .aire-jours, .graphique-nombre, .graphique-nom { font-family: var(--police); font-size: 0.75rem; }
+.aire-bulle { font-family: var(--police); }
+.aire-bulle strong { color: var(--texte); }
+.aire-point { background: #2c4f8f; }
+.graphique-barre { background: #2c4f8f; box-shadow: none; }
+.courbe-ligne { stroke: #2c4f8f; }
+.courbe-aire { fill: var(--bleu-doux); }
+.courbe-point { fill: #2c4f8f; }
+.anneau-part.en_ligne, .anneau-part.apercu, .anneau-part.accent { filter: none; }
+.anneau-part.apercu, .anneau-part.accent { stroke: #3b6fd1; }
+
+/* Les tuiles des projets : une bande teintée, l'initiale en aplat, les boutons sur une ligne. */
+.tuile:hover { transform: none; border-color: var(--bord-fort); box-shadow: 0 6px 20px -10px rgba(16, 24, 40, 0.18); }
+.tuile-ecran { height: 112px; background: hsl(var(--teinte) 45% 95%); border-bottom: 1px solid var(--bord); }
+.tuile-fenetre { display: none; }
+.tuile-initiale, .bandeau-initiale { background: hsl(var(--teinte) 42% 36%); box-shadow: none; border-radius: 10px; font-weight: 650; }
+.tuile-etat { background: var(--surface); border: 1px solid var(--bord); backdrop-filter: none; font-weight: 500; }
+.tuile-publier { bottom: auto; top: 0.8rem; }
+.tuile-nom { font-weight: 650; font-size: 1.1rem; }
+.tuile-mesures { background: var(--surface-haute); border-color: var(--bord); }
+.tuile-mesures dt, .offre-chiffres dt { font-family: var(--police); font-size: 0.75rem; letter-spacing: 0; text-transform: none; color: var(--gris); font-weight: 500; }
+.tuile-actions { flex-wrap: wrap; }
+.tuile-claude strong { color: var(--texte); }
+.onglet.actif .onglet-nombre { background: var(--bleu-doux); color: var(--bleu-texte); }
+
+/* Le fil d'activité, les tableaux. */
+.fil-d-activite li.claude .fil-icone, .fil-d-activite li.en_ligne .fil-icone { border-color: var(--bord-fort); }
+.fil-d-activite li.en_ligne .fil-icone { color: var(--vert); }
+.fil-d-activite li.claude .fil-icone { color: var(--accent); }
+.fil-d-activite a:hover, .tuile-nom:hover { color: var(--lien); }
+.tableau th, .tableau-simple th { font-family: var(--police); font-size: 0.8rem; letter-spacing: 0; text-transform: none; color: var(--attenue); font-weight: 600; background: var(--surface-haute); }
+.tableau td, .tableau-simple td { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+
+/* Le bandeau d'un projet : blanc, net. */
+.bandeau-projet { background: var(--surface); box-shadow: var(--ombre); }
+.bandeau-retour { background: var(--surface); }
+
+/* La chaîne de mise en ligne : autant de colonnes que d'étapes, sur une ligne. */
+.chaine { display: flex; }
+.chaine li { flex: 1 1 0; min-width: 0; }
+.chaine li.fait::before, .chaine li.ici::before { background: #2c4f8f; box-shadow: none; }
+.chaine li.fait .chaine-pastille { background: #2c4f8f; border-color: #2c4f8f; box-shadow: none; }
+
+/* Mon compte. */
+.offre-du-compte { background: var(--surface); }
+.offre-nom { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--texte); font-weight: 650; }
+.offre-chiffres > div { background: var(--surface-haute); }
+.carte-offre.choisie { border-color: var(--nuit); box-shadow: 0 0 0 1px var(--nuit); }
+
+/* Une seule action orange par écran : dans les tuiles, « Ouvrir » passe en bleu nuit, « Publier » reste orange. */
+.tuile-actions .bouton:not(.discret), .lignes-de-projets .bouton:not(.discret) { background: var(--nuit); border-color: var(--nuit); }
+.tuile-actions .bouton:not(.discret):hover, .lignes-de-projets .bouton:not(.discret):hover { background: var(--nuit-2); border-color: var(--nuit-2); }
+.chaine a { text-decoration: none; }
+
+/* La structure (Antoine, 03/12 : « reprends bien l'esprit de l'image ») : une barre bleu nuit en haut, le menu du compte
+   dedans, l'écran ouvert souligné d'orange ; dessous, un panneau latéral blanc à rubriques et la page sur fond gris clair. */
+.coquille, .coquille.projet { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; background: var(--fond); }
+.coquille:not(:has(> aside.colonne)) { grid-template-columns: minmax(0, 1fr); }
+.barre-haute { grid-column: 1 / -1; position: sticky; top: 0; z-index: 30; display: flex; align-items: stretch; gap: 2rem; height: 60px; padding: 0 1.5rem; background: var(--nuit); color: #fff; }
+.barre-haute .marque { align-self: center; color: #fff; font-size: 1.2rem; gap: 0.5rem; padding: 0; }
+.barre-haute .marque-console { font-family: var(--police); font-size: 0.7rem; letter-spacing: 0.02em; text-transform: none; color: #d5dcea; background: rgba(255, 255, 255, 0.1); border: 0; padding: 0.12rem 0.45rem; border-radius: 5px; font-weight: 500; }
+.barre-haute .colonne-menu { display: flex; flex-direction: row; gap: 0.25rem; }
+.barre-haute .colonne-menu a { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.9rem; color: #d5dcea; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; background: none; }
+.barre-haute .colonne-menu a:hover { color: #fff; }
+.barre-haute .colonne-menu a.actif { color: #ff8d6b; border-bottom-color: var(--accent); }
+.barre-haute .colonne-menu a::before { content: none; }
+.barre-haute .colonne-menu .icone { display: none; }
+.barre-haute .colonne-pied { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 0.6rem; padding: 0; border: 0; background: none; }
+.barre-haute .colonne-courriel { color: #d5dcea; font-size: 0.85rem; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barre-haute .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; }
+.barre-haute button.icone-seule { color: #d5dcea; }
+.barre-haute button.icone-seule:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+/* Le panneau latéral : blanc, des rubriques séparées par des filets, comme les filtres d'une base d'entreprises. */
+aside.colonne { position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; display: block; padding: 0.5rem 0 2rem; background: var(--surface); border-right: 1px solid var(--bord); color: var(--texte); }
+aside.colonne .projet-menu { display: block; padding: 0; background: none; border: 0; }
+aside.colonne .projet-menu > div, aside.colonne .colonne-projets { display: block; border-bottom: 1px solid var(--bord); padding: 0 0 0.6rem; }
+aside.colonne .projet-menu-titre, aside.colonne .colonne-titre { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0.95rem 1.25rem 0.5rem; font-family: var(--police); font-size: 0.95rem; font-weight: 650; letter-spacing: -0.01em; text-transform: none; color: var(--texte); }
+aside.colonne a:not(.marque) { display: flex; align-items: center; gap: 0.6rem; margin: 1px 0.6rem; padding: 0.5rem 0.75rem; border-radius: 7px; color: var(--attenue); text-decoration: none; font-size: 0.92rem; font-weight: 500; position: relative; background: none; box-shadow: none; }
+aside.colonne a:not(.marque):hover { color: var(--texte); background: var(--surface-haute); }
+aside.colonne a:not(.marque).actif { color: var(--texte); background: var(--accent-doux); font-weight: 650; box-shadow: none; }
+aside.colonne a:not(.marque).actif::before { content: ''; position: absolute; left: -0.6rem; top: 15%; bottom: 15%; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: none; }
+aside.colonne .icone { color: var(--gris); }
+.pilote { padding: 1.75rem 2rem 4rem; }
+
+/* Les compteurs : une carte « Total » à la manière de l'exemple, l'étiquette à gauche, le nombre à droite. */
+.compteurs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.compteur { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 1.1rem 1.3rem; display: grid; gap: 0.35rem; }
+.compteur b { font-size: 0.95rem; font-weight: 650; }
+.compteur div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.compteur span { color: var(--attenue); font-size: 0.88rem; }
+.compteur strong { font-size: 1.75rem; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+/* La barre d'outils au-dessus des cartes : l'action orange à gauche, les filtres à droite. */
+.barre-outils { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 1.25rem 0 1rem; padding: 0.6rem; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); }
+.barre-outils .onglets { margin-left: auto; }
+
+/* Le corps de « Mes projets » : les cartes au centre, les graphiques dans une colonne à droite. */
+.corps-a-droite { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.a-droite { display: grid; gap: 1rem; position: sticky; top: 76px; }
+.a-droite .panneau { padding: 1.2rem 1.25rem; }
+
+/* Les cartes de projet : le nom en capitales, l'adresse, les pastilles de chiffres, puis les gestes. */
+.cartes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.carte-p { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 1.35rem 1.4rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.carte-p:hover { border-color: var(--bord-fort); }
+.carte-p-nom { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.01em; text-transform: uppercase; color: var(--texte); text-decoration: none; line-height: 1.25; }
+.carte-p-nom:hover { color: var(--lien); }
+.carte-p-ident { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.9rem; align-items: center; }
+.carte-p-logo { width: 52px; height: 52px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 1.35rem; color: #fff; background: hsl(var(--teinte) 42% 34%); }
+.carte-p-ident p { margin: 0; font-size: 0.95rem; }
+.carte-p-liens { display: flex; gap: 0.7rem; margin-top: 0.3rem; }
+.carte-p-liens a { color: var(--accent); display: inline-flex; }
+.carte-p-liens a:hover { color: var(--accent-fonce); }
+.pastilles { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.pastille-chiffre { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--bleu-doux); color: var(--bleu-texte); font-size: 0.85rem; font-weight: 500; }
+.pastille-chiffre.vert { background: var(--vert-doux); color: var(--vert); }
+.pastille-chiffre.ambre { background: var(--ambre-doux); color: var(--ambre); }
+.pastille-chiffre.gris { background: var(--surface-haute); color: var(--attenue); }
+.carte-p .tuile-claude { margin: 0; }
+.carte-p-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--bord); align-items: center; }
+.carte-p-actions .tuile-supprimer { margin-left: auto; }
+.carte-p-actions .bouton:not(.discret) { background: var(--nuit); border-color: var(--nuit); }
+.carte-p-actions .bouton:not(.discret):hover { background: var(--nuit-2); border-color: var(--nuit-2); }
+
+/* Les barres : horizontales pour une répartition (le mot à gauche, la valeur au bout), verticales pour une suite. */
+.barres-h { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.barres-h li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; font-size: 0.88rem; }
+.barres-h span:first-child { text-align: right; color: var(--texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barres-h i { display: block; height: 14px; background: var(--nuit); border-radius: 2px; min-width: 2px; }
+.barres-h b { font-weight: 650; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.barres-v { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.6rem; align-items: end; height: 190px; padding-top: 1.4rem; border-bottom: 1px solid var(--bord-fort); }
+.barres-v div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.3rem; }
+.barres-v b { font-size: 0.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.barres-v i { display: block; width: 60%; max-width: 26px; background: var(--nuit); border-radius: 2px 2px 0 0; min-height: 2px; }
+.barres-v-noms { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.4rem; font-size: 0.72rem; color: var(--attenue); text-align: center; }
+
+/* Le bandeau d'un projet : le nom en capitales, comme les cartes. */
+.bandeau-titre .projet-nom { text-transform: uppercase; letter-spacing: 0.01em; font-size: 1.2rem; font-weight: 650; }
+.bandeau-initiale { border-radius: 8px; }
+.indicateurs { gap: 1rem; }
+
+@media (max-width: 1180px) { .corps-a-droite { grid-template-columns: 1fr; } .a-droite { position: static; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } .compteurs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .coquille, .coquille.projet { grid-template-columns: minmax(0, 1fr); }
+  .barre-haute { height: auto; flex-wrap: wrap; gap: 0 1rem; padding: 0.6rem 1rem 0; position: static; }
+  .barre-haute .colonne-menu { order: 3; width: 100%; overflow-x: auto; height: 44px; }
+  .barre-haute .colonne-menu a { white-space: nowrap; padding: 0 0.7rem; font-size: 0.9rem; }
+  .barre-haute .colonne-courriel { display: none; }
+  aside.colonne { position: static; height: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--bord); }
+  aside.colonne .projet-menu { display: flex; overflow-x: auto; padding: 0.4rem; }
+  aside.colonne .projet-menu > div { display: contents; }
+  aside.colonne .projet-menu-titre, aside.colonne .colonne-projets { display: none; }
+  aside.colonne a:not(.marque) { white-space: nowrap; margin: 0 2px; }
+  aside.colonne a:not(.marque).actif::before { display: none; }
+  .pilote { padding: 1.25rem 1rem 3rem; }
+  .compteur strong { font-size: 1.4rem; }
+  .cartes { grid-template-columns: 1fr; }
+}
+.barre-haute .colonne-pied { margin-top: 0; }
+@media (min-width: 861px) { .coquille:has(> aside.colonne) { background: linear-gradient(90deg, var(--surface) 263px, var(--bord) 263px, var(--bord) 264px, var(--fond) 264px); } }
+@media (max-width: 560px) { .compteurs { grid-template-columns: 1fr; } }
