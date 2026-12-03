@@ -8,6 +8,10 @@ import { laLangueDuNavigateur } from '@/app/_partage/la-langue-du-navigateur';
 import { lienDInstallation } from '@/lib/mcp/l-adresse';
 import { CENTIMES_D_UN_PROJET_EN_PLUS, GRILLE_DU_CODE, OFFRES } from '@/lib/abonnements/les-offres';
 import { TEXTES } from '@/app/_partage/textes';
+import { INSTRUCTIONS_MONTREES, SQL_EN_TEXTE } from '@/app/_accueil/le-sql-montre';
+import { lesSitesMontres } from '@/app/_accueil/les-sites-montres';
+import { sqlDeLaBase } from '@/lib/backend/pipeline/la-base';
+import { NOTES, lu } from './donnees/une-app';
 
 const ADRESSE = 'https://vavi.test/api/mcp';
 const T = { premier: TEXTES.fr.commencer.premierTexte, preference: TEXTES.fr.commencer.preferenceTexte };
@@ -102,5 +106,24 @@ describe('la page d’accueil', () => {
     expect(laLangueDuNavigateur('en;q=0.3, fr;q=0.7')).toBe('fr');
     expect(laLangueDuNavigateur(null)).toBe('fr');
     expect(laLangueDuNavigateur('', 'en')).toBe('en');
+  });
+
+  it('le SQL montré est celui que vavi génère, mot pour mot, et ce que vavi ne fait pas encore est dit', () => {
+    const genere = sqlDeLaBase(lu(NOTES), { schema: 'app_notes_de_frais', proprietaire: '00000000-0000-0000-0000-000000000001' })
+      .map((g) => g.sql).join('\n').split('\n').map((l) => l.trim());
+    for (const i of INSTRUCTIONS_MONTREES) expect(genere).toContain(i);
+    expect(SQL_EN_TEXTE).toBe(INSTRUCTIONS_MONTREES.join(' '));
+    const pre = page.slice(page.indexOf('<pre>') + 5, page.indexOf('</pre>')).replace(/<\/span><span>/g, ' ').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    expect(pre.replace(/\s+/g, ' ').trim()).toBe(SQL_EN_TEXTE);
+    expect(page).toContain('Ce que vavi ne fait pas encore');
+    expect(page).toContain('Aucun audit de sécurité externe');
+  });
+
+  it('les sites montrés : aucune section tant qu’aucun site n’est accordé ; sinon une carte par site, à l’adresse des images', () => {
+    expect(page).not.toContain('id="sites"');
+    const s = lesSitesMontres('en', 'https://vavi.test/accueil', [{ nom: 'A & B', adresse: 'https://ab.example', capture: 'ab.jpg', fait: { fr: 'Réservation', en: 'Bookings' } }]);
+    expect(s).toContain('src="https://vavi.test/accueil/ab.jpg"');
+    expect(s).toContain('<b>A &amp; B</b><span>Bookings</span>');
+    expect(s).toContain('Live sites, not demos');
   });
 });
