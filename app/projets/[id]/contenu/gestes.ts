@@ -220,15 +220,19 @@ async function lesPagesPosees(d: Awaited<ReturnType<typeof lesDependances>>, id:
  * écrite comme si elle l'avait tapée (`changerLeReferencement`), l'aperçu rebâti ; ou l'écarte. Une demande pour Claude
  * n'écrit rien : la personne la dit faite ou l'écarte.
  */
+/** Le retour d'un geste de l'agent SEO : ce qui s'est passé, sans parler de l'aperçu quand rien n'y est écrit. */
+const retourSeo = (id: string, o: { readonly fait: string } | { readonly erreur: string; readonly detail?: string }): never =>
+  redirect(`/projets/${id}/referencement?${new URLSearchParams('fait' in o ? { fait: o.fait } : { erreur: o.erreur, ...(o.detail ? { detail: o.detail.slice(0, 300) } : {}) })}#agent-seo`);
+
 export async function deciderUnePropositionSeo(id: string, proposition: string, geste: 'appliquer' | 'ecarter') {
   if (!ID.test(id) || !UUID.test(proposition) || !['appliquer', 'ecarter'].includes(geste)) redirect('/projets');
   const d = await lesDependances(id, 'referencement');
   const base = clientDeService();
   const p = await laPropositionAValider(base, id, proposition);
-  if (!p) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'cette proposition n’est plus à valider' }, 'seo', 'referencement');
+  if (!p) retourSeo(id, { erreur: 'mal_forme', detail: 'cette proposition n’est plus à valider' });
   if (geste === 'ecarter' || p!.proposition.genre === 'claude') {
     const ok = await deciderUneProposition(base, id, proposition, geste === 'ecarter' ? 'ecartee' : 'appliquee');
-    retour(id, ok ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne' }, geste === 'ecarter' ? 'seo_ecartee' : 'seo_faite', 'referencement');
+    retourSeo(id, ok ? { fait: geste === 'ecarter' ? 'seo_ecartee' : 'seo_faite' } : { erreur: 'panne' });
   }
   const x = p!.proposition as Extract<Proposition, { genre: 'referencement' }>;
   const pages = { ...(await lesPagesPosees(d, id)) };
@@ -246,7 +250,7 @@ export async function reglerLAgentSeo(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
   await lesDependances(id, 'referencement');
   const ok = await reglerLAgent(clientDeService(), id, f.get('actif') === 'oui');
-  retour(id, ok ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne' }, 'seo_regle', 'referencement');
+  retourSeo(id, ok ? { fait: 'seo_regle' } : { erreur: 'panne' });
 }
 
 /** « Lancer maintenant » : le relevé et les propositions de la semaine, tout de suite ; trois fois par jour au plus. */
@@ -254,13 +258,13 @@ export async function lancerLAgentSeo(id: string) {
   if (!ID.test(id)) redirect('/projets');
   const d = await lesDependances(id, 'referencement');
   const p = await d.projets.lire(d.compte, id);
-  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'seo', 'referencement');
+  if (!p.lu || !p.valeur) retourSeo(id, { erreur: 'panne' });
   const empreinte = p.lu ? p.valeur?.enLigneEmpreinte ?? null : null;
-  if (!empreinte) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'publiez d’abord le site : l’agent lit le site en ligne' }, 'seo', 'referencement');
+  if (!empreinte) retourSeo(id, { erreur: 'mal_forme', detail: 'publiez d’abord le site : l’agent lit le site en ligne' });
   const base = clientDeService();
   const plafond = await base.rpc('vavi_plafond', { p_cle: `agent-seo:${id}`, p_fenetre_s: 86_400, p_max: 3 });
-  if (plafond.error || plafond.data !== true) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'l’agent a déjà tourné trois fois aujourd’hui : il repasse lundi, ou demain' }, 'seo', 'referencement');
+  if (plafond.error || plafond.data !== true) retourSeo(id, { erreur: 'mal_forme', detail: 'l’agent a déjà tourné trois fois aujourd’hui : il repasse lundi, ou demain' });
   const r = await veillerSurLeReel(base, id, empreinte!);
   if (!r.fait) console.error(`[seo] ${id.slice(0, 8)} : ${r.pourquoi}`);
-  retour(id, r.fait ? { change: true, version: 0, apercu: 'rien_change' } : { change: false, pourquoi: 'panne', detail: r.pourquoi }, 'seo_lance', 'referencement');
+  retourSeo(id, r.fait ? { fait: 'seo_lance' } : { erreur: 'panne', detail: r.pourquoi });
 }

@@ -5,6 +5,7 @@
 import type { Releve } from '@/lib/veille-seo/le-releve';
 import { lesEcarts } from '@/lib/veille-seo/le-releve';
 import { laPhrasePourClaude } from '@/lib/veille-seo/les-propositions';
+import { enMots } from '@/lib/veille-seo/les-constats';
 import type { PropositionGardee, ReleveGarde } from '@/lib/veille-seo/sur-supabase';
 import { deciderUnePropositionSeo, lancerLAgentSeo, reglerLAgentSeo } from '../contenu/gestes';
 
@@ -17,6 +18,14 @@ const MOTS = {
     sansGoogle: 'Reliez Google Search Console (Connecteurs → Relier un compte) pour que l’agent voie ce que les gens tapent dans Google.',
     aucun: 'Pas encore de relevé : le premier arrive lundi matin, ou tout de suite avec « Lancer maintenant ».',
     semaine: (s: string) => `Semaine du ${s}`, resume: 'Ce qu’en dit l’agent',
+    passe: (quand: string) => `Dernier passage de l’agent : ${quand}`, aFait: 'Ce qu’il a fait',
+    lu: (pages: number, note: number | null) => `Il a relu les ${pages} pages publiques du site en ligne${note !== null ? ` (note moyenne ${note}/100)` : ''}.`,
+    compte: 'Il a compté les lectures de Google et des IA et les visites venues d’eux (chiffres ci-dessous).',
+    google: (c: number, i: number) => `Il a lu Search Console : ${c} clics pour ${i} affichages dans Google sur 28 jours.`,
+    ia: { propositions: (n: number) => (n ? `Il a rédigé ${n} proposition${n > 1 ? 's' : ''}, à valider ci-dessous.` : 'Il n’a rien trouvé à réécrire de mieux cette semaine.'),
+      sans_cle: 'Il n’a rien rédigé : pas de clé Anthropic dans les Secrets du projet (ANTHROPIC_API_KEY).', en_attente: 'Il n’a rien rédigé de plus : des propositions attendent déjà votre décision.',
+      echec: (p: string) => `Il n’a pas pu rédiger : ${p}` },
+    chiffres: ['lectures par une IA', 'visites venues d’une IA', 'visites venues d’un moteur', 'clics dans Google'], trouve: 'Ce qu’il a trouvé à corriger', rienTrouve: 'Rien à corriger de ce qu’il sait mesurer.',
     aValider: 'À valider', aucuneProposition: 'Aucune proposition en attente.',
     pageDe: (p: string) => `Page ${p}`, avant: 'Aujourd’hui', apres: 'Proposé', appliquer: 'Appliquer', ecarter: 'Écarter', fait: 'C’est fait',
     pourClaude: 'À demander à Claude (seul Claude écrit les pages) : copiez cette phrase dans votre conversation.',
@@ -32,6 +41,14 @@ const MOTS = {
     sansGoogle: 'Connect Google Search Console (Connectors → Connect an account) so the agent sees what people type in Google.',
     aucun: 'No report yet: the first one comes on Monday morning, or right now with “Run now”.',
     semaine: (s: string) => `Week of ${s}`, resume: 'What the agent says',
+    passe: (quand: string) => `Last run of the agent: ${quand}`, aFait: 'What it did',
+    lu: (pages: number, note: number | null) => `It read the ${pages} public pages of the online site${note !== null ? ` (average score ${note}/100)` : ''}.`,
+    compte: 'It counted the reads by Google and AI, and the visits they sent (figures below).',
+    google: (c: number, i: number) => `It read Search Console: ${c} clicks for ${i} views in Google over 28 days.`,
+    ia: { propositions: (n: number) => (n ? `It wrote ${n} proposal${n > 1 ? 's' : ''}, to review below.` : 'It found nothing worth rewriting this week.'),
+      sans_cle: 'It wrote nothing: no Anthropic key in the project Secrets (ANTHROPIC_API_KEY).', en_attente: 'It wrote nothing more: proposals are already waiting for you.',
+      echec: (p: string) => `It could not write: ${p}` },
+    chiffres: ['reads by an AI', 'visits from an AI', 'visits from a search engine', 'clicks in Google'], trouve: 'What it found to fix', rienTrouve: 'Nothing to fix among what it can measure.',
     aValider: 'To review', aucuneProposition: 'No proposal waiting.',
     pageDe: (p: string) => `Page ${p}`, avant: 'Today', apres: 'Proposed', appliquer: 'Apply', ecarter: 'Dismiss', fait: 'Done',
     pourClaude: 'To ask Claude (only Claude writes the pages): copy this sentence into your conversation.',
@@ -64,11 +81,26 @@ export function LAgentSeo({ id, langue, site, actif, enLigne, cleIA, searchConso
 
       {dernier === null ? <p className="attenue">{m.aucun}</p> : (
         <>
-          <h3>{m.semaine(dernier.releve.semaine)}</h3>
+          <h3>{m.passe(new Date(dernier.faitLe).toLocaleString(langue === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' }))}</h3>
+          <p style={{ margin: '0 0 0.25rem' }}><strong>{m.aFait}</strong></p>
+          <ul style={{ marginTop: 0 }}>
+            <li>{m.lu(dernier.releve.pages, dernier.releve.note)}</li>
+            <li>{m.compte}</li>
+            {dernier.releve.google && <li>{m.google(dernier.releve.google.clics, dernier.releve.google.impressions)}</li>}
+            {dernier.releve.ia && <li>{dernier.releve.ia.etat === 'propositions' ? m.ia.propositions(dernier.releve.ia.propositions) : dernier.releve.ia.etat === 'echec' ? m.ia.echec(dernier.releve.ia.pourquoi ?? '') : m.ia[dernier.releve.ia.etat]}</li>}
+          </ul>
+          {dernier.releve.constats && (
+            <>
+              <p style={{ margin: '0 0 0.25rem' }}><strong>{m.trouve}</strong></p>
+              {dernier.releve.constats.length === 0 ? <p className="attenue">{m.rienTrouve}</p>
+                : <ul style={{ marginTop: 0 }}>{dernier.releve.constats.map((c, i) => <li key={i}>{enMots(c, langue)}</li>)}</ul>}
+            </>
+          )}
+          <p style={{ margin: '0.5rem 0 0.25rem' }}><strong>{m.semaine(dernier.releve.semaine)}</strong></p>
           {ecarts && (
             <p style={{ margin: 0 }}>
-              <strong>{ecarts.lecturesIa.apres}</strong> {m.colonnes[2]!.toLowerCase()}{m.ecart(ecarts.lecturesIa.ecart)} · <strong>{ecarts.visitesIa.apres}</strong> {m.colonnes[3]!.toLowerCase()}{m.ecart(ecarts.visitesIa.ecart)} · <strong>{ecarts.visitesMoteurs.apres}</strong> {m.colonnes[4]!.toLowerCase()}{m.ecart(ecarts.visitesMoteurs.ecart)}
-              {dernier.releve.google && <> · <strong>{dernier.releve.google.clics}</strong> {m.colonnes[5]!.toLowerCase()}</>}
+              <strong>{ecarts.lecturesIa.apres}</strong> {m.chiffres[0]}{m.ecart(ecarts.lecturesIa.ecart)} · <strong>{ecarts.visitesIa.apres}</strong> {m.chiffres[1]}{m.ecart(ecarts.visitesIa.ecart)} · <strong>{ecarts.visitesMoteurs.apres}</strong> {m.chiffres[2]}{m.ecart(ecarts.visitesMoteurs.ecart)}
+              {dernier.releve.google && <> · <strong>{dernier.releve.google.clics}</strong> {m.chiffres[3]}</>}
             </p>
           )}
           {dernier.resume && <p><em>{m.resume} :</em> {dernier.resume}</p>}
