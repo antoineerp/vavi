@@ -51,6 +51,7 @@ import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, poserL
 import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
+import { FORMES_D_ACCES, lienDUnConnecteurACle } from '@/lib/connecteurs/l-acces';
 import { cheminDeLAgent } from '@/lib/backend/app/les-agents';
 import type { Course } from '@/lib/agents/le-moteur';
 import { LE_PAS_A_PAS_DE_N8N, SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
@@ -317,12 +318,13 @@ export const MODES_D_EMPLOI = {
   meta_client: 'connect Facebook pages, Instagram and Meta ads through the owner\'s own Meta app',
   linkedin_client: 'post on LinkedIn in the owner\'s name through their own LinkedIn app',
   google_verification: 'open a Google connection beyond the test users: Google\'s verification, step by step',
+  key_connector: 'plug in ANY software with a key (an API or an MCP server) that has no ready-made model: a link to the Connectors screen with everything filled in except the key',
   n8n: 'connect the owner\'s OWN automation tool (n8n, Make, Zapier) to the app, both ways: the tool wakes an agent (reveil `webhook`), the app calls the tool (connector n8n)',
   marketing_plan: 'be the marketing and sales director of the app: the interview, src/plan.json, the agents that do the work',
 } as const;
 export type ModeDEmploi = keyof typeof MODES_D_EMPLOI;
 
-function lePasAPas(c: Contexte, nom: ModeDEmploi): readonly string[] {
+function lePasAPas(c: Contexte, nom: ModeDEmploi, projet: string): readonly string[] {
   const retour = `${c.adresse}${RETOUR_DE_LA_LIAISON}`;
   switch (nom) {
     case 'google_client': return unReglage('client_google', retour);
@@ -334,6 +336,13 @@ function lePasAPas(c: Contexte, nom: ModeDEmploi): readonly string[] {
     case 'marketing_plan': return LE_PLAN_PAS_A_PAS;
     // Brancher le n8n (Make, Zapier) du propriétaire, dans les deux sens (01/12) : vavi n'héberge aucun n8n.
     case 'n8n': return LE_PAS_A_PAS_DE_N8N;
+    // N'importe quel logiciel à clé (03/12) : le lien pré-rempli, la clé collée par la personne dans l'écran.
+    case 'key_connector': return [
+      `1. Give the person this link, with your values (URL-encoded): ${lienDUnConnecteurACle(c.adresse, projet, { nom: 'NAME', libelle: 'LABEL', adresse: 'https://BASE', forme: 'bearer', entete: 'HEADER' })} (replace NAME: lowercase, LABEL, https://BASE, HEADER) — cle_forme is one of ${FORMES_D_ACCES.join(', ')} (bearer = Authorization: Bearer); cle_entete only for entete and entete-et-bearer. For an MCP server, cle_adresse is its MCP address (often ending in /mcp).`,
+      '2. It opens the Connectors screen on the form « N’importe quel logiciel avec une clé (API ou serveur MCP) » (English: « Any software with a key »), first under « Brancher un logiciel », everything filled in except the key. Tell the person where to find the key on the service’s site.',
+      '3. The person pastes the key in « Clé (secrète) » and clicks « Brancher ». Never ask for the key in the conversation.',
+      '4. Once they say it is done, `get_project_state` lists the name in `connectors`; the app calls it by that name (`capacites.connecteur.appeler`, or in an agent `ctx.connecteur.appeler`, `ctx.connecteur.outils` / `outil` for an MCP server).',
+    ];
   }
 }
 
@@ -361,7 +370,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
     console: {
       screens: laConsoleDuProjet(c.adresse, a.project),
       oauth_clients: secrets.lu ? FOURNISSEURS_CONNUS.filter((x) => secrets.valeur.includes(secretDuClient(x))) : 'unknown',
-      how_to: a.how_to ? { [a.how_to]: lePasAPas(c, a.how_to) }
+      how_to: a.how_to ? { [a.how_to]: lePasAPas(c, a.how_to, a.project) }
         : { ...MODES_D_EMPLOI, read: 'the steps of one: `get_project_state` with `how_to` set to its name' },
     },
     work_session: ch ? { id: ch.id, intention: ch.intention, opened_at: ch.ouvertLe, last_change_at: ch.dernierGesteLe, changes: ch.gestes, done: ch.fait, remaining: ch.reste,

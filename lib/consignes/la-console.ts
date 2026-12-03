@@ -34,7 +34,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing; each agent, with the internet addresses it may reach' },
   regles: { fr: 'Règles', en: 'Rules', sert: 'the business rules the database holds on rows' },
   confidentialite: { fr: 'Confidentialité', en: 'Privacy', sert: 'the record of processing (GDPR) derived from app.json' },
-  connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, any API), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here; how many users of the app connected their own account' },
+  connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, or any API or MCP server: the form « N’importe quel logiciel avec une clé », first under « Brancher un logiciel »; `how_to: "key_connector"` gives a link that fills it in except the key), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here; how many users of the app connected their own account' },
   secrets: { fr: 'Clés secrètes', en: 'Secret keys', sert: 'secret keys of the app (ANTHROPIC_API_KEY for AI, email or SMS provider keys), never shown again' },
 };
 
