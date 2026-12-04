@@ -42,4 +42,8 @@ export const BASE_DE_MONTAGE: string | undefined = (() => {
  */
 export const cleDeLApp = (nom: string): string => `${nom}:${SCHEMA ?? BASE_DE_MONTAGE ?? '/'}`;
 
+/** L'aperçu (servi à `/p/<id>/` ou sur `apercu-…`), et non l'app en ligne. */
+export const enApercu = (): boolean =>
+  typeof window !== 'undefined' && (/^apercu-/.test(window.location.hostname) || /^\/p\//.test(window.location.pathname));
+
 export const BASE_BRANCHEE = SUPABASE_URL !== null && SUPABASE_ANON_KEY !== null && SCHEMA !== null;

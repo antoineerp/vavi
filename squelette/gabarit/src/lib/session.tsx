@@ -33,6 +33,9 @@ export interface Session {
   relireLesRoles(): Promise<void>;
   reinitialiserLeMotDePasse(email: string): Promise<{ erreur: string | null }>;
   changerLeMotDePasse(motDePasse: string): Promise<{ erreur: string | null }>;
+  /** Entré par un lien « mot de passe oublié » : la porte demande d'abord le nouveau mot de passe. */
+  readonly motDePasseAChoisir: boolean;
+  motDePasseChoisi(): void;
 }
 
 /** L'adresse de la porte, servie par le cadre. */
@@ -64,6 +67,14 @@ function motif(code: string, L: Libelles): string {
 /** Le code du lien, échangé une seule fois : la session se remonte à chaque rôle essayé (`App.tsx`), sans le rejouer. */
 let codeAEchanger: string | null = CODE_DU_LIEN;
 
+/**
+ * Entré par un lien « mot de passe oublié » (`#vavi=mot_de_passe.<code>`) : la personne est conduite à la porte, qui lui
+ * fait choisir son mot de passe avant tout. Ce qu'il remplace (interdit 9) : le lien qui ouvrait la session puis menait
+ * à la première page, sans écran pour choisir le mot de passe (Antoine, 04/12 : « j'arrive directement sur le site »).
+ * Tenu hors du composant : la session se remonte à chaque rôle essayé.
+ */
+let motDePasseAChoisirDuLien = false;
+
 const compteDe = (c: CompteDeLApp | null): Compte | null => (c ? { id: c.id, email: c.email } : null);
 
 async function lireLesRoles(): Promise<readonly string[] | null> {
@@ -79,6 +90,7 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
   const [rolesDe, setRolesDe] = useState<string | null>(null);
   const [rolesIllisibles, setRolesIllisibles] = useState(false);
   const [enChargement, setEnChargement] = useState(supabase !== null);
+  const [motDePasseAChoisir, setMotDePasseAChoisir] = useState(motDePasseAChoisirDuLien);
   const vientDEntrer = useRef(false);
   const lecture = useRef(0);
   const relire = useRef<() => Promise<void>>(async () => {});
@@ -96,7 +108,10 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
       const actifs = defaut ? [defaut] : lus;
       if (actifs !== null) { setRoles(actifs); setRolesIllisibles(false); } else setRolesIllisibles(true);
       setRolesDe(c.id);
-      if (vientDEntrer.current && actifs !== null) { vientDEntrer.current = false; naviguer(arriveePour(actifs), { replace: true }); }
+      if (vientDEntrer.current && actifs !== null) {
+        vientDEntrer.current = false;
+        naviguer(motDePasseAChoisirDuLien ? PORTE : arriveePour(actifs), { replace: true });
+      }
     };
     void (async () => {
       // Un lien reçu par courriel : son code contre une session (il confirme l'adresse), avant de lire le compte.
@@ -104,7 +119,10 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
       codeAEchanger = null;
       if (code) {
         const r = await appelerLesComptes('echanger', { code });
-        if (r.ok && prendreLaSession(r.donnee)) vientDEntrer.current = true;
+        if (r.ok && prendreLaSession(r.donnee)) {
+          vientDEntrer.current = true;
+          if (code.startsWith('mot_de_passe.')) { motDePasseAChoisirDuLien = true; setMotDePasseAChoisir(true); }
+        }
       }
       // Une session gardée dont le renouvellement est refusé n'est plus une session.
       if (compteCourant()) await jetonValable();
@@ -129,7 +147,8 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
     const sans = async () => ({ erreur: L.sansBackend });
     if (!supabase) {
       return { compte: null, roles: [], rolesLus: true, rolesIllisibles: false, enChargement: false, seConnecter: sans, sInscrire: sans,
-        seDeconnecter: async () => {}, relireLesRoles: async () => {}, reinitialiserLeMotDePasse: sans, changerLeMotDePasse: sans };
+        seDeconnecter: async () => {}, relireLesRoles: async () => {}, reinitialiserLeMotDePasse: sans, changerLeMotDePasse: sans,
+        motDePasseAChoisir: false, motDePasseChoisi: () => {} };
     }
     return {
       compte, roles, rolesIllisibles, enChargement, rolesLus: compte === null || rolesDe === compte.id,
@@ -148,18 +167,20 @@ export function FournisseurDeSession({ children }: { children: ReactNode }) {
         prendreLaSession(r.donnee);
         return { erreur: null };
       },
-      seDeconnecter: () => sortir(),
+      seDeconnecter: () => { motDePasseAChoisirDuLien = false; setMotDePasseAChoisir(false); return sortir(); },
       relireLesRoles: () => relire.current(),
       reinitialiserLeMotDePasse: async (email) => {
-        const r = await appelerLesComptes('oublie', { email }, { chemin: MON_COMPTE });
+        const r = await appelerLesComptes('oublie', { email }, { chemin: PORTE });
         return { erreur: r.ok ? null : motif(r.code, L) };
       },
       changerLeMotDePasse: async (motDePasse) => {
         const r = await appelerLesComptes('changer', { motDePasse }, { jeton: await jetonValable() });
         return { erreur: r.ok ? null : motif(r.code, L) };
       },
+      motDePasseAChoisir,
+      motDePasseChoisi: () => { motDePasseAChoisirDuLien = false; setMotDePasseAChoisir(false); },
     };
-  }, [compte, roles, rolesDe, rolesIllisibles, enChargement]);
+  }, [compte, roles, rolesDe, rolesIllisibles, enChargement, motDePasseAChoisir]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

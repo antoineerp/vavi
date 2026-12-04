@@ -5,7 +5,7 @@
  *
  * CE QU'IL REMPLACE (interdit 9) : `supabase.auth`, dont la liste de comptes était celle de la console et de toutes les apps.
  */
-import { SCHEMA } from './env';
+import { SCHEMA, enApercu } from './env';
 
 export interface CompteDeLApp { readonly id: string; readonly email: string; readonly confirme: boolean }
 interface Gardee { readonly jeton: string; readonly rafraichir: string; readonly expire: number; readonly compte: CompteDeLApp }
@@ -39,7 +39,7 @@ if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { i
 const projet = (): string => (typeof window === 'undefined' ? '' : (window as { __PROJECT_ID__?: string }).__PROJECT_ID__ ?? '');
 const base = (): string => (typeof window === 'undefined' ? '' : (window as { __VAVI_API_URL__?: string }).__VAVI_API_URL__ ?? '');
 /** L'aperçu ou l'app en ligne : le lien d'un courriel ramène là où la personne s'est inscrite. */
-const ou = (): 'apercu' | 'en_ligne' => (typeof window !== 'undefined' && (/^apercu-/.test(window.location.hostname) || /^\/p\//.test(window.location.pathname)) ? 'apercu' : 'en_ligne');
+const ou = (): 'apercu' | 'en_ligne' => (enApercu() ? 'apercu' : 'en_ligne');
 
 export type Reponse = { readonly ok: true; readonly donnee: Record<string, unknown> } | { readonly ok: false; readonly code: string; readonly statut: number };
 

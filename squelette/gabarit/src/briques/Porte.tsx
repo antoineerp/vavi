@@ -1,11 +1,13 @@
 /**
- * La porte de l'app : entrer, créer un compte, recevoir un lien quand le mot de passe est oublié.
+ * La porte de l'app : entrer, créer un compte, recevoir un lien quand le mot de passe est oublié, et, entré par ce lien,
+ * choisir le nouveau mot de passe (`ChoisirLeMotDePasse`) avant d'aller plus loin.
  * Servie par le cadre à `/connexion`. Une personne déjà entrée est conduite à sa première page. « Créer un compte » ne
  * s'offre que si l'on en obtient un ici : un visiteur qui s'inscrit ou achète, un invité (Antoine, 30/11 : seuls le
  * propriétaire et son équipe ont un compte sur la plupart des sites ; l'administration est à `/manage`).
  */
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { useSession } from '../lib/session';
 import { arriveePour } from '../lib/navigation';
 import { libellesPour } from '../lib/libelles';
@@ -36,6 +38,7 @@ export function Porte() {
 
   if (s.enChargement || (s.compte && !s.rolesLus)) return <Patience />;
   if (s.compte) {
+    if (s.motDePasseAChoisir) return <ChoisirLeMotDePasse />;
     if (s.rolesIllisibles) return <RolesIllisibles relire={() => void s.relireLesRoles()} />;
     return <Navigate to={retourDemande() ?? arriveePour(s.roles)} replace />;
   }
@@ -98,6 +101,59 @@ export function Porte() {
             </button>
           </p>
         ) : null}
+      </form>
+    </div>
+  );
+}
+
+/**
+ * Entré par le lien « mot de passe oublié » : la session est ouverte, la personne choisit son mot de passe (saisi deux
+ * fois), puis va à sa première page. « Plus tard » y va sans rien changer.
+ */
+function ChoisirLeMotDePasse() {
+  const s = useSession();
+  const L = libellesPour(langueCourante());
+  const naviguer = useNavigate();
+  const [motDePasse, setMotDePasse] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  const continuer = () => { s.motDePasseChoisi(); naviguer(retourDemande() ?? arriveePour(s.roles), { replace: true }); };
+
+  async function enregistrer(ev: FormEvent) {
+    ev.preventDefault();
+    if (motDePasse !== confirmation) { setErreur(L.motsDePasseDifferents); return; }
+    setEnvoi(true);
+    setErreur(null);
+    const r = await s.changerLeMotDePasse(motDePasse);
+    setEnvoi(false);
+    if (r.erreur) { setErreur(r.erreur); return; }
+    toast.success(L.motDePasseChange);
+    continuer();
+  }
+
+  return (
+    <div data-cadre="porte" data-etape="choisir-le-mot-de-passe" className="mx-auto grid w-full max-w-md gap-8 px-6 py-16">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-semibold">{L.choisirVotreMotDePasse}</h1>
+        <p className="text-muted-foreground">{L.choisirVotreMotDePasseDetail}</p>
+      </div>
+      <form onSubmit={enregistrer} className="space-y-4 rounded-xl border border-border bg-card p-6" aria-label={L.choisirVotreMotDePasse}>
+        <p className="text-sm">{s.compte?.email}</p>
+        <div>
+          <label htmlFor="porte-nouveau-mot-de-passe" className="block text-sm">{L.nouveauMotDePasse}</label>
+          <Input id="porte-nouveau-mot-de-passe" type="password" required minLength={8} autoComplete="new-password" autoFocus
+            value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} className="mt-1" />
+        </div>
+        <div>
+          <label htmlFor="porte-confirmation" className="block text-sm">{L.confirmerLeMotDePasse}</label>
+          <Input id="porte-confirmation" type="password" required minLength={8} autoComplete="new-password"
+            value={confirmation} onChange={(e) => setConfirmation(e.target.value)} className="mt-1" />
+        </div>
+        {erreur ? <p role="alert" className="text-sm">{erreur}</p> : null}
+        <Button type="submit" disabled={envoi} className="w-full">{envoi ? L.unInstant : L.enregistrerLeMotDePasse}</Button>
+        <button type="button" className="w-full text-sm underline underline-offset-4" onClick={continuer}>{L.plusTard}</button>
       </form>
     </div>
   );

@@ -11,7 +11,8 @@ import { useLecture } from '../lib/donnees';
 import { langueCourante } from '../lib/langue';
 import { libellesPour } from '../lib/libelles';
 import { useSession } from '../lib/session';
-import { essayerEnTantQue, roleEssaye } from '../lib/supabase';
+import { essayerEnTantQue, roleChoisiParLaPersonne, roleEssaye } from '../lib/supabase';
+import { enApercu } from '../lib/env';
 import { Button } from '../ui/button';
 import { arriveePour } from '../lib/navigation';
 import { AccesRefuse, Patience, SansRole } from './etats';
@@ -46,6 +47,9 @@ export function EssaiDeRole() {
 /**
  * Le bandeau du rôle sous lequel l'onglet voit l'app, en haut de chaque page, monté par le cadre : le rôle, et un geste
  * vers chacun des autres que le compte porte. Un compte de plusieurs rôles entre sous un seul (`roleParDefaut`).
+ * Dans l'aperçu, toujours (le concepteur essaie son app). EN LIGNE, seulement quand la personne a choisi elle-même un
+ * rôle dans « Mon compte », pour pouvoir en revenir. Ce qu'il remplace (interdit 9) : le bandeau sur l'app publiée dès
+ * l'entrée du propriétaire (Antoine, 04/12 : « je vois mon rôle tout en haut, cela ne devrait pas s'afficher »).
  */
 export function BandeauDEssai() {
   const L = libellesPour(langueCourante());
@@ -53,7 +57,7 @@ export function BandeauDEssai() {
   const ici = useLocation().pathname;
   const miens = useLecture('membres', { egal: { compte_id: compte?.id ?? '' } }, Boolean(compte));
   const essaye = roleEssaye();
-  if (!essaye || !compte) return null;
+  if (!essaye || !compte || !(enApercu() || roleChoisiParLaPersonne())) return null;
   const autres = miens.forme === 'donnee' ? [...new Set(miens.donnee.lignes.map((m) => m.role))].filter((r) => r !== essaye).sort() : [];
   return (
     <div role="status" data-cadre="essai-en-cours" className="flex flex-wrap items-center justify-center gap-3 border-b border-bordure bg-surface px-4 py-2 text-sm">
@@ -78,7 +82,7 @@ export function EcranDUnAutreRole({ acces }: { readonly acces: Acces }) {
   const miens = useLecture('membres', { egal: { compte_id: compte?.id ?? '' } }, Boolean(compte));
   const essaye = roleEssaye();
   const autre = miens.forme === 'donnee' ? unAutreRoleQuiOuvre(acces, miens.donnee.lignes.map((m) => m.role), essaye) : null;
-  useEffect(() => { if (essaye && autre) essayerEnTantQue(autre); }, [essaye, autre]);
+  useEffect(() => { if (essaye && autre) essayerEnTantQue(autre, 'le-cadre'); }, [essaye, autre]);
   if (essaye && compte && miens.forme === 'attente') return <Patience />;
   if (essaye && autre) return <Patience />;
   const suite = apresUnEcranFerme(ici, roles, arriveePour(roles));
