@@ -85,8 +85,8 @@ const LIGNES: Record<Nature, { fr: [string, string]; en: [string, string] }> = {
     en: ['Confirm your address', 'To confirm your address and open your account on {app}, follow this link (valid for 48 hours):'] },
   entrer: { fr: ['Votre lien de connexion', 'Pour vous connecter à {app}, suivez ce lien (valable une heure) :'],
     en: ['Your sign-in link', 'To sign in to {app}, follow this link (valid for one hour):'] },
-  mot_de_passe: { fr: ['Choisir un nouveau mot de passe', 'Pour choisir un nouveau mot de passe sur {app}, suivez ce lien (valable une heure), puis changez-le dans « Mon compte » :'],
-    en: ['Choose a new password', 'To choose a new password on {app}, follow this link (valid for one hour), then change it under “My account”:'] },
+  mot_de_passe: { fr: ['Choisir un nouveau mot de passe', 'Pour choisir un nouveau mot de passe sur {app}, suivez ce lien (valable une heure) :'],
+    en: ['Choose a new password', 'To choose a new password on {app}, follow this link (valid for one hour):'] },
 };
 
 /** Un code de cette nature part à l'adresse du compte, avec le lien de retour dans l'app (`#vavi=<code>`). */

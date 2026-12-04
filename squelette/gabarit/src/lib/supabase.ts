@@ -26,6 +26,14 @@ const lireLeStockage = (): string | null => {
   try { return typeof window === 'undefined' ? null : window.sessionStorage.getItem(CLE_DE_L_ESSAI); } catch { return null; }
 };
 let choix: string | null = lireLeStockage();
+/**
+ * Le choix vient-il de la personne (« Essayer en tant que ») ? Le rôle d'entrée (`roleParDefaut`) et le passage
+ * automatique vers le rôle qui ouvre un écran (`EcranDUnAutreRole`) ne le sont pas : en ligne, ils ne s'affichent pas.
+ */
+const CLE_DU_CHOIX_FAIT = `${CLE_DE_L_ESSAI}-choisi`;
+let choisiParLaPersonne: boolean = (() => {
+  try { return typeof window !== 'undefined' && window.sessionStorage.getItem(CLE_DU_CHOIX_FAIT) === 'oui'; } catch { return false; }
+})();
 let generation = 0;
 const abonnes = new Set<() => void>();
 const garder = (c: string): void => {
@@ -38,6 +46,9 @@ export function roleEssaye(): string | null {
   return choix === TOUS ? null : choix;
 }
 
+/** Le rôle essayé a-t-il été choisi par la personne elle-même (et non posé à l'entrée ou en suivant un écran) ? */
+export const roleChoisiParLaPersonne = (): boolean => choisiParLaPersonne && roleEssaye() !== null;
+
 /** Le nombre de changements de rôle de l'onglet : la coquille (`App.tsx`) remonte l'app à chacun, lue à neuf. */
 export const generationDeLEssai = (): number => generation;
 
@@ -45,11 +56,14 @@ export const generationDeLEssai = (): number => generation;
 export function surLEssai(f: () => void): () => void { abonnes.add(f); return () => { abonnes.delete(f); }; }
 
 /**
- * Essayer l'app en tant que ce rôle (`null` : tous les rôles du compte). Sans recharger la page : l'app est remontée et
+ * Essayer l'app en tant que ce rôle (`null` : tous les rôles du compte), choisi par la personne ou suivi par le cadre
+ * (`EcranDUnAutreRole`). Sans recharger la page : l'app est remontée et
  * relue sous ce rôle (les lectures vidées, `donnees.tsx`), la session gardée.
  */
-export function essayerEnTantQue(role: string | null): void {
+export function essayerEnTantQue(role: string | null, par: 'la-personne' | 'le-cadre' = 'la-personne'): void {
   garder(role ?? TOUS);
+  choisiParLaPersonne = par === 'la-personne';
+  try { window.sessionStorage.setItem(CLE_DU_CHOIX_FAIT, choisiParLaPersonne ? 'oui' : 'non'); } catch { /* en mémoire seulement */ }
   generation += 1;
   for (const f of abonnes) f();
 }

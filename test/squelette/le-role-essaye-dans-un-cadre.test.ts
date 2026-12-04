@@ -14,7 +14,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const MODULE = '@/squelette/gabarit/src/lib/supabase';
 interface LeModule {
   roleEssaye(): string | null;
-  essayerEnTantQue(role: string | null): void;
+  essayerEnTantQue(role: string | null, par?: 'la-personne' | 'le-cadre'): void;
+  roleChoisiParLaPersonne(): boolean;
   roleParDefaut(roles: readonly string[], declares: readonly { readonly nom: string; readonly obtenu: string }[]): string | null;
   surLEssai(f: () => void): () => void;
   generationDeLEssai(): number;
@@ -67,10 +68,37 @@ describe('le rôle essayé, dans un onglet', () => {
   it('le choix est copié dans le stockage de l’onglet, et relu au chargement suivant', async () => {
     const { m, recharger, garde } = await dansUnCadre('permis');
     m.essayerEnTantQue('client');
-    expect([...garde.values()]).toEqual(['client']);
+    expect([...garde.values()]).toEqual(['client', 'oui']);
     expect(recharger).not.toHaveBeenCalled();
     vi.resetModules();
     const relu = await charger();
     expect(relu.roleEssaye()).toBe('client');
+  });
+});
+
+/**
+ * INCIDENT 04/12 (Antoine, « Direction commerciale » publiée) : le propriétaire, qui porte tous les rôles, entrait sous
+ * le sien et voyait sur l'app EN LIGNE le bandeau « Vous voyez l'app en tant que Dirigeant… Essayer l'app en tant que ».
+ * Désormais, en ligne, le bandeau ne paraît que pour un rôle que la personne a choisi elle-même (« Mon compte ») ; le
+ * rôle d'entrée et le passage automatique vers le rôle qui ouvre un écran ne comptent pas. Rouge sur le code d'avant
+ * (`roleChoisiParLaPersonne` n'existait pas : le bandeau suivait le seul rôle essayé).
+ */
+describe('le bandeau du rôle, en ligne', () => {
+  it('le rôle d’entrée et le rôle suivi par le cadre ne sont pas un choix de la personne', async () => {
+    const { m } = await dansUnCadre('permis');
+    expect(m.roleParDefaut(['client', 'gestionnaire'], ROLES)).toBe('gestionnaire');
+    expect(m.roleChoisiParLaPersonne()).toBe(false);
+    m.essayerEnTantQue('client', 'le-cadre');
+    expect(m.roleChoisiParLaPersonne()).toBe(false);
+  });
+
+  it('un rôle choisi par la personne l’est, et se relit au chargement suivant ; « tous mes rôles » n’en est pas un', async () => {
+    const { m } = await dansUnCadre('permis');
+    m.essayerEnTantQue('client');
+    expect(m.roleChoisiParLaPersonne()).toBe(true);
+    vi.resetModules();
+    expect((await charger()).roleChoisiParLaPersonne()).toBe(true);
+    m.essayerEnTantQue(null);
+    expect(m.roleChoisiParLaPersonne()).toBe(false);
   });
 });
