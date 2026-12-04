@@ -1,6 +1,6 @@
 /** La connexion par courriel : un code à taper (01/12), les anciens liens encore lus, et les échecs du retour dits. */
 import { describe, expect, it } from 'vitest';
-import { LE_COURRIEL_DU_CODE, L_OBJET_DU_COURRIEL, lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lErreurDuRetour, MODELE_DU_CODE } from '@/app/_partage/le-lien-de-connexion';
+import { LE_COURRIEL_DU_CODE, L_OBJET_DU_COURRIEL, lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lEchecDeLEnvoi, lErreurDuRetour, MODELE_DU_CODE } from '@/app/_partage/le-lien-de-connexion';
 
 describe('le lien de connexion (envoyé avant le 01/12)', () => {
   it('lit l’empreinte posée par le modèle, seule ou parmi d’autres paramètres', () => {
@@ -40,5 +40,19 @@ describe('le retour de Google', () => {
   it('retire le retour de l’adresse et garde la demande de Claude', () => {
     expect(lAdresseSansLeRetour('https://www.vavi.dev/oauth/autoriser?client_id=x&state=s&code=abc')).toBe('/oauth/autoriser?client_id=x&state=s');
     expect(lAdresseSansLeRetour('https://www.vavi.dev/connexion?suite=%2Fprojets#error=a&error_description=b')).toBe('/connexion?suite=%2Fprojets');
+  });
+});
+
+describe('l’échec de l’envoi du code', () => {
+  it('dit en clair une panne d’envoi et ouvre Google, au lieu du message brut de Supabase', () => {
+    const panne = { code: 'unexpected_failure', status: 500, message: 'Error sending magic link email' };
+    expect(lEchecDeLEnvoi(panne, 'fr')).toMatch(/en panne chez vavi.*Google/);
+    expect(lEchecDeLEnvoi(panne, 'en')).toMatch(/down at vavi.*Google/);
+    expect(lEchecDeLEnvoi(panne, 'fr')).not.toContain('magic link');
+  });
+  it('distingue trop de demandes et adresse refusée', () => {
+    expect(lEchecDeLEnvoi({ code: 'over_email_send_rate_limit', status: 429, message: 'x' }, 'fr')).toMatch(/Attendez une minute/);
+    expect(lEchecDeLEnvoi({ code: 'email_address_invalid', status: 400, message: 'x' }, 'fr')).toMatch(/adresse e-mail est refusée/);
+    expect(lEchecDeLEnvoi({ status: 400, message: 'autre chose' }, 'fr')).toBe('autre chose');
   });
 });
