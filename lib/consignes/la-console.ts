@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -35,6 +35,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   regles: { fr: 'Règles', en: 'Rules', sert: 'the business rules the database holds on rows' },
   confidentialite: { fr: 'Confidentialité', en: 'Privacy', sert: 'the record of processing (GDPR) derived from app.json' },
   connecteurs: { fr: 'Connecteurs', en: 'Connectors', sert: 'software the app and its agents call by name: one with a key (n8n, Algolia, Cloudinary, Cal.com, Supabase, or any API or MCP server: the form « N’importe quel logiciel avec une clé », first under « Brancher un logiciel »; `how_to: "key_connector"` gives a link that fills it in except the key), or an account connected by OAuth (Gmail, Google Calendar, Google Sheets) through the OAuth client of the owner, pasted here; how many users of the app connected their own account' },
+  comptes: { fr: 'Services extérieurs', en: 'Outside services', sert: 'the accounts the app needs at other services, read from app.json and from what its code calls (AI: Anthropic; e-mails: Brevo, Mailjet, Resend or SendGrid; SMS and phone: Twilio; Stripe; plugged-in software): for each, what uses it, the link to create the account, where to find the key, the form to paste it, and an immediate read-only TRY of the key (accepted, refused, or the step left at the service: sender address not verified, number not in the account). vavi creates no account for the person: send them here, never ask for a key in the conversation' },
   secrets: { fr: 'Clés secrètes', en: 'Secret keys', sert: 'secret keys of the app (ANTHROPIC_API_KEY for AI, email or SMS provider keys), never shown again' },
 };
 
