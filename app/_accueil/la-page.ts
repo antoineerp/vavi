@@ -262,7 +262,7 @@ body::before{background:var(--nuit)}
     <li>PostgreSQL, accès par ligne</li>
     <li>Paiements Stripe</li>
     <li>Code et données exportables</li>
-    <li>Démo de 52 s, sous-titrée</li>
+    <li>Démo d’une minute, sous-titrée</li>
   </ul>
 </div>
 __SITES__

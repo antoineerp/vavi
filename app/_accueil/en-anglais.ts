@@ -23,7 +23,7 @@ export const EN: Readonly<Record<string, string>> = {
   "PostgreSQL, accès par ligne": "PostgreSQL, row-level access",
   "Paiements Stripe": "Stripe payments",
   "Code et données exportables": "Exportable code and data",
-  "Démo de 52 s, sous-titrée": "52 s demo, subtitled",
+  "Démo d’une minute, sous-titrée": "One-minute demo, subtitled",
   "Freelances et agences": "Freelancers and agencies",
   "Livrez à vos clients ce que Claude a construit": "Deliver to your clients what Claude built",
   "Claude écrit très bien le site, la réservation ou l'espace client. Ce qu'il n'a pas, c'est un serveur qui garde tout cela en marche une fois la conversation fermée. C'est ce que vavi ajoute.": "Claude writes the site, the booking system or the client area very well. What it does not have is a server that keeps it all running once the conversation is closed. That is what vavi adds.",
