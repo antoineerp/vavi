@@ -135,7 +135,7 @@ export function InscriptionALaLettre({ formKey = 'lettre', titre, chapeau, bouto
     if (!pourquoi) void envoyer({ formKey, donnees: { courriel } });
   };
   return (
-    <section data-piece="inscription-a-la-lettre" className={cn('my-14 rounded-lg bg-secondary px-6 py-10 md:my-20 md:px-12 md:py-14', className)}>
+    <section data-piece="inscription-a-la-lettre" className={cn('my-14 rounded-lg border border-border/60 fondu px-6 py-10 md:my-20 md:px-12 md:py-14', className)}>
       <div className="mx-auto grid max-w-5xl items-center gap-8 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-3">
           <h2 className="titre-section">{titre}</h2>
