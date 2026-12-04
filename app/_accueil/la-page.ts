@@ -348,7 +348,7 @@ __SITES__
     <p class="chapeau">Construire est gratuit, dans votre abonnement Claude : aucun crédit d'IA à acheter. Vous payez vavi pour mettre en ligne.</p>
     __BANDEAU_PROMO__
     <div class="offres">
-      <div class="offre"><h3>Essai</h3><p class="prix">0 € <small>aperçu seulement</small></p><ul><li>1 projet</li><li>Paiements en mode test</li><li>Rien n'est publié</li></ul></div>
+      <div class="offre"><h3>Essai</h3><p class="prix">0 € <small>sans carte bancaire</small></p><ul><li>Vos projets en aperçu</li><li>Aperçu à montrer par un lien</li><li>Export du code, des données et des fichiers</li><li>Rien n'est mis en ligne</li></ul></div>
       <div class="offre"><h3>Site</h3><p class="prix">__PRIX_SITE__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>1 site publié</li><li>Votre nom de domaine (bientôt)</li><li>Export du code et des données</li></ul></div>
       <div class="offre vedette"><h3>Boutique ou app</h3><p class="prix">__PRIX_BOUTIQUE__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>Paiement Stripe, TVA, factures</li><li>Comptes clients et rôles</li><li>Agents IA de votre app</li></ul></div>
       <div class="offre"><h3>Pro</h3><p class="prix">__PRIX_PRO__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>5 projets</li><li>Tout de Boutique ou app</li></ul></div>
