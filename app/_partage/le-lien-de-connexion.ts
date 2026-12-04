@@ -43,6 +43,25 @@ export function lAdresseSansLeRetour(adresse: string): string {
   return u.pathname + u.search + u.hash;
 }
 
+/**
+ * PURE — ce que la personne lit quand l'envoi du code échoue (04/12 : Supabase répondait « Error sending magic link
+ * email », en anglais, sans dire quoi faire, et la personne restait dehors). Le code d'erreur de Supabase décide :
+ * trop de demandes, adresse refusée, ou envoi en panne chez vavi, où Google reste la porte ouverte.
+ */
+export function lEchecDeLEnvoi(erreur: { code?: string; status?: number; message: string }, langue: 'fr' | 'en'): string {
+  const fr = langue === 'fr';
+  if (erreur.code === 'over_email_send_rate_limit' || erreur.code === 'over_request_rate_limit' || erreur.status === 429)
+    return fr ? 'Trop de codes demandés d’un coup. Attendez une minute, puis réessayez, ou continuez avec Google.'
+      : 'Too many codes asked at once. Wait a minute and try again, or continue with Google.';
+  if (erreur.code === 'email_address_invalid' || erreur.code === 'validation_failed')
+    return fr ? 'Cette adresse e-mail est refusée. Vérifiez-la, ou continuez avec Google.'
+      : 'This e-mail address is refused. Check it, or continue with Google.';
+  if (erreur.status !== undefined && erreur.status >= 500)
+    return fr ? 'Le courriel n’a pas pu partir : l’envoi est en panne chez vavi, pas chez vous. Continuez avec Google, ou réessayez plus tard.'
+      : 'The e-mail could not be sent: sending is down at vavi, not on your side. Continue with Google, or try again later.';
+  return erreur.message;
+}
+
 /** Le logo de vavi en PNG (les messageries ne montrent pas le SVG), servi par la console (`public/courriel`). */
 export const LOGO_DU_COURRIEL = 'https://www.vavi.dev/courriel/logo-vavi.png';
 

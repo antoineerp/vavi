@@ -10,7 +10,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { clientDuNavigateur } from '@/lib/supabase/navigateur';
-import { lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lErreurDuRetour } from './le-lien-de-connexion';
+import { lAdresseSansLeRetour, lEchecDeLEnvoi, leCodeSaisi, leJetonDuLien, lErreurDuRetour } from './le-lien-de-connexion';
 import { lAdresseDansLeNavigateur, leNavigateurIntegre, type NavigateurIntegre } from './le-navigateur-integre';
 
 export interface Session { readonly jeton: string; readonly courriel: string }
@@ -85,7 +85,7 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
         return;
       }
       void clientDuNavigateur().auth.signInWithOtp({ email: courriel, options: { emailRedirectTo: window.location.origin + lAdresseSansLeRetour(window.location.href) } })
-        .then(({ error }) => { if (error) setMessage(error.message); else { setEnvoye(true); setMessage(null); } });
+        .then(({ error }) => { if (error) setMessage(lEchecDeLEnvoi(error, langue)); else { setEnvoye(true); setMessage(null); } });
     }}>
       {integre ? (
         <div role="note" className="integre">
