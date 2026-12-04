@@ -160,3 +160,32 @@ export function completerLeModele(
   if (!acces.ok) return acces;
   return { ok: true, valeur: { baseUrl: place(modele.baseUrl).replace(/\/+$/, ''), acces: acces.valeur, cle: modele.cle ? place(modele.cle) : cle } };
 }
+
+/**
+ * LE CONNECTEUR À CLÉ PRÉPARÉ PAR CLAUDE (03/12 : Antoine ne trouvait pas « n'importe quelle API » dans l'écran). Claude
+ * donne un lien vers l'écran Connecteurs où tout est rempli SAUF la clé : la personne la colle là, jamais dans la
+ * conversation. Ce qu'il remplace : un pas à pas en mots, qui nommait un bouton que l'écran n'avait pas. PURES.
+ */
+export interface ConnecteurPrepare { readonly nom: string; readonly libelle: string; readonly adresse: string; readonly forme: FormeDAcces; readonly entete: string }
+
+const PARAMETRES = { nom: 'cle_nom', libelle: 'cle_libelle', adresse: 'cle_adresse', forme: 'cle_forme', entete: 'cle_entete' } as const;
+
+/** Les champs pré-remplis lus de l'adresse de l'écran ; ce qui est mal formé est laissé vide, jamais refusé. */
+export function leConnecteurPrepare(q: Readonly<Record<string, string | string[] | undefined>>): ConnecteurPrepare {
+  const lu = (k: keyof typeof PARAMETRES, max: number): string => { const v = q[PARAMETRES[k]]; return (typeof v === 'string' ? v : '').trim().slice(0, max); };
+  const nom = lu('nom', 41).toLowerCase();
+  const adresse = lu('adresse', 2000);
+  const forme = lu('forme', 40) as FormeDAcces;
+  return {
+    nom: /^[a-z][a-z0-9_]{1,40}$/.test(nom) ? nom : '', libelle: lu('libelle', 120),
+    adresse: /^https:\/\/\S+$/i.test(adresse) ? adresse : '', forme: FORMES_D_ACCES.includes(forme) ? forme : 'bearer',
+    entete: /^[A-Za-z0-9-]{1,80}$/.test(lu('entete', 80)) ? lu('entete', 80) : '',
+  };
+}
+
+/** L'adresse de l'écran Connecteurs d'un projet, le connecteur à clé pré-rempli (la clé jamais). */
+export function lienDUnConnecteurACle(plateforme: string, projet: string, c: Partial<ConnecteurPrepare> & { nom: string; adresse: string }): string {
+  const p = new URLSearchParams();
+  for (const k of Object.keys(PARAMETRES) as (keyof typeof PARAMETRES)[]) { const v = c[k]; if (v) p.set(PARAMETRES[k], v); }
+  return `${plateforme}/projets/${projet}/connecteurs?${p.toString()}#autre`;
+}
