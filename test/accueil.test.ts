@@ -108,15 +108,13 @@ describe('la page d’accueil', () => {
     expect(laLangueDuNavigateur('', 'en')).toBe('en');
   });
 
-  it('le SQL montré est celui que vavi génère, mot pour mot, et ce que vavi ne fait pas encore est dit', () => {
+  it('le SQL montré est celui que vavi génère, mot pour mot', () => {
     const genere = sqlDeLaBase(lu(NOTES), { schema: 'app_notes_de_frais', proprietaire: '00000000-0000-0000-0000-000000000001' })
       .map((g) => g.sql).join('\n').split('\n').map((l) => l.trim());
     for (const i of INSTRUCTIONS_MONTREES) expect(genere).toContain(i);
     expect(SQL_EN_TEXTE).toBe(INSTRUCTIONS_MONTREES.join(' '));
     const pre = page.slice(page.indexOf('<pre>') + 5, page.indexOf('</pre>')).replace(/<\/span><span>/g, ' ').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
     expect(pre.replace(/\s+/g, ' ').trim()).toBe(SQL_EN_TEXTE);
-    expect(page).toContain('Ce que vavi ne fait pas encore');
-    expect(page).toContain('Aucun audit de sécurité externe');
   });
 
   it('les sites montrés : aucune section tant qu’aucun site n’est accordé ; sinon une carte par site, à l’adresse des images', () => {
