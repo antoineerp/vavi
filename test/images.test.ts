@@ -136,3 +136,35 @@ describe('la reprise des images d’un site (Antoine, 26/11 : sous la déclarati
     expect(r.dits[2]).toMatch(/gate/);
   });
 });
+
+describe('04/12 — les vidéos d’une app', () => {
+  it('se reconnaissent à leurs octets : MP4 et WebM, jamais un .mov ni autre chose', async () => {
+    const { leFormatDUneVideo, estUnMov } = await import('@/lib/images/la-video');
+    const tete = (marque: string) => Uint8Array.from([0, 0, 0, 24, ...[...`ftyp${marque}`].map((x) => x.charCodeAt(0)), 0, 0, 0, 0, 1, 2, 3, 4]);
+    expect(leFormatDUneVideo(tete('isom'))).toEqual({ type: 'video/mp4', extension: 'mp4' });
+    expect(leFormatDUneVideo(Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2]))).toEqual({ type: 'video/webm', extension: 'webm' });
+    expect(leFormatDUneVideo(tete('qt  '))).toBeNull();
+    expect(estUnMov(tete('qt  '))).toBe(true);
+    expect(leFormatDUneVideo(Uint8Array.from([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBeNull();
+  });
+  it('se servent par morceaux bornés', async () => {
+    const { leMorceauDemande, MORCEAU_MAX } = await import('@/lib/images/la-video');
+    expect(leMorceauDemande('bytes=0-1', 100)).toEqual({ debut: 0, fin: 1 });
+    expect(leMorceauDemande('bytes=0-', 10 * MORCEAU_MAX)).toEqual({ debut: 0, fin: MORCEAU_MAX - 1 });
+    expect(leMorceauDemande('bytes=-10', 100)).toEqual({ debut: 90, fin: 99 });
+    expect(leMorceauDemande('bytes=200-', 100)).toBe('hors');
+    expect(leMorceauDemande(null, 100)).toBeNull();
+  });
+  it('se déclarent sans fichier, gardent le leur quand on les redéclare, et le perdent seulement quand on le retire', async () => {
+    const { avecLesVideosDeclarees, avecLeFichierDeLaVideo, lireLesVideos } = await import('@/lib/images/la-video');
+    const a = avecLesVideosDeclarees(undefined, [{ nom: 'ouverture', alt: 'Le vélo', affiche: 'velo' }], new Set(['velo']));
+    expect(lireLesVideos(a.texte)).toEqual({ ouverture: { alt: 'Le vélo', affiche: 'velo' } });
+    const b = avecLeFichierDeLaVideo(a.texte, 'ouverture', { source: 'https://vavi.test/videos/p/x.mp4', type: 'video/mp4' });
+    const c = avecLesVideosDeclarees(b.ok ? b.texte : '', [{ nom: 'ouverture', alt: 'Le vélo plié', affiche: 'inconnue' }], new Set(['velo']));
+    expect(lireLesVideos(c.texte).ouverture).toEqual({ alt: 'Le vélo plié', source: 'https://vavi.test/videos/p/x.mp4', type: 'video/mp4' });
+    expect(c.dits[0]).toMatch(/poster « inconnue » is not a photo/);
+    const d = avecLeFichierDeLaVideo(c.texte, 'ouverture', null);
+    expect(d.ok && lireLesVideos(d.texte).ouverture).toEqual({ alt: 'Le vélo plié' });
+    expect(avecLeFichierDeLaVideo(c.texte, 'autre', null).ok).toBe(false);
+  });
+});

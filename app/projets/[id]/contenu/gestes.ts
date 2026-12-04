@@ -11,7 +11,9 @@ import { changerDeDirection, changerLApparence, changerLeLogo, changerLeReferenc
 import { CHEMIN_DES_IMAGES, lireLesImages } from '@/lib/images/la-banque';
 import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
 import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
-import { changerLaPhotoFournie } from '@/lib/contenus/le-contenu';
+import { changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLesTraductions } from '@/lib/contenus/le-contenu';
+import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
+import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo } from '@/lib/images/la-video';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { clientDeService } from '@/lib/supabase/service';
@@ -110,6 +112,61 @@ export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})`);
   retour(id, r, 'photo', 'gerer');
+}
+
+/**
+ * « Vidéos » : la personne dépose le fichier d'une vidéo que Claude a déclarée (MP4 ou WebM, 60 Mo au plus), reconnu à ses
+ * octets, gardé au magasin sous son empreinte ; l'aperçu est rebâti (Antoine, 04/12).
+ */
+export async function fournirUneVideo(id: string, nom: string, f: FormData) {
+  if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
+  const echec = (detail: string): never => retour(id, { change: false, pourquoi: 'mal_forme', detail }, 'video', 'gerer');
+  const envoye = f.get('video');
+  if (!(envoye instanceof File) || envoye.size === 0) echec('choisissez une vidéo');
+  const video = envoye as File;
+  if (video.size > TAILLE_MAX_D_UNE_VIDEO) echec(`la vidéo dépasse ${TAILLE_MAX_D_UNE_VIDEO / 1024 / 1024} Mo : exportez-la plus courte ou moins lourde`);
+  const octets = new Uint8Array(await video.arrayBuffer());
+  const format = leFormatDUneVideo(octets);
+  if (!format) echec(estUnMov(octets) ? 'un fichier .mov ne se lit que sur Safari : exportez-la en MP4 (sur iPhone, « Plus compatible » dans Réglages › Appareil photo › Formats)' : 'la vidéo doit être un MP4 ou un WebM');
+  const d = await lesDependances(id, true);
+  const p = await d.projets.lire(d.compte, id);
+  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'video', 'gerer');
+  const magasin = magasinS3();
+  if (!magasin.lu) retour(id, { change: false, pourquoi: 'panne', detail: 'le magasin des fichiers n’est pas configuré' }, 'video', 'gerer');
+  const fichier = leFichierDeLaVideo(octets, format!);
+  const garde = await (magasin as Extract<typeof magasin, { lu: true }>).magasin.poser(laCleDeLaVideo(id, fichier), Buffer.from(octets), { type: format!.type, cache: 'public, max-age=31536000, immutable' }).then(() => true, () => false);
+  if (!garde) retour(id, { change: false, pourquoi: 'panne', detail: 'la vidéo n’a pas pu être gardée' }, 'video', 'gerer');
+  const r = await changerLeFichierDeLaVideo(d, id, nom, { source: `${adresseDeLaPlateforme()}/videos/${id}/${fichier}`, type: format!.type });
+  if (r.change) console.log(`[contenu] ${id.slice(0, 8)} vidéo ${nom} déposée, ${Math.round(octets.length / 1024)} Ko (version ${r.version}, aperçu ${r.apercu})`);
+  retour(id, r, 'video', 'gerer');
+}
+
+/** « Retirer la vidéo » : son fichier n'est plus montré, sa photo d'attente revient ; l'aperçu est rebâti. */
+export async function retirerUneVideo(id: string, nom: string) {
+  if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
+  const r = await changerLeFichierDeLaVideo(await lesDependances(id, true), id, nom, null);
+  retour(id, r, 'video_retiree', 'gerer');
+}
+
+/**
+ * « Textes dans chaque langue » : les textes d'un fichier réécrits par la personne (champs `t:<début>-<fin>`, avec ce qu'ils
+ * disaient dans `o:<début>-<fin>`), relus à leur place, en une version ; l'aperçu est rebâti (Antoine, 04/12).
+ */
+export async function enregistrerLesTraductions(id: string, fichier: string, f: FormData) {
+  if (!ID.test(id) || !/^src\/[A-Za-z0-9_./-]{1,200}\.tsx?$/.test(fichier) || fichier.includes('..')) redirect('/projets');
+  const reecrits = [...f.keys()].filter((k) => /^t:\d+-\d+$/.test(k)).slice(0, 2000).map((k) => {
+    const [debut, fin] = k.slice(2).split('-').map(Number);
+    return { debut: debut!, fin: fin!, texte: String(f.get(`o:${k.slice(2)}`) ?? ''), apres: String(f.get(k) ?? '') };
+  }).filter((x) => x.apres !== x.texte);
+  const d = await lesDependances(id, true);
+  if (!reecrits.length) retour(id, { change: true, version: 0, apercu: 'rien_change' }, 'traductions', 'gerer');
+  const lus = await d.projets.fichiers(d.compte, id);
+  const m = lus.lu ? leManifesteStocke(lus.valeur.get('app.json')) : null;
+  if (!m?.lu) retour(id, { change: false, pourquoi: 'panne' }, 'traductions', 'gerer');
+  const langues = [m!.lu ? m!.manifeste.langues.principale : '', ...(m!.lu ? m!.manifeste.langues.autres : [])];
+  const r = await changerLesTraductions(d, id, fichier, langues, reecrits);
+  if (r.change) console.log(`[contenu] ${id.slice(0, 8)} ${reecrits.length} texte(s) de ${fichier} réécrit(s) (version ${r.version}, aperçu ${r.apercu})`);
+  retour(id, r, 'traductions', 'gerer');
 }
 
 /**

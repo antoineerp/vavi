@@ -11,7 +11,9 @@ import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { Apparence } from './l-apparence';
 import { Directions } from './les-directions';
 import { leProjet } from '../le-projet';
-import { chercherDesPhotos, choisirUnePhoto, fournirUnePhoto, rendreLaPhotoALaBanque } from '../contenu/gestes';
+import { chercherDesPhotos, choisirUnePhoto, enregistrerLesTraductions, fournirUnePhoto, fournirUneVideo, rendreLaPhotoALaBanque, retirerUneVideo } from '../contenu/gestes';
+import { lesTraductions } from '@/lib/contenus/les-traductions';
+import { CHEMIN_DES_VIDEOS, TAILLE_MAX_D_UNE_VIDEO, lireLesVideos } from '@/lib/images/la-video';
 import { inviterUnClient, retirerUnInvite } from './gestes';
 import { DROITS_D_UN_INVITE, INVITES_PAR_PROJET, lesInvites, type DroitDUnInvite } from '@/lib/projets/les-invites';
 
@@ -23,6 +25,8 @@ const DROITS: Record<'fr' | 'en', Record<DroitDUnInvite, string>> = {
 
 export const dynamic = 'force-dynamic';
 
+const MO = TAILLE_MAX_D_UNE_VIDEO / 1024 / 1024;
+
 const MOTS = {
   fr: { titre: 'Gérer le contenu', images: 'Images',
     imagesExplication: 'Les photos que montrent vos pages. Remplacez-en une par une autre de la banque, ou par la vôtre ; l’aperçu est rebâti.',
@@ -31,9 +35,12 @@ const MOTS = {
     banque: 'Image de la banque', par: 'Photo :', remplacer: 'Remplacer…', sujet: 'Ce que la photo doit montrer (en anglais, c’est plus précis)',
     choisir: 'Choisissez la nouvelle photo', alt: 'Ce que la photo montre (lu par les lecteurs d’écran et les moteurs)', utiliser: 'Utiliser cette photo',
     rien: 'La banque n’a rien trouvé : essayez un ou deux mots plus concrets.', panneBanque: 'La banque de photos n’a pas répondu ; réessayez.',
-    fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
+    fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.', video: 'Vidéo enregistrée.', video_retiree: 'Vidéo retirée : sa photo d’attente revient.', traductions: 'Textes enregistrés.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
     votre: 'Votre photo', fournir: 'Ou mettez la vôtre (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)', mettre: 'Mettre ma photo',
     altFournie: 'Ce que montre votre photo', revenir: 'Revenir à la photo de la banque',
+    videos: 'Vidéos', videosExplication: `Les vidéos que vos pages montrent. Déposez le fichier de chacune (MP4 ou WebM, ${MO} Mo au plus) ; tant qu’il manque, sa photo d’attente se montre à sa place.`,
+    traductions: 'Textes dans chaque langue', traductionsExplication: 'Votre site parle plusieurs langues : chaque texte et sa traduction, rangés par page. Corrigez ce que vous voulez, puis enregistrez ; l’aperçu est rebâti. Un texte vide reste comme il était : demandez à Claude d’ajouter une langue ou un texte.', manque: 'pas encore traduit : demandez à Claude', enregistrerTextes: 'Enregistrer les textes de cette page',
+    sansFichier: 'En attente de votre fichier', deposer: 'Déposer la vidéo', remplacerVideo: 'Remplacer la vidéo', retirerVideo: 'Retirer la vidéo', choisirVideo: 'Fichier MP4 ou WebM (un .mov d’iPhone : exportez-le d’abord en MP4)', reprise: 'Reprise de',
     erreurs: { chantier_ouvert: 'Claude travaille sur ce projet : réessayez quand il a fini.', conflit: 'Le projet a changé entre-temps : rechargez la page.', panne: 'vavi n’a pas répondu ; réessayez.', mal_forme: 'À corriger :' } as Record<string, string> },
   en: { titre: 'Manage content', images: 'Images',
     imagesExplication: 'The photos your pages show. Replace one with another bank photo, or with your own; the preview is rebuilt.',
@@ -42,9 +49,12 @@ const MOTS = {
     banque: 'Bank image', par: 'Photo:', remplacer: 'Replace…', sujet: 'What the photo should show',
     choisir: 'Pick the new photo', alt: 'What the photo shows (read by screen readers and search engines)', utiliser: 'Use this photo',
     rien: 'The bank found nothing: try one or two more concrete words.', panneBanque: 'The photo bank did not answer; try again.',
-    fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
+    fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.', video: 'Video saved.', video_retiree: 'Video removed: its waiting photo is back.', traductions: 'Texts saved.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
     votre: 'Your photo', fournir: 'Or use your own (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)', mettre: 'Use my photo',
     altFournie: 'What your photo shows', revenir: 'Back to the bank photo',
+    videos: 'Videos', videosExplication: `The videos your pages show. Drop the file of each one (MP4 or WebM, ${MO} MB at most); until it is there, its waiting photo shows in its place.`,
+    traductions: 'Texts in each language', traductionsExplication: 'Your site speaks several languages: each text and its translation, page by page. Fix what you want, then save; the preview is rebuilt. Ask Claude to add a language or a text.', manque: 'not translated yet: ask Claude', enregistrerTextes: 'Save the texts of this page',
+    sansFichier: 'Waiting for your file', deposer: 'Upload the video', remplacerVideo: 'Replace the video', retirerVideo: 'Remove the video', choisirVideo: 'MP4 or WebM file (an iPhone .mov: export it as MP4 first)', reprise: 'Taken from',
     erreurs: { chantier_ouvert: 'Claude is working on this project: try again when it is done.', conflit: 'The project changed meanwhile: reload the page.', panne: 'vavi did not answer; try again.', mal_forme: 'To fix:' } as Record<string, string> },
 } as const;
 
@@ -58,6 +68,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!p.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{t.erreur} {p.pourquoi}</p></main>;
   const f = await c.projets.fichiers(c.compte, id);
   const photos = Object.entries(lireLesImages(f.lu ? f.valeur.get(CHEMIN_DES_IMAGES) : undefined)).filter(([, i]) => i?.sources?.length);
+  const videos = Object.entries(lireLesVideos(f.lu ? f.valeur.get(CHEMIN_DES_VIDEOS) : undefined)).filter(([, v]) => v && typeof v.alt === 'string');
   const banque = banqueDeLaPlateforme();
   // Les photos proposées pour la photo en cours de remplacement : relues dans la banque à chaque affichage.
   let proposees: readonly ImageTrouvee[] | 'panne' = [];
@@ -65,6 +76,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const invites = c.invite ? null : await lesInvites(c.base, id);
   const message = q.fait ? `${m.fait[q.fait] ?? ''} ${q.fait === 'invite_sans_courriel' && q.lien ? q.lien : ''}${q.apercu ? m.apercu[q.apercu] ?? '' : ''}` : q.erreur ? `${m.erreurs[q.erreur] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   const lu = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
+  const langues = lu?.lu ? [lu.manifeste.langues.principale, ...lu.manifeste.langues.autres] : [];
+  const traductions = f.lu && langues.length > 1 ? lesTraductions(f.valeur, langues) : [];
+  const parFichier = [...new Set(traductions.map((x) => x.fichier))].map((fichier) => ({ fichier, textes: traductions.filter((x) => x.fichier === fichier) }));
   return (
     <main className="console">
       <h1>{m.titre}</h1>
@@ -77,6 +91,40 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             textesPasIci: t.textesPasIci, enregistrer: t.enregistrer, annuler: t.annuler, enCours: t.enCours, textesFait: t.textesFait, textesRouge: t.textesRouge, textesRefus: t.textesRefus }} />
         )}
       </section>
+
+      {parFichier.length > 0 && (
+        <section className="carte" id="traductions">
+          <h2>{m.traductions}</h2>
+          <p className="attenue">{m.traductionsExplication}</p>
+          {parFichier.map(({ fichier, textes }) => (
+            <details key={fichier} style={{ marginTop: '0.75rem' }}>
+              <summary>{fichier.replace(/^src\/(pages\/)?/, '').replace(/\.tsx?$/, '')} <span className="attenue">· {textes.length}</span></summary>
+              <form action={enregistrerLesTraductions.bind(null, id, fichier)}>
+                {textes.map((x) => (
+                  <fieldset key={x.cle} style={{ border: 0, padding: 0, margin: '0.75rem 0 0' }}>
+                    <legend className="attenue" style={{ fontSize: '0.85rem' }}>{x.cle}</legend>
+                    {langues.map((l) => {
+                      const t = x.langues[l];
+                      if (!t) return <p key={l} className="attenue" style={{ margin: '0.25rem 0', fontSize: '0.85rem' }}>{l.toUpperCase()} · {m.manque}</p>;
+                      const k = `${t.debut}-${t.fin}`;
+                      return (
+                        <label key={l} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', margin: '0.25rem 0' }}>
+                          <span style={{ minWidth: '2rem', fontWeight: 600 }}>{l.toUpperCase()}</span>
+                          <input type="hidden" name={`o:${k}`} value={t.texte} />
+                          {t.texte.length > 80
+                            ? <textarea name={`t:${k}`} defaultValue={t.texte} rows={3} maxLength={2000} lang={l} style={{ flex: 1 }} />
+                            : <input name={`t:${k}`} defaultValue={t.texte} maxLength={2000} lang={l} style={{ flex: 1 }} />}
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                ))}
+                <button type="submit" className="discret" style={{ marginTop: '0.75rem' }}>{m.enregistrerTextes}</button>
+              </form>
+            </details>
+          ))}
+        </section>
+      )}
 
       <section className="carte">
         <h2>{m.images}</h2>
@@ -132,6 +180,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </form>
         )}
       </section>
+
+      {videos.length > 0 && (
+        <section className="carte" id="videos">
+          <h2>{m.videos}</h2>
+          <p className="attenue">{m.videosExplication}</p>
+          <div style={GRILLE}>
+            {videos.map(([nom, v]) => (
+              <div key={nom} id={`video-${nom}`} className="carte" style={{ margin: 0 }}>
+                {v.source
+                  ? <video src={v.source} controls muted playsInline preload="metadata" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 8, background: '#000' }} />
+                  : <div className="attenue" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 8, display: 'grid', placeItems: 'center', border: '1px dashed currentColor' }}>{m.sansFichier}</div>}
+                <p style={{ margin: '0.5rem 0 0.25rem' }}>{v.alt}</p>
+                {v.reprise && <p className="attenue" style={{ margin: 0, fontSize: '0.85rem' }}>{m.reprise} {v.reprise.depuis.slice(0, 80)}</p>}
+                <form action={fournirUneVideo.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
+                  <label htmlFor={`video-fichier-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.choisirVideo}</label>
+                  <input id={`video-fichier-${nom}`} name="video" type="file" accept="video/mp4,video/webm" required />
+                  <button type="submit" className="discret">{v.source ? m.remplacerVideo : m.deposer}</button>
+                </form>
+                {v.source && (
+                  <form action={retirerUneVideo.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
+                    <button type="submit" className="discret">{m.retirerVideo}</button>
+                  </form>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {lu?.lu && !c.invite && <Directions id={id} direction={lu.manifeste.direction} autres={lu.manifeste.autresDirections} langue={c.langue} />}
       {lu?.lu && !c.invite && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} />}

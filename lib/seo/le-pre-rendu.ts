@@ -180,7 +180,7 @@ export async function preRendre(navigateur: UnNavigateur, dist: ReadonlyMap<stri
   const ref = leReferencementDuBuild(dist);
   // Une page cachée l'est dans chaque langue : `/en/cours` suit le choix fait pour `/cours`.
   const cachee = (a: string) => ref.cachees.has(a) || prefixes.some((x) => x && (a === x ? ref.cachees.has('/') : a.startsWith(`${x}/`) && ref.cachees.has(a.slice(x.length))));
-  fichiers.set(FICHIER_DE_DECOUVERTE, Buffer.from(`${JSON.stringify({ version: 1, nom: o.app.nom, description: o.app.description, langue: o.app.langue,
+  fichiers.set(FICHIER_DE_DECOUVERTE, Buffer.from(`${JSON.stringify({ version: 1, nom: o.app.nom, description: o.app.description, langue: o.app.langue, ...(o.app.autres.length ? { autres: [...o.app.autres] } : {}),
     pages: gardees.map((g) => ({ adresse: g.adresse, titre: g.titre, description: g.description, ...(g.texte ? { texte: g.texte } : {}), ...(cachee(g.adresse) ? { cachee: true } : {}) })),
     routes: [...new Set(routes)], ...(o.app.editeur ? { editeur: o.app.editeur } : {}), ...(ref.ia ? { ia: ref.ia } : {}),
     ...(ref.redirections.length ? { redirections: ref.redirections } : {}) }, null, 2)}\n`, 'utf8'));

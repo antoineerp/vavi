@@ -22,6 +22,8 @@ export interface PageDecouverte { readonly adresse: string; readonly titre: stri
 export interface Editeur { readonly nom?: string; readonly adresse?: string; readonly telephone?: string; readonly courriel?: string }
 export interface Decouverte {
   readonly nom: string; readonly description: string; readonly langue: string;
+  /** Les autres langues de l'app (app.json `langues.autres`) : chacune sert ses pages sous `/<langue>` (04/12). */
+  readonly autres?: readonly string[];
   readonly pages: readonly PageDecouverte[];
   /** Toutes les adresses de l'app, publiques ou non, à paramètre comprises (`/the/:id`). */
   readonly routes: readonly string[];
@@ -54,7 +56,8 @@ export function lireLaDecouverte(brut: string): Decouverte | null {
   const editeur = Object.fromEntries((['nom', 'adresse', 'telephone', 'courriel'] as const).map((k) => [k, texte(e[k], 300)]).filter(([, v]) => v)) as Editeur;
   const ia = d.ia && typeof d.ia === 'object' ? d.ia as Record<string, unknown> : null;
   const redirections = lesRedirectionsLues(d.redirections);
-  return { nom: texte(d.nom, 200), description: texte(d.description, 400), langue: texte(d.langue, 20), pages, routes, editeur: Object.keys(editeur).length ? editeur : null,
+  const autres = Array.isArray(d.autres) ? d.autres.filter((l): l is string => typeof l === 'string' && /^[a-z]{2}$/.test(l)).slice(0, 20) : [];
+  return { nom: texte(d.nom, 200), description: texte(d.description, 400), langue: texte(d.langue, 20), ...(autres.length ? { autres } : {}), pages, routes, editeur: Object.keys(editeur).length ? editeur : null,
     ia: ia ? { assistants: ia.assistants !== false, entrainement: ia.entrainement !== false } : null, ...(redirections.length ? { redirections } : {}) };
 }
 
@@ -108,9 +111,30 @@ export function robotsTxt(racine: string, ia: ChoixDesIa | null = null): string 
 /** L'aperçu ne se référence jamais : seul le site en ligne est le site. */
 export const ROBOTS_DE_L_APERCU = 'User-agent: *\nDisallow: /\n';
 
+/**
+ * La même page dans chaque langue de l'app (`hreflang`, 04/12) : l'adresse sans sa langue, puis chaque langue dont la
+ * version est pré-rendue et référencée ; `x-default` : la langue principale. Vide pour une app d'une seule langue. PURE.
+ */
+export function lesVersionsDeLaPage(adresse: string, d: Decouverte): readonly { readonly langue: string; readonly adresse: string }[] {
+  const autres = d.autres ?? [];
+  if (!autres.length || !d.langue) return [];
+  const prefixe = autres.find((l) => adresse === `/${l}` || adresse.startsWith(`/${l}/`));
+  const base = prefixe ? adresse.slice(prefixe.length + 1) || '/' : adresse;
+  const dans = (l: string): string => (l === d.langue ? base : base === '/' ? `/${l}` : `/${l}${base}`);
+  const servies = new Set(referencees(d).map((p) => p.adresse));
+  const v = [d.langue, ...autres].map((l) => ({ langue: l, adresse: dans(l) })).filter((x) => servies.has(x.adresse));
+  if (v.length < 2) return [];
+  const principale = v.find((x) => x.langue === d.langue);
+  return principale ? [...v, { langue: 'x-default', adresse: principale.adresse }] : v;
+}
+
 export function sitemapXml(racine: string, d: Decouverte): string {
-  const lignes = [...new Set(referencees(d).map((p) => p.adresse))].map((a) => `  <url><loc>${xml(url(racine, a))}</loc></url>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lignes.join('\n')}\n</urlset>\n`;
+  const lignes = [...new Set(referencees(d).map((p) => p.adresse))].map((a) => {
+    const versions = lesVersionsDeLaPage(a, d).map((x) => `\n    <xhtml:link rel="alternate" hreflang="${x.langue}" href="${xml(url(racine, x.adresse))}"/>`).join('');
+    return `  <url><loc>${xml(url(racine, a))}</loc>${versions}${versions ? '\n  ' : ''}</url>`;
+  });
+  const espaces = d.autres?.length ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${espaces}>\n${lignes.join('\n')}\n</urlset>\n`;
 }
 
 const coordonnees = (e: Editeur | null, md: (t: string) => string): string[] => {
@@ -163,12 +187,15 @@ export function laPageServie(html: string, racine: string, adresse: string, d: D
   const e = d.editeur;
   const editeur = e?.nom ? { '@type': 'Organization', '@id': `${racine}/#editeur`, name: e.nom, url: `${racine}/`,
     ...(e.telephone ? { telephone: e.telephone } : {}), ...(e.courriel ? { email: e.courriel } : {}), ...(e.adresse ? { address: e.adresse } : {}) } : null;
-  const page = { '@type': 'WebPage', name: titre || d.nom, url: url(racine, adresse), ...(description ? { description } : {}), ...(d.langue ? { inLanguage: d.langue } : {}),
+  const versions = lesVersionsDeLaPage(adresse, d);
+  const langue = (d.autres ?? []).find((l) => adresse === `/${l}` || adresse.startsWith(`/${l}/`)) ?? d.langue;
+  const page = { '@type': 'WebPage', name: titre || d.nom, url: url(racine, adresse), ...(description ? { description } : {}), ...(langue ? { inLanguage: langue } : {}),
     isPartOf: { '@type': 'WebSite', url: `${racine}/`, ...(d.nom ? { name: d.nom } : {}) }, ...(editeur ? { publisher: { '@id': editeur['@id'] } } : {}) };
   const json = JSON.stringify(editeur ? { '@context': 'https://schema.org', '@graph': [page, editeur] } : { '@context': 'https://schema.org', ...page }).replace(/</g, '\\u003c');
   const propre = html.slice(0, i).replace(/<link[^>]+rel=["']canonical["'][^>]*>/gi, '');
   const robots = estCachee(adresse, d) ? '<meta name="robots" content="noindex">' : '';
-  return `${propre}${robots}<link rel="canonical" href="${u}"><meta property="og:url" content="${u}"><script type="application/ld+json">${json}</script>${html.slice(i)}`;
+  const alternates = versions.map((x) => `<link rel="alternate" hreflang="${x.langue}" href="${xml(url(racine, x.adresse))}">`).join('');
+  return `${propre}${robots}<link rel="canonical" href="${u}">${alternates}<meta property="og:url" content="${u}"><script type="application/ld+json">${json}</script>${html.slice(i)}`;
 }
 
 /** L'adresse demandée est-elle une adresse de l'app (`/the/:id` reconnaît `/the/42`) ? */

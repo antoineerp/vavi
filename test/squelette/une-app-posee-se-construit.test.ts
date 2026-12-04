@@ -209,6 +209,30 @@ export default function Chrome({ children }: ChromeProps) {
     const c = await construireLApp(ceQueLAppTire(arbre, m));
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
   }, 600_000);
+  // 04/12 (Antoine : « que vavi prenne en charge le multilangue et les vidéos ») : un site en trois langues, ses textes dans
+  // `contenus`, le choix de la langue, une vidéo d'ouverture avec son fichier et une autre qui l'attend, se construisent.
+  it('un site en trois langues avec une vidéo d’ouverture se construit', async () => {
+    const m = unManifeste({ nature: 'site', nom: 'Essai langues', langues: { principale: 'fr', autres: ['en', 'es'] } });
+    const arbre = poserLeFige(m);
+    arbre.set('src/images.json', `${JSON.stringify({ velo: { alt: 'Le vélo', largeur: 1600, hauteur: 900, sources: [[1600, 'https://vavi.test/photos/p/a.jpg']], auteur: '', profil: '', banque: '', lienBanque: '' } })}\n`);
+    arbre.set('src/videos.json', `${JSON.stringify({ ouverture: { alt: 'Le vélo se plie', affiche: 'velo', source: 'https://vavi.test/videos/p/a.mp4', type: 'video/mp4' }, demo: { alt: 'La démonstration', affiche: 'velo' } })}\n`);
+    arbre.set('src/Chrome.tsx', "import type { ChromeProps } from '@/briques/chrome';\nimport { ChoixDeLaLangue } from '@/briques/chrome';\nexport default function Chrome({ children }: ChromeProps) {\n  return <><header><ChoixDeLaLangue /></header><main>{children}</main></>;\n}\n");
+    arbre.set('src/pages/index.tsx', [
+      "import { PUBLIC } from '@/lib/acces';",
+      "import { contenus, textes } from '@/lib/textes';",
+      "import { Video } from '@/briques/Video';",
+      'export const acces = PUBLIC;',
+      "export const titre = { fr: 'Accueil', en: 'Home', es: 'Inicio' };",
+      "const C = contenus({ fr: { titre: 'Le vélo qui se plie' }, en: { titre: 'The bike that folds' }, es: { titre: 'La bici que se pliega' } });",
+      'export default function Accueil() {',
+      '  const T = textes(C);',
+      '  return (<section><Video nom="ouverture" ouverture className="h-96 w-full" /><h1>{T.titre}</h1><Video nom="demo" /></section>);',
+      '}',
+      '',
+    ].join('\n'));
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+  }, 600_000);
   // 26/11 : la fiche du compte connecté (`personnes`) se lit par `useMaFiche`, et `<FicheManquante />` se monte.
   it('une page qui lit la fiche du compte se construit', async () => {
     const m = unManifeste({ nature: 'app', nom: 'Essai fiche',

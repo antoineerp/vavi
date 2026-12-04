@@ -14,6 +14,9 @@ import { lireLeManifeste, MOUVEMENTS } from '@/lib/backend/app/manifeste';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
 import { CHEMIN_DES_IMAGES, lireLesImages, poser, type ImageTrouvee } from '@/lib/images/la-banque';
 import { avecLaPhotoFournie } from '@/lib/images/la-photo-fournie';
+import { CHEMIN_DES_VIDEOS, avecLeFichierDeLaVideo } from '@/lib/images/la-video';
+import { reecrireLesTraductions, type TraductionReecrite } from './les-traductions';
+import { estFige } from '@/squelette/registre';
 import type { DependancesDeLaReecriture } from './reecrire';
 
 export const CHEMIN_DU_REFERENCEMENT = 'src/referencement.json';
@@ -240,3 +243,15 @@ export const changerUneImage = (d: DependancesDeLaReecriture, id: string, nom: s
 /** La photo `nom` montre celle que la personne a fournie (déjà gardée au magasin), ou revient à celle de la banque (`null`). */
 export const changerLaPhotoFournie = (d: DependancesDeLaReecriture, id: string, nom: string, fournie: Parameters<typeof avecLaPhotoFournie>[2]): Promise<Changement> =>
   ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecLaPhotoFournie(avant, nom, fournie), fournie ? `photo ${nom} fournie dans la console` : `photo ${nom} rendue à la banque dans la console`);
+
+/** La vidéo `nom` montre le fichier que la personne a déposé (déjà gardé au magasin), ou n'en a plus (`null` : sa photo d'attente revient). */
+export const changerLeFichierDeLaVideo = (d: DependancesDeLaReecriture, id: string, nom: string, fichier: Parameters<typeof avecLeFichierDeLaVideo>[2]): Promise<Changement> =>
+  ecrire(d, id, CHEMIN_DES_VIDEOS, (avant) => avecLeFichierDeLaVideo(avant, nom, fichier), fichier ? `vidéo ${nom} déposée dans la console` : `vidéo ${nom} retirée dans la console`);
+
+/** Les textes d'une app à plusieurs langues (`contenus`), réécrits dans la console, chacun relu à sa place (`les-traductions.ts`). */
+export const changerLesTraductions = (d: DependancesDeLaReecriture, id: string, fichier: string, langues: readonly string[], reecrits: readonly TraductionReecrite[]): Promise<Changement> =>
+  ecrire(d, id, fichier, (avant) => {
+    if (avant === undefined || estFige(fichier)) return { ok: false, detail: 'ce fichier n’est plus dans l’app : rechargez la page' };
+    const r = reecrireLesTraductions(avant, fichier, langues, reecrits);
+    return r.lu ? { ok: true, texte: r.code } : { ok: false, detail: { texte_change: 'un texte a changé entre-temps : rechargez la page', texte_vide: 'un texte ne peut pas être vide', texte_trop_long: 'un texte est trop long' }[r.pourquoi] };
+  }, `${reecrits.length} texte(s) réécrit(s) dans la console, dans ${langues.length} langues`);
