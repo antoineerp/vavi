@@ -13,6 +13,7 @@
 import { laFicheAilleurs } from './l-adresse';
 import { LE_PLAN_PAS_A_PAS } from '@/lib/resultats/le-plan';
 import { laConsoleDuProjet, laValidationGoogle, unReglage } from '@/lib/consignes/la-console';
+import { lesComptesDeLApp } from '@/lib/comptes-a-creer/les-besoins';
 import { FOURNISSEURS_CONNUS, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
 import { lAdresseDeLApp } from '@/lib/publication/les-adresses-des-apps';
 import { derive } from '@/squelette/poser';
@@ -366,6 +367,10 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
     connectors: connecteurs ?? 'unknown',
     // Les calendriers extérieurs (Airbnb, Booking…) branchés dans la console : leur nombre seul, leur adresse est un secret.
     outside_calendars: secrets.lu ? secrets.valeur.filter((n) => n.startsWith(PREFIXE_DU_CALENDRIER)).length : 'unknown',
+    // Les comptes que l'app demande ailleurs (Antoine, 04/12) : la personne les ouvre et colle ses clés dans « Services
+    // extérieurs », où vavi les essaie ; Claude l'y envoie, jamais une clé dans la conversation.
+    outside_accounts: arbre.lu && secrets.lu ? lesComptesDeLApp({ manifeste: arbre.manifeste, fichiers: f.valeur, secrets: new Set(secrets.valeur), stripeRelie: null, langue: 'en' })
+      .map((x) => ({ service: x.nom, state: x.etat === 'par_vavi' ? 'see Payments' : x.etat, used_by: x.pour, ...(x.manquent.length ? { missing: x.manquent } : {}) })) : 'unknown',
     // La console (Antoine, 28/11) : chaque écran, son adresse pour ce projet, ce qu'il permet ; les réglages que la personne
     // fait elle-même, pas à pas, pour l'y guider.
     console: {

@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const lu = leManifesteStocke(f.valeur.get('app.json'));
   if (!lu.lu) return <main className="console">{haut}<p role="alert">{m.illisible} {lu.erreurs.join(' ; ')}</p></main>;
   const secrets = new Set(s.lu ? s.valeur : []);
-  const ECRAN = { donnees: 'donnees', messages: 'messages', encaisser: 'paiements', secrets: 'secrets', registre: 'confidentialite' } as const;
+  const ECRAN = { donnees: 'donnees', messages: 'messages', encaisser: 'paiements', secrets: 'comptes', registre: 'confidentialite' } as const;
   const lien = (x: UneFonction): string | null => (x.ou ? `/projets/${id}/${ECRAN[x.ou]}` : null);
   return (
     <main className="console">
