@@ -85,7 +85,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ouverture h1{font-size:clamp(2.5rem,6vw,4.4rem);font-weight:700;letter-spacing:-.045em;max-width:15ch}
 .ouverture h1 span{color:var(--accent)}
 .ouverture .chapeau{font-size:1.2rem;margin-top:0;max-width:52ch}
-.signe{font-size:.9rem;color:var(--douce)}
 .fenetre{margin:2.5rem 0 0;border:1px solid var(--trait);border-bottom:0;border-radius:14px 14px 0 0;background:var(--carte);box-shadow:var(--ombre);overflow:hidden}
 .fenetre .barre{display:flex;gap:6px;align-items:center;padding:.7rem .9rem;border-bottom:1px solid var(--trait);font:.75rem var(--f-mono);color:var(--douce)}
 .fenetre .barre i{width:10px;height:10px;border-radius:50%;background:var(--trait);display:inline-block}
@@ -247,7 +246,6 @@ body::before{background:var(--nuit)}
       <a class="bouton plein" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a>
       <a class="bouton" href="#securite">Comment c'est sécurisé</a>
     </div>
-    <p class="signe">Fait en France par Antoine Cirier. Je réponds moi-même à antoine@vavi.dev.</p>
     <figure class="fenetre">
       <div class="barre" aria-hidden="true"><i></i><i></i><i></i><span>claude.ai</span></div>
       <video controls preload="metadata" playsinline width="1280" height="720" poster="__IMAGES__/demo-affiche.jpg" aria-label="Démonstration de vavi : brancher vavi à Claude, Claude construit l'app, puis la console vavi">

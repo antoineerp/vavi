@@ -18,7 +18,6 @@ export const EN: Readonly<Record<string, string>> = {
   "vavi ajoute à Claude ce qui manque pour la production : l'hébergement en Europe, la base de données, les comptes, les paiements et une console pour votre client. Claude reste celui qui écrit.": "vavi adds what Claude lacks for production: hosting in Europe, the database, accounts, payments and a console for your client. Claude remains the one who writes.",
   "Ajouter vavi à Claude": "Add vavi to Claude",
   "Comment c'est sécurisé": "How it is secured",
-  "Fait en France par Antoine Cirier. Je réponds moi-même à antoine@vavi.dev.": "Made in France by Antoine Cirier. I answer antoine@vavi.dev myself.",
   "Hébergé en Europe": "Hosted in Europe",
   "PostgreSQL, accès par ligne": "PostgreSQL, row-level access",
   "Paiements Stripe": "Stripe payments",
