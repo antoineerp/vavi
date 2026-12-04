@@ -10,7 +10,7 @@
  * Ce qui n'est PAS repris : le choix du registre par listes de mots-clés (Claude le choisit), les sites de marque à copier,
  * les quotas (« 5 à 8 animations par page ») et le ton « INTERDIT ABSOLU » : des conseils et un langage, que Claude emploie
  * ou non selon le sujet (Antoine, 25/11 : « ne pas brider Claude, seulement des règles et des garde-fous »). Aucun métier
- * n'y est nommé. Les classes citées (`texte-degrade`, `verre`, `bande-ancre`, `maillage`, `ombre-teintee`, `souleve`,
+ * n'y est nommé. Les classes citées (`texte-degrade`, `verre`, `bande-ancre`, `fondu`, `maillage`, `ombre-teintee`, `souleve`,
  * `apparait`) sont posées par la peau (`la-peau.ts`, `lesEffets`), réglées par la direction. PUR.
  */
 import type { Manifeste } from '../backend/app/manifeste';
@@ -33,6 +33,7 @@ export const LE_LANGAGE: readonly string[] = [
   'A rhythm that breaks inside one system. Each section takes its vertical space from `section` (the default), `section-serree` (compact) or `section-ample` (a breathing section, once or twice a page), and nothing else: no margin between sections, no `py-*` added on top. A full-height opening, at least one band in inverted contrast (`bande-ancre`) or full-width photo per page, one visual idea per section; never two sections in a row with the same structure, never a page of equal grey blocks. What stays the same keeps the page designed: one container width, one left edge where every text starts, the same overline-and-title pair from section to section.',
   'The first screen comes from `intention.premierEcran`, never by default the full-width photo with the title in its bottom-left corner. Choose among: the photo held full-frame under a monumental title; a split around 55/45 with the real thing on one side; the title alone, very large, with a wide photo below it; a photo framed with margins whose edge the title overlaps; two or three photos of different sizes composed around the title; the product or the result itself. Text set on a photo sits on `voile-photo` (denser on the side of the text), never on a uniform grey veil.',
   'Compose asymmetrically: unequal grids (`md:grid-cols-[3fr_2fr]`, `lg:grid-cols-5` with `lg:col-span-3`), a split opening around 55/45 with a real visual, a card that overlaps the photo next to it (`-mt-12`, `md:-ml-16`), a featured item twice the size of its neighbours, a magazine grid separated by 1px lines (`gap-px bg-border`), a horizontal scroll of photos (`flex overflow-x-auto snap-x`).',
+  'Colour fades, it never sits in slabs: a section that needs a colour takes `fondu` (the page background fading into a light tint of the accent and the second hue, and back), the dark band `bande-ancre` fades from the anchor towards the accent, a photo melts into the page under `voile-photo`; neighbouring sections meet through a gradient, never at a hard edge between two plain colours. A large block of one plain colour (a whole section, a band, a wall of cards) is what a template does.',
   'Depth is soft and tinted: borders `border-border/60`, `ombre-teintee` on photos and highlighted cards rather than heavy grey shadows; `verre` (frosted glass) for a sticky header or a card floating over a photo; `maillage` (two soft colour blurs) behind an opening or a call; one or two key words of a headline in `texte-degrade` (`<span className="texte-degrade">…</span>`), never a whole paragraph.',
   'Motion makes the page alive without noise: `apparait` on sections and cards (they rise into view as one scrolls, natively, nothing hidden without JavaScript); `souleve` on cards and tiles that lead somewhere; photos that zoom slightly on hover (`group-hover:scale-[1.03] transition-transform duration-700`); buttons that answer the touch (`active:scale-[0.97]`). framer-motion is available for what CSS cannot do (a sticky title, a parallax photo with `useScroll`), never to hide content until JavaScript runs.',
   'A series (what is offered, the approach, the steps) takes the form of its content: an editorial list (one item per row, a photo or a sentence each, generous space), unequal columns (one large photo item and two compact text items), a horizontal scroll of six photos or more, tabs by category, a dense table for comparisons. Each item looks different from its neighbour by what it shows, never only by its icon.',
@@ -47,7 +48,8 @@ export const LE_LANGAGE: readonly string[] = [
  * CE QUI TRAHIT UN SITE GÉNÉRÉ (constructor-v13, 24/09 : « ce qui trahit le vibe coding » ; `docs/charte-design-
  * 2026-09-22.md` § K, interdits nommés et leur remplaçant ; `generateur/outils/direction.ts`, `marqueurs-de-gabarit.ts`),
  * avec les ajustements d'Antoine : rangée de cartes et héros centré permis sur un écran de travail (30/09), verre et
- * dégradé ciblé permis sur un site (12/05 repris le 14/10). Chaque interdit porte son remplaçant : rien n'est retiré
+ * dégradé ciblé permis sur un site (12/05 repris le 14/10) ; la rangée de cartes à texte seul et les aplats de couleur
+ * bannis d'une page publique (04/12 : « trop moche, trop simpliste », « des fondus de couleur, pas des gros pavés »). Chaque interdit porte son remplaçant : rien n'est retiré
  * sans dire quoi faire à la place. Ce qu'il remplace : rien, vavi n'en avait que trois (cartes pareilles, numéros en
  * décor, liste à filets).
  */
@@ -62,6 +64,8 @@ export const CE_QUI_TRAHIT: readonly string[] = [
   '`rounded-2xl` and the same soft shadow on every block; instead, the direction\'s radius and depth only where something floats or is highlighted (`ombre-teintee`).',
   'A carousel as the first screen; giant step numbers (01, 02, 03); a "how it works" in three identical columns; instead, one image held, and steps told with their own picture or in a sentence.',
   'Generic stock photos (handshakes, laptops on a desk, smiling teams); instead, the real subject, close and specific, or the person\'s own images.',
+  'The row of identical text cards: a section title, then three or four rounded boxes of the same size side by side, each a bold word and one short sentence, on a plain background (values, services, reasons, benefits); the most generic shape there is, it says nothing and shows nothing; instead, give each item what makes it real: an editorial list (one item per row, its photo or its drawing, a sentence that tells it), one large featured item with the others smaller beside it, a statement set large with the items woven into it, a split with a photo, or tabs; if the items are only words, write them as a sentence in the voice of the site.',
+  'Large blocks of one plain colour: a section painted in a flat colour, a hard edge between two coloured bands, cards as flat slabs on a flat background; instead, `fondu` and the fading `bande-ancre` (colour that melts in and out), a photo, or the page background itself.',
   'Headlines that are labels ("Our services", "Why choose us", "Testimonials"); instead, a statement or a question in the voice of the site.',
 ];
 

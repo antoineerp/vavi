@@ -20,6 +20,13 @@ describe('ce qui trahit la page rendue', () => {
     expect(r[0]!.found).toContain('Prêt à commencer ?');
     expect(r[0]!.instead).toContain('AppelFinal');
   });
+  it('04/12 — la rangée de cartes à texte seul et l’aplat de couleur sont dits ; l’aplat d’une direction sans dégradé ne l’est pas', () => {
+    const releve = { ...vide, 'cartes-a-texte-seul': { n: 4, exemple: 'Nos valeurs' }, 'aplat-de-couleur': { n: 1, exemple: 'Nos valeurs' } };
+    const site = unManifeste({ nature: 'site' });
+    expect(ceQuiTrahitLaPage(site, releve).map((x) => x.instead)).toEqual([expect.stringMatching(/editorial list/), expect.stringMatching(/fondu/)]);
+    const sansDegrade = { ...site, direction: { ...site.direction, degrade: false } };
+    expect(ceQuiTrahitLaPage(sansDegrade, releve)).toHaveLength(1);
+  });
   it('rien sur une app sans vitrine publique, rien sans relevé', () => {
     const privee = unManifeste({ nature: 'app', roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
       tables: [{ nom: 'note', libelle: 'Notes', appartenance: 'personnelle', lecture: ['gerant'], ecriture: ['gerant'], champs: [{ nom: 'texte', libelle: 'Texte', type: 'texte' }] }] });

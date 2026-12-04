@@ -133,6 +133,16 @@ export const LA_GRAMMAIRE: readonly (readonly [string, string])[] = [
   ['voile-photo', 'pointer-events: none; background: linear-gradient(to top, color-mix(in oklab, var(--ancre) 85%, transparent) 0%, color-mix(in oklab, var(--ancre) 45%, transparent) 45%, transparent 85%), linear-gradient(to right, color-mix(in oklab, var(--ancre) 35%, transparent), transparent 65%);'],
 ];
 
+/** La fin du fondu de la bande sombre : l'ancre glissée vers l'accent, au plus loin où ses deux textes se lisent. PUR. */
+export function lAncreFondue(direction: Manifeste['direction']): string {
+  const { ANCRE, ACCENT, SUR_ANCRE, SUR_ANCRE_ATTENUE } = jetonsDeLaPeau(direction) as Record<string, string>;
+  for (let pas = 7; pas > 0; pas--) {
+    const c = melange(ANCRE!, ACCENT!, pas / 20);
+    if (contraste(SUR_ANCRE!, c) >= 7 && contraste(SUR_ANCRE_ATTENUE!, c) >= LECTURE) return c;
+  }
+  return ANCRE!;
+}
+
 /**
  * LES EFFETS DE LA DIRECTION (26/11, repris du langage du 12/05 de constructor-v13 : verre, titre en dégradé, maillage,
  * bande inversée, ombre teintée, apparition au défilement) : des classes que les pages et les briques emploient, dont la
@@ -153,7 +163,13 @@ export function lesEffets(direction: Manifeste['direction']): string {
     u('verre', verre
       ? 'background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border: 1px solid color-mix(in oklab, var(--bordure) 55%, transparent);'
       : 'background: var(--surface); border: 1px solid var(--bordure);'),
-    u('bande-ancre', 'background: var(--ancre); color: var(--sur-ancre); & .surtitre, & .chapeau { color: var(--sur-ancre-attenue); }'),
+    // LES FONDUS (Antoine, 04/12 : « des fondus de couleur, pas des gros pavés ») : la bande sombre glisse de l'ancre vers
+    // l'accent, jusqu'où ses textes se lisent encore ; `fondu` teinte une section en douceur et la rend au fond de la page à
+    // ses deux bords, sans arête entre deux aplats. Sans dégradé dans la direction : l'aplat, ou la teinte à peine posée.
+    u('bande-ancre', `background: var(--ancre);${degrade ? ` background-image: linear-gradient(155deg, var(--ancre) 30%, ${lAncreFondue(direction)});` : ''} color: var(--sur-ancre); & .surtitre, & .chapeau { color: var(--sur-ancre-attenue); }`),
+    u('fondu', degrade
+      ? 'background-image: linear-gradient(180deg, var(--fond), color-mix(in oklab, var(--accent) 9%, var(--fond)) 28%, color-mix(in oklab, var(--seconde) 11%, var(--fond)) 72%, var(--fond));'
+      : 'background-color: color-mix(in oklab, var(--accent) 5%, var(--fond));'),
     ...LA_GRAMMAIRE.map(([nom, corps]) => u(nom, corps)),
     u('maillage', 'position: relative; isolation: isolate; &::before { content: ""; position: absolute; inset: -10% -5%; z-index: -1; pointer-events: none; filter: blur(70px); opacity: .5;'
       + ' background: radial-gradient(40% 50% at 78% 22%, var(--accent), transparent 70%), radial-gradient(35% 45% at 12% 80%, var(--seconde), transparent 70%); }'),

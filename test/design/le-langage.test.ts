@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { leGuideAvantLeProjet, leGuideDeDesign } from '@/lib/design/le-guide';
 import { CE_QUI_TRAHIT, LE_LANGAGE, PAR_REGISTRE, leLangageDe } from '@/lib/design/le-langage';
-import { lesEffets, poserLesJetons, jetonsDeLaPeau, contraste } from '@/lib/design/la-peau';
+import { lesEffets, poserLesJetons, jetonsDeLaPeau, contraste, lAncreFondue } from '@/lib/design/la-peau';
 import { Direction, lireLeManifeste } from '@/lib/backend/app/manifeste';
 import { EXEMPLE_D_APP_JSON } from '@/lib/backend/app/l-exemple-d-app-json';
 import { readFileSync } from 'node:fs';
@@ -81,5 +81,23 @@ describe('les effets de la peau', () => {
     expect(contraste(j.SECONDE_TEXTE!, base.couleurs.fond)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(j.SUR_ANCRE!, j.ANCRE!)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(j.SUR_ANCRE_ATTENUE!, j.ANCRE!)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('04/12 — des fondus, pas des pavés : la bande sombre glisse vers l’accent, lisible jusqu’au bout ; `fondu` rend la section au fond', () => {
+    const css = lesEffets(base);
+    expect(css).toMatch(/@utility bande-ancre \{[^\n]*linear-gradient\(155deg, var\(--ancre\) 30%, #[0-9a-f]{6}\)/);
+    expect(css).toMatch(/@utility fondu \{ background-image: linear-gradient\(180deg, var\(--fond\),[^\n]*var\(--fond\)\);/);
+    // Sur des directions variées (claire, sombre, accent pâle) : la fin du fondu garde ses deux textes lisibles.
+    for (const couleurs of [base.couleurs, { ...base.couleurs, accent: '#f5d90a' }, { ...base.couleurs, fond: '#111111', texte: '#f5f5f5', accent: '#e4572e' }]) {
+      const d = { ...base, couleurs };
+      const j = jetonsDeLaPeau(d); const fin = lAncreFondue(d);
+      expect(contraste(j.SUR_ANCRE!, fin)).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(j.SUR_ANCRE_ATTENUE!, fin)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('04/12 — le guide bannit la rangée de cartes à texte seul et les aplats, chacun avec son remplaçant', () => {
+    const t = CE_QUI_TRAHIT.join(' ');
+    expect(t).toMatch(/row of identical text cards[^']*instead, give each item/);
+    expect(t).toMatch(/Large blocks of one plain colour[^']*instead, `fondu`/);
+    expect(LE_LANGAGE.join(' ')).toMatch(/Colour fades, it never sits in slabs/);
   });
 });

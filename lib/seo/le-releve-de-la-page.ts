@@ -19,6 +19,7 @@
 export const FORMES_RELEVEES = [
   'bande-d-appel', 'bandes-alternees', 'heros-centre', 'chiffres-nus', 'chiffres-geants', 'carrousel-d-ouverture',
   'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout', 'ligne-legale-absente',
+  'cartes-a-texte-seul', 'aplat-de-couleur',
 ] as const;
 export type FormeRelevee = (typeof FORMES_RELEVEES)[number];
 /** `dessin` (26/11) : le dessin le plus travaillé de l'accueil, `n` ses formes (0 : aucun dessin), `exemple` son titre. */
@@ -188,6 +189,28 @@ export const RELEVER_LA_PAGE = `(() => {
       if (b.width < 160 || b.height < 100 || !st.boxShadow || st.boxShadow === 'none' || px(st.borderTopLeftRadius) < 16) continue;
       const k = st.borderTopLeftRadius + '|' + st.boxShadow; const l = groupes.get(k) || []; l.push(el); groupes.set(k, l); }
     for (const l of groupes.values()) if (l.length >= 6) garder('meme-carte-partout', l.length, texteDe(titreDe(l[0]) || l[0])); }
+
+  // ── LES CARTES À TEXTE SEUL (04/12) : trois boîtes et plus, sœurs, de même largeur, chacune encadrée, un titre et quelques
+  // mots, rien à voir (ni photo ni dessin). Le compte : la plus longue rangée ; l'exemple : le titre de sa section.
+  { const parents = new Set(tous.map((e) => e.parentElement).filter(Boolean));
+    for (const p of parents) {
+      const boites = [...p.children].filter((c) => { const b = c.getBoundingClientRect();
+        return visible(c) && b.width >= 140 && b.height >= 90 && encadre(c) && titreDe(c) && !c.querySelector(MEDIA) && !c.querySelector('[data-piece="dessin"]') && texteDe(c).length <= 240; });
+      if (boites.length < 3) continue;
+      const l0 = boites[0].getBoundingClientRect().width;
+      const pareilles = boites.filter((c) => Math.abs(c.getBoundingClientRect().width - l0) <= 6);
+      if (pareilles.length < 3) continue;
+      let t = p; while (t && !(titreDe(t) && !pareilles.some((c) => c.contains(titreDe(t))))) t = t.parentElement;
+      garder('cartes-a-texte-seul', pareilles.length, t ? texteDe(titreDe(t)) : texteDe(titreDe(pareilles[0])));
+    } }
+
+  // ── L'APLAT DE COULEUR (04/12) : une section large peinte d'une couleur unie, autre que le fond où elle est posée, sans
+  // photo qui la couvre (le fond d'un carrousel n'est pas un pavé).
+  for (const s of sections) {
+    const f = leFondMontre(s); const b = f.el.getBoundingClientRect();
+    if (f.degrade || b.width < vw * 0.6 || b.height < 160 || montreSaChose(s, 0.3)) continue;
+    if (!proche(f.couleur, fondDe(s.parentElement || document.body), 12)) noter('aplat-de-couleur', texteDe(titreDe(s) || s));
+  }
 
   // ── LA LIGNE LÉGALE (30/11 : le pied est composé par l'agent, la ligne légale seule est imposée) : combien des pages
   // légales que le cadre sert (mentions, confidentialité) n'ont aucun lien sur l'accueil. Une adresse, aucun mot lu.

@@ -42,6 +42,10 @@ export const FORMES_QUI_TRAHISSENT = [
     auLieu: 'end the footer you compose with `<LigneLegale />` of `@/briques/chrome`' },
   { id: 'meme-carte-partout', auMoins: 6, quoi: 'the same large rounded card with the same soft shadow on every block',
     auLieu: 'the direction’s radius, and depth only where something floats or is highlighted' },
+  { id: 'cartes-a-texte-seul', auMoins: 3, quoi: 'a row of identical boxes, each a bold title and one short sentence, nothing to see (the most generic section there is)',
+    auLieu: 'give each item what makes it real: an editorial list with its photo or drawing, one large featured item with the others smaller, a statement set large with the items woven in, a split with a photo, tabs; or write the items as one sentence' },
+  { id: 'aplat-de-couleur', auMoins: 1, quoi: 'a large section painted in one plain colour, with hard edges against its neighbours',
+    auLieu: 'colour that fades: `fondu` on the section, or `bande-ancre` (it fades from the anchor towards the accent), a photo, or the page background' },
 ] as const;
 
 export interface FormeQuiTrahit { readonly what: string; readonly found: string; readonly instead: string }
@@ -53,6 +57,8 @@ export function ceQuiTrahitLaPage(m: Manifeste, releve: ReleveVu | null | undefi
   for (const f of FORMES_QUI_TRAHISSENT) {
     const r = releve[f.id];
     if (!r || r.n < f.auMoins) continue;
+    // Une direction sans dégradé (`degrade: false`) a choisi l'aplat : il n'est pas reproché.
+    if (f.id === 'aplat-de-couleur' && m.direction?.degrade === false) continue;
     out.push({ what: f.quoi, found: `${r.n} on the home page${r.exemple ? `, at « ${r.exemple} »` : ''}`, instead: f.auLieu });
   }
   return out;
