@@ -18,6 +18,9 @@ const GABARIT = String.raw`<!doctype html>
 <title>vavi : le site que Claude écrit, en ligne et tenu</title>
 <meta name="description" content="Claude écrit votre site ou votre app. vavi l'héberge en Europe avec la base de données, les comptes, la réservation et le paiement, et montre comment c'est sécurisé.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icone/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icone/apple-touch-icon.png">
 <link rel="canonical" href="__CONSOLE__/__LANGUE__">
 <link rel="alternate" hreflang="fr" href="__CONSOLE__/fr">
 <link rel="alternate" hreflang="en" href="__CONSOLE__/en">
