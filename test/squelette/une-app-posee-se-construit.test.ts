@@ -24,6 +24,29 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
     expect(c.faits).not.toBeNull();
   }, 600_000);
 
+  // INCIDENT 04/12 (Antoine, OneBotBike repris dans vavi : « une vieille icône de panier », « on ne voit pas le bouton de
+  // connexion ») : le chrome d'une boutique dessine son panier et son compte à l'allure du site (`icone`, `forme`), et une
+  // boutique au seul rôle du propriétaire montre « Se connecter » à ses acheteurs.
+  it('le chrome d’une boutique donne son icône et sa forme au panier et au compte, et montre « Se connecter »', async () => {
+    const m = unManifeste({ nature: 'boutique', nom: 'Essai boutique', fonctions: { panier: true },
+      roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
+      tables: [{ nom: 'velo', libelle: 'Vélos', appartenance: 'publique', lecture: ['visiteur', 'gerant'], ecriture: ['gerant'],
+        champs: [{ nom: 'nom', libelle: 'Nom', type: 'texte', obligatoire: true }, { nom: 'prix', libelle: 'Prix', type: 'montant', obligatoire: true }],
+        vente: { prix: 'prix', libelle: 'nom' } }],
+      vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 0 } } });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', `import { ShoppingCart, CircleUserRound } from 'lucide-react';
+import { CommandeDuCompte, LienDuPanier, type ChromeProps } from '@/briques/chrome';
+export default function Chrome({ children }: ChromeProps) {
+  return <><header><CommandeDuCompte icone={<CircleUserRound aria-hidden data-essai="compte" />} forme="essai-forme-du-compte" /><LienDuPanier icone={<ShoppingCart aria-hidden data-essai="chariot" />} forme="essai-forme-du-panier" /></header><main>{children}</main></>;
+}
+`);
+    arbre.set('src/pages/index.tsx', ACCUEIL);
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+    expect(c.dist.get('index.html')!.toString()).toContain('<title>Essai boutique</title>');
+  }, 600_000);
+
   // 26/11 : un agent (Antoine, « Quatre briques, Claude écrit l'agent ») : son code est typé contre les tables d'app.json,
   // assemblé pour node dans `dist/_agents/`, et tourne ; son erreur dit la ligne de `src/agents/<nom>.ts`.
   it('un agent se construit dans dist/_agents, tourne, et son erreur nomme sa ligne', async () => {

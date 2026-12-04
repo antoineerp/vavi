@@ -22,17 +22,23 @@ describe('le menu', () => {
   it('« Se connecter » seulement si l’on entre par un compte (Antoine, 26/11 : un site vitrine n’en a pas)', () => {
     const publique = { acces: { nature: 'public' } }, privee = { acces: { nature: 'role' } };
     const proprietaire = { obtenu: 'proprietaire' };
-    expect(onEntreParUnCompte([publique], [proprietaire])).toBe(false); // vitrine qui reçoit ses messages
-    expect(onEntreParUnCompte([publique], [])).toBe(false);
-    expect(onEntreParUnCompte([publique, privee], [proprietaire])).toBe(true); // un espace derrière un compte
-    expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'inscription' }])).toBe(true); // on s'inscrit seul
-    expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'paiement' }])).toBe(true); // on achète l'accès
+    expect(onEntreParUnCompte([publique], [proprietaire], false)).toBe(false); // vitrine qui reçoit ses messages
+    expect(onEntreParUnCompte([publique], [], false)).toBe(false);
+    expect(onEntreParUnCompte([publique, privee], [proprietaire], false)).toBe(true); // un espace derrière un compte
+    expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'inscription' }], false)).toBe(true); // on s'inscrit seul
+    expect(onEntreParUnCompte([publique], [proprietaire, { obtenu: 'paiement' }], false)).toBe(true); // on achète l'accès
   });
   it('« Se connecter » au site seulement si des visiteurs ont un compte ; l’équipe entre par /manage (Antoine, 30/11)', () => {
-    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }])).toBe(false); // le propriétaire seul : /manage
-    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation' }, { obtenu: 'habilitation' }])).toBe(false); // son équipe
-    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'inscription' }])).toBe(true);
-    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'paiement' }])).toBe(true);
-    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation', client: true }])).toBe(true); // l'espace d'un client
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }], false)).toBe(false); // le propriétaire seul : /manage
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation' }, { obtenu: 'habilitation' }], false)).toBe(false); // son équipe
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'inscription' }], false)).toBe(true);
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'paiement' }], false)).toBe(true);
+    expect(lesVisiteursOntUnCompte([{ obtenu: 'proprietaire' }, { obtenu: 'invitation', client: true }], false)).toBe(true); // l'espace d'un client
+  });
+  it('une boutique a des acheteurs à compte, même au seul rôle du propriétaire (INCIDENT 04/12, OneBotBike : pas de « Se connecter »)', () => {
+    const proprietaire = [{ obtenu: 'proprietaire' }];
+    expect(lesVisiteursOntUnCompte(proprietaire, true)).toBe(true);
+    expect(onEntreParUnCompte([{ acces: { nature: 'public' } }], proprietaire, true)).toBe(true);
+    expect(onEntreParUnCompte([{ acces: { nature: 'public' } }], [], true)).toBe(true);
   });
 });
