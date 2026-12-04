@@ -387,6 +387,7 @@ document.querySelectorAll('[data-copier]').forEach(function(b){
     try{navigator.clipboard.writeText(t).then(ok,selectionner)}catch(e){selectionner()}
   });
 });
+var auDebut=function(){document.querySelectorAll('video').forEach(function(v){v.pause();try{v.currentTime=0}catch(e){}})};auDebut();addEventListener('pageshow',auDebut);
 try{navigator.sendBeacon('/api/audience/accueil',JSON.stringify({chemin:location.pathname,referent:document.referrer,utm:location.search}))}catch(e){}
 document.querySelectorAll('a[href^="https://claude.ai/"]').forEach(function(a){a.addEventListener('click',function(){try{navigator.sendBeacon('/api/audience/accueil',JSON.stringify({chemin:location.pathname,referent:document.referrer,utm:location.search,geste:'clic_claude'}))}catch(e){}})});
 </script>
