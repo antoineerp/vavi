@@ -124,17 +124,39 @@ export async function revenir(id: string, version: number) {
   retour(id, r.revenu && r.apercu === 'a_construire' ? { fait: 'revenu', version: String(r.version), construire: 'oui' } : { fait: 'revenu', version: String(r.revenu ? r.version : 0) }, 'versions');
 }
 
+/** Les noms que l'écran Clés secrètes peut poser, remplacer ou retirer : ceux des connecteurs, des clients OAuth, des
+ * calendriers et des appels entrants ont leur écran. `null` : le nom est permis ; sinon l'erreur à rendre. */
+function refusDuNomDeSecret(nom: string): string | null {
+  if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(nom)) return 'secret_mal_forme';
+  if (nom.startsWith(PREFIXE_DU_SECRET) || nom.startsWith(PREFIXE_DU_CLIENT)) return 'secret_d_un_connecteur';
+  if (nom.startsWith(PREFIXE_DU_CALENDRIER)) return 'secret_d_un_calendrier';
+  if (nom === SECRET_DES_APPELS_ENTRANTS) return 'secret_des_appels_entrants';
+  return null;
+}
+
+/** Pose une clé, ou la REMPLACE si son nom existe déjà (04/12, Antoine : « je me suis trompé dans une clé ») : la valeur
+ * d'avant n'est jamais relue ni montrée, la nouvelle l'écrase. */
 export async function poserUnSecret(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
   const nom = String(formulaire.get('nom') ?? '').trim();
   const valeur = String(formulaire.get('valeur') ?? '');
-  if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(nom) || valeur.length === 0 || valeur.length > 8000) retour(id, { erreur: 'secret_mal_forme' }, 'secrets');
-  if (nom.startsWith(PREFIXE_DU_SECRET) || nom.startsWith(PREFIXE_DU_CLIENT)) retour(id, { erreur: 'secret_d_un_connecteur' }, 'secrets');
-  if (nom.startsWith(PREFIXE_DU_CALENDRIER)) retour(id, { erreur: 'secret_d_un_calendrier' }, 'secrets');
-  if (nom === SECRET_DES_APPELS_ENTRANTS) retour(id, { erreur: 'secret_des_appels_entrants' }, 'secrets');
+  if (valeur.length === 0 || valeur.length > 8000) retour(id, { erreur: 'secret_mal_forme' }, 'secrets');
+  const refus = refusDuNomDeSecret(nom);
+  if (refus) retour(id, { erreur: refus }, 'secrets');
+  const remplace = formulaire.get('remplacer') === 'oui';
   const c = await laConsole(`/projets/${id}`);
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, valeur));
-  retour(id, r.lu ? { fait: 'secret', nom } : { erreur: 'panne' }, 'secrets');
+  retour(id, r.lu ? { fait: remplace ? 'secret_remplace' : 'secret', nom } : { erreur: 'panne' }, 'secrets');
+}
+
+/** Retire une clé de l'écran Clés secrètes (mêmes noms permis que pour la poser). */
+export async function retirerUnSecret(id: string, nom: string) {
+  if (!ID.test(id)) redirect('/projets');
+  const refus = refusDuNomDeSecret(nom);
+  if (refus) retour(id, { erreur: refus }, 'secrets');
+  const c = await laConsole(`/projets/${id}/secrets`);
+  const r = await c.projets.retirerUnSecret(c.compte, id, nom);
+  retour(id, r.lu ? { fait: 'secret_retire', nom } : { erreur: 'panne' }, 'secrets');
 }
 
 /** Branche un connecteur : un modèle complété (`modele`), ou « autre logiciel ». Gardé comme un secret scellé. */
