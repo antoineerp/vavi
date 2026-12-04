@@ -214,7 +214,11 @@ function lisible(m: Manifeste, s: string, t: Table, l: string): string {
     rattachee: roles.length ? `(${s}.a_un_role(${tableau(roles)}) and ${s}.${t.parent}_lisible(${l}.${colonneDeLaMere(t)}))` : 'false',
   }[t.appartenance];
   const auteurs = ecrivains(m, t);
-  return auteurs.length ? `(${parAppartenance} or (${siens} and ${s}.a_un_role(${tableau(auteurs)})))` : parAppartenance;
+  // Qui a commandé relit SES commandes, rôle ou non : l'acheteur d'une boutique crée son compte à la porte, au courriel de
+  // sa commande (`lib/vente/les-commandes.ts` la lui rattache), sans rôle déclaré. INCIDENT 04/12 (OneBotBike) : une
+  // boutique au seul rôle du propriétaire n'offrait aucun compte à ses acheteurs ; offert, il n'aurait rien lu.
+  const parLAppartenance = t.nom === TABLE_DE_LA_COMMANDE ? `(${parAppartenance} or ${siens})` : parAppartenance;
+  return auteurs.length ? `(${parLAppartenance} or (${siens} and ${s}.a_un_role(${tableau(auteurs)})))` : parLAppartenance;
 }
 
 /**

@@ -29,7 +29,7 @@ export const REGLES: readonly Regle[] = [
 
   // ── Chrome
   regle({ id: 'ecrire-le-chrome', sujet: 'chrome',
-    texte: 'Écrivez `src/Chrome.tsx` : un composant par défaut qui reçoit `ChromeProps` de `@/briques/chrome` et rend l’en-tête (chaque entrée de `menu`, `<CommandeDuCompte />` une fois, un menu repliable au téléphone), puis `children`, puis le pied.',
+    texte: 'Écrivez `src/Chrome.tsx` : un composant par défaut qui reçoit `ChromeProps` de `@/briques/chrome` et rend l’en-tête (chaque entrée de `menu`, `<CommandeDuCompte />` une fois, un menu repliable au téléphone), puis `children`, puis le pied. `<CommandeDuCompte>` et `<LienDuPanier>` prennent l’allure du site : `icone` (l’icône de lucide-react ou le dessin que la direction choisit) et `forme` (les classes du bouton, à la place des leurs).',
     tenuePar: { controle: 'roles' } }),
 
   regle({ id: 'l-en-tete-de-la-vitrine', porte: 'facade', sujet: 'chrome',
@@ -139,7 +139,7 @@ export const REGLES: readonly Regle[] = [
     texte: 'Un rôle obtenu par `paiement` se vend par `<AccesPaye role="…" />` de `@/briques/AccesPaye`, sur une page que la personne voit avant de l’avoir : il montre le prix et la durée de son `offre`, ouvre le paiement de la plateforme, et le rôle arrive à la confirmation du paiement. Le prix ne s’écrit nulle part ailleurs ; sans prix dans la demande, `prix` reste null.',
     natures: ['boutique', 'app'], porte: 'acces', tenuePar: { controle: 'couverture' } }),
   regle({ id: 'pages-du-cadre', sujet: 'roles',
-    texte: 'La porte (`/connexion`), l’administration (`/manage`) et « Mon compte » (`/mon-compte`) sont servies par le cadre : ne les écrivez pas. Le propriétaire et son équipe entrent par `/manage` : aucune page publique ni le chrome ne portent de lien « Se connecter », « Espace propriétaire » ou « Administration » ; seul `<CommandeDuCompte />` montre « Se connecter », et seulement quand des visiteurs ont un compte à eux (un rôle obtenu par inscription ou paiement, ou un espace client). Dites au propriétaire que l’administration de son site est à l’adresse du site suivie de `/manage`.',
+    texte: 'La porte (`/connexion`), l’administration (`/manage`) et « Mon compte » (`/mon-compte`) sont servies par le cadre : ne les écrivez pas. Le propriétaire et son équipe entrent par `/manage` : aucune page publique ni le chrome ne portent de lien « Se connecter », « Espace propriétaire » ou « Administration » ; seul `<CommandeDuCompte />` montre « Se connecter », et seulement quand des visiteurs ont un compte à eux (un rôle obtenu par inscription ou paiement, ou un espace client, et dans toute app qui vend : qui achète y retrouve ses commandes). Dites au propriétaire que l’administration de son site est à l’adresse du site suivie de `/manage`.',
     tenuePar: { fige: 'src/briques/Porte.tsx' } }),
 
   // ── Formulaires

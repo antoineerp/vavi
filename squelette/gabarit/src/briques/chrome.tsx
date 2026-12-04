@@ -7,6 +7,11 @@
  *
  * Ce qu'il remplace : le compte et le panier écrits en texte (« Se connecter », « Panier ») ; un pied laissé à l'écriture
  * de chaque app, réduit à une ligne ; et, sur la vitrine, les écrans de travail d'une personne connectée listés au menu.
+ *
+ * LE CADRE TIENT CE QUI SE MONTRE ET OÙ IL MÈNE, L'AGENT EN DESSINE L'ALLURE. `<CommandeDuCompte>` et `<LienDuPanier>`
+ * prennent l'icône du site (`icone`) et sa forme (`forme` : les classes du bouton, à la place des leurs). INCIDENT 04/12
+ * (Antoine, OneBotBike repris dans vavi : « on voit une vieille icône de panier ») : le sac et la forme de ces deux
+ * commandes étaient écrits ici, les mêmes sur tous les sites ; le chrome de l'agent ne pouvait pas suivre sa direction.
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -40,19 +45,21 @@ const forme = (legende: boolean): string => `inline-flex items-center whitespace
  * obtient seul) n'en rend rien : un site vitrine n'a pas de « Se connecter ». « Se connecter » ne se montre qu'aux
  * visiteurs qui ont un compte à eux (`lesVisiteursOntUnCompte`) : le propriétaire et son équipe entrent par `/manage`.
  */
-export function CommandeDuCompte({ className = '', legende = false }: { readonly className?: string; readonly legende?: boolean }) {
+export function CommandeDuCompte({ className = '', legende = false, icone: iconeDuSite, forme: formeDuSite }: AlluresDuChrome) {
   const { compte, roles, seDeconnecter } = useSession();
   const [ouvert, ouvrir] = useState(false);
   const L = libellesPour(langueCourante());
-  if (!onEntreParUnCompte(PAGES, APP.roles)) return null;
-  const icone = <UserRound aria-hidden className="size-5" strokeWidth={1.75} />;
-  if (!compte && !lesVisiteursOntUnCompte(APP.roles)) return null;
-  if (!compte) return <Link to={PORTE} data-cadre="entrer" className={`${forme(legende)} ${className}`}>{icone}{L.seConnecter}</Link>;
+  const vend = APP.fonctions.panier;
+  if (!onEntreParUnCompte(PAGES, APP.roles, vend)) return null;
+  const icone = iconeDuSite === undefined ? <UserRound aria-hidden className="size-5" strokeWidth={1.75} /> : iconeDuSite;
+  if (!compte && !lesVisiteursOntUnCompte(APP.roles, vend)) return null;
+  const leBouton = formeDuSite ?? forme(legende);
+  if (!compte) return <Link to={PORTE} data-cadre="entrer" className={`${leBouton} ${className}`}>{icone}<span>{L.seConnecter}</span></Link>;
   const espace = arriveePour(roles);
   const entree = 'rounded-md px-3 py-2 text-left text-sm hover:bg-muted';
   return (
     <div data-cadre="compte" className={`relative ${className}`} onKeyDown={(e) => { if (e.key === 'Escape') ouvrir(false); }}>
-      <button type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => ouvrir(!ouvert)} className={forme(legende)}>{icone}{L.monEspace}</button>
+      <button type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => ouvrir(!ouvert)} className={leBouton}>{icone}<span>{L.monEspace}</span></button>
       <div role="menu" hidden={!ouvert} onClick={() => ouvrir(false)}
         className="absolute right-0 z-50 mt-2 grid min-w-48 rounded-md border border-border bg-background p-1 text-foreground shadow-md">
         {espace !== '/' ? <Link role="menuitem" to={espace} className={entree}>{L.monEspace}</Link> : null}
@@ -63,16 +70,27 @@ export function CommandeDuCompte({ className = '', legende = false }: { readonly
   );
 }
 
-/** Le sac du panier et la pastille de son nombre d'articles, à monter dans l'en-tête d'une app qui vend. Ailleurs, rien. */
-export function LienDuPanier({ className = '', legende = false }: { readonly className?: string; readonly legende?: boolean }) {
+/**
+ * L'allure qu'un chrome donne à ses commandes : `icone`, celle du site (un `<ShoppingCart />`, un dessin à lui ; `null` :
+ * aucune) ; `forme`, les classes de son bouton, qui remplacent celles du cadre ; `className` s'y ajoute.
+ */
+export interface AlluresDuChrome {
+  readonly className?: string;
+  readonly legende?: boolean;
+  readonly icone?: ReactNode;
+  readonly forme?: string;
+}
+
+/** Le panier et la pastille de son nombre d'articles, à monter dans l'en-tête d'une app qui vend. Ailleurs, rien. */
+export function LienDuPanier({ className = '', legende = false, icone, forme: formeDuSite }: AlluresDuChrome) {
   const lignes = usePanier();
   const L = libellesPour(langueCourante());
   if (!APP.fonctions.panier) return null;
   const nombre = lignes.reduce((n, l) => n + l.quantite, 0);
   return (
     <Link to="/panier" data-cadre="panier" aria-label={`${L.panier} (${nombre})`}
-      className={`relative ${legende ? forme(true) : `inline-flex size-10 items-center justify-center ${AU_DOIGT}`} ${className}`}>
-      <ShoppingBag aria-hidden className="size-5" strokeWidth={1.75} />{legende ? <span aria-hidden>{L.panier}</span> : null}
+      className={`relative ${formeDuSite ?? (legende ? forme(true) : `inline-flex size-10 items-center justify-center ${AU_DOIGT}`)} ${className}`}>
+      {icone === undefined ? <ShoppingBag aria-hidden className="size-5" strokeWidth={1.75} /> : icone}{legende ? <span aria-hidden>{L.panier}</span> : null}
       {nombre > 0 ? (
         <span aria-hidden className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-5 text-primary-foreground tabular-nums">
           {nombre > 99 ? '99+' : nombre}

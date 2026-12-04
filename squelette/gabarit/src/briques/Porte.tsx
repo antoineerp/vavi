@@ -64,7 +64,7 @@ export function Porte() {
   const changer = (m: Mode) => { setMessage(null); setMode(m); };
   const action = mode === 'entrer' ? L.seConnecter : mode === 'oublie' ? L.envoyerLeLien : L.creerUnCompte;
 
-  const visiteurs = lesVisiteursOntUnCompte(APP.roles);
+  const visiteurs = lesVisiteursOntUnCompte(APP.roles, APP.fonctions.panier);
   // Sans comptes de visiteurs, seule une personne invitée crée le sien ici (son rôle l'attend sur ce courriel) : la porte
   // le lui dit, au lieu d'offrir l'inscription à tous (Antoine, 30/11 : une app privée proposait « Créer un compte »).
   const inscription = visiteurs || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
