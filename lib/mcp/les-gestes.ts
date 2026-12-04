@@ -47,9 +47,10 @@ import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from 
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
 import { jouerLaRecette, leDernierPassage } from './la-recette';
-import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
+import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, lireLesImages, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
 import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
+import { CHEMIN_DES_VIDEOS, TAILLE_MAX_D_UNE_VIDEO, VIDEOS_MAX, avecLeFichierDeLaVideo, avecLesVideosDeclarees, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo, lireLesVideos } from '@/lib/images/la-video';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
 import { FORMES_D_ACCES, lienDUnConnecteurACle } from '@/lib/connecteurs/l-acces';
 import { cheminDeLAgent } from '@/lib/backend/app/les-agents';
@@ -723,6 +724,50 @@ export async function reprendreDesImages(c: Contexte, a: { project: string; work
   if (!w.lu) return panne(w.pourquoi);
   if (!w.valeur.applique) return 'conflit' in w.valeur ? refuser('conflit', 'The photos changed while they were taken.', { fichiers: w.valeur.conflit }) : refuser('chantier_requis', 'The work session was closed.');
   return fait({ version: w.valeur.version, images: r.dits, next: 'Show each set image with `<Photo nom="…" />` from `@/briques/Photo`, then run `build_preview`. vavi keeps the person\'s declaration with each image; it does not judge the rights.' });
+}
+
+/**
+ * Les vidéos de l'app (Antoine, 04/12) : déclarées dans `src/videos.json` ; celles qui ont une adresse sont lues par la porte
+ * de sortie, reconnues (MP4, WebM), gardées au magasin sous leur empreinte, avec la déclaration de droits de la personne ; les
+ * autres attendent le fichier que le propriétaire dépose dans « Gérer le contenu ». En une version.
+ */
+export async function poserDesVideos(c: Contexte, a: { project: string; work_session: string; rights?: string; videos: readonly { name: string; alt: string; poster?: string; url?: string }[] }): Promise<Rendu> {
+  const p = await leChantier(c, a.project, a.work_session);
+  if (!p.ok) return p.refus;
+  const avecAdresse = a.videos.filter((x) => x.url);
+  const droits = (a.rights ?? '').trim();
+  const magasin = c.magasin;
+  const f = await lesFichiers(c, a.project);
+  if (!f.ok) return f.refus;
+  const actuel = f.valeur.get(CHEMIN_DES_VIDEOS);
+  const declarees = a.videos.slice(0, VIDEOS_MAX);
+  const d = avecLesVideosDeclarees(actuel, declarees.map((x) => ({ nom: x.name, alt: x.alt, affiche: x.poster })), new Set(Object.keys(lireLesImages(f.valeur.get(CHEMIN_DES_IMAGES)))));
+  let texte = d.texte;
+  const dits = [...d.dits];
+  for (const x of declarees.filter((v) => v.url)) {
+    // Réparé, jamais refusé (D2) : la vidéo est déclarée, son fichier attend ce qui manque.
+    if (droits.length < 10) { dits.push(`${x.name}: file not taken (no declaration of rights: ask the person whether it is theirs, then call again with their words in \`rights\`); it waits for the owner's file.`); continue; }
+    if (!magasin) { dits.push(`${x.name}: file not taken (the storage of the videos is not configured on this vavi server); it waits for the owner's file.`); continue; }
+    const s = await fetchSortantEnOctets(x.url!, { hotesAutorises: [], toutHotePublic: true, tailleMaxOctets: TAILLE_MAX_D_UNE_VIDEO, delaiMs: 120_000, transport: c.sortie, resolveur: c.resolveur })
+      .catch((e: unknown) => `the site did not answer: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
+    const raison = typeof s === 'string' ? s : 'raison' in s ? `refused by vavi's gate: ${s.detail}` : !s.ok ? `the site answered ${s.statut}` : s.coupe ? `larger than ${TAILLE_MAX_D_UNE_VIDEO / 1024 / 1024} MB` : null;
+    if (raison || typeof s === 'string' || 'raison' in s) { dits.push(`${x.name}: file not taken (${raison}); it waits for the owner's file.`); continue; }
+    const format = leFormatDUneVideo(s.octets);
+    if (!format) { dits.push(`${x.name}: file not taken (${estUnMov(s.octets) ? 'a QuickTime .mov, which only Safari plays: the person exports it as MP4' : 'not an MP4 or WebM video: give the direct address of the file, read in <video src> or <source src>'}); it waits for the owner's file.`); continue; }
+    const fichier = leFichierDeLaVideo(s.octets, format);
+    try { await magasin.poser(laCleDeLaVideo(a.project, fichier), Buffer.from(s.octets), { type: format.type, cache: 'public, max-age=31536000, immutable' }); } catch { dits.push(`${x.name}: file not taken (vavi could not store it; try again in a moment).`); continue; }
+    const r = avecLeFichierDeLaVideo(texte, x.name, { source: `${c.adresse}/videos/${a.project}/${fichier}`, type: format.type, reprise: { depuis: x.url!, droits, le: new Date().toISOString() } });
+    if (r.ok) { texte = r.texte; dits.push(`${x.name}: file set (${Math.round(s.octets.length / 1024 / 1024 * 10) / 10} MB).`); }
+  }
+  const sansFichier = Object.entries(lireLesVideos(texte)).filter(([n, v]) => declarees.some((x) => x.name === n) && !v.source).map(([n]) => n);
+  if (texte === actuel) return fait({ videos: dits, written: false, next: 'Nothing changed.' });
+  const w = await c.projets.appliquer(c.compte, a.project, { chantier: a.work_session, attendus: { [CHEMIN_DES_VIDEOS]: actuel === undefined ? null : empreinteDuFichier(actuel) },
+    ecrits: new Map([[CHEMIN_DES_VIDEOS, texte]]), supprimes: [], pourquoi: `videos declared: ${declarees.map((x) => x.name).join(', ')}${avecAdresse.length ? `, rights declared by the person: "${droits.slice(0, 200)}"` : ''}` });
+  if (!w.lu) return panne(w.pourquoi);
+  if (!w.valeur.applique) return 'conflit' in w.valeur ? refuser('conflit', 'The videos changed meanwhile.', { fichiers: w.valeur.conflit }) : refuser('chantier_requis', 'The work session was closed.');
+  return fait({ version: w.valeur.version, videos: dits,
+    ...(sansFichier.length ? { waiting_for_a_file: sansFichier, tell_the_person: 'Say in their words that the page shows the waiting photo until they drop their video file in the console, « Gérer le contenu » › Vidéos (MP4, 60 MB at most).' } : {}),
+    next: 'Show each video with `<Video nom="…" />` (an opening video: `<Video nom="…" ouverture className="…" />`) from `@/briques/Video`, then run `build_preview`.' });
 }
 
 /**

@@ -234,7 +234,7 @@ export const REGLES: readonly Regle[] = [
     texte: 'Une ligne à photo montrée sur la vitrine se présente sa photo d’abord, la chose elle-même, par `<CarteDObjet>` dans `<GrilleDObjets>` ou par votre mosaïque ; sa page, par `<FicheDObjet>` ou votre fiche, avec ses gestes.',
     natures: ['boutique', 'app'], porte: 'vitrine' }),
   regle({ id: 'des-photos-reelles', porte: 'facade', sujet: 'images',
-    texte: 'Une photo se pose par l’outil `search_images`, puis s’affiche par `<Photo nom="…" />` de `@/briques/Photo`. Un accueil public qui ne montre pas l’app par `<ApercuDuProduit />` ouvre sur une photo du sujet. Leurs crédits sont servis par le cadre et liés depuis le pied.',
+    texte: 'Une photo se pose par l’outil `search_images`, puis s’affiche par `<Photo nom="…" />` de `@/briques/Photo`. Un accueil public qui ne montre pas l’app par `<ApercuDuProduit />` ouvre sur une photo du sujet. Leurs crédits sont servis par le cadre et liés depuis le pied. Une vidéo (celle qui ouvre l’accueil, le film d’un produit) se déclare par l’outil `set_videos` et s’affiche par `<Video nom="…" />` de `@/briques/Video` (`ouverture` : lue seule, sans le son, en boucle) ; tant que son fichier manque, sa photo d’attente s’affiche à sa place.',
     tenuePar: { controle: 'code' } }),
   regle({ id: 'le-kit', sujet: 'design',
     texte: 'Composez avec le kit `@/ui/*` (shadcn/ui) et les icônes de `lucide-react`. Tailwind est en version quatre : l’opacité d’une couleur s’écrit `bg-primary/10`.',

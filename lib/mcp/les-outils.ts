@@ -147,6 +147,19 @@ export const DEFINITIONS = {
     description: 'Takes images from a site the person names (their current site, a site they own) into the app, under their declaration of rights. Use it only when the person says the images are theirs or that the owner agreed; otherwise ask them first. Quote their words in `rights`: vavi keeps them with each image, with the date and the original address, and does not judge the rights. Each image is downloaded by vavi (https only), checked as a real JPEG, PNG or WebP, stripped of its metadata, stored and served by vavi; a page shows it with `<Photo nom="…" />`.',
     geste: (c, a) => g.reprendreDesImages(c, a),
   }),
+  set_videos: def({
+    title: 'Set the videos', lecture: false,
+    entree: z.object({ project: projet, work_session: chantier,
+      rights: z.string().min(10).max(500).optional().describe('Required with any `url`: the person\'s own words, quoted, saying the videos are theirs or that the owner agreed.'),
+      videos: z.array(z.object({
+        name: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/).describe('The name a page shows it by: `<Video nom="…" />`.'),
+        alt: z.string().min(3).max(200).describe('What the video shows, in the language of the app.'),
+        poster: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/).optional().describe('A photo of src/images.json shown before it plays, and in its place until its file is there.'),
+        url: z.string().url().max(2000).optional().describe('The direct https address of the video file (MP4 or WebM, 60 MB at most) on a site of the person, read in the page\'s <video src> or <source src>. Leave it out when there is none: the owner drops the file in the console.'),
+      })).min(1).max(6) }),
+    description: 'Declares the videos of the app (src/videos.json, which you never write): an opening video at the top of a page, a film of the product, a tutorial. A page shows one with `<Video nom="…" ouverture />` from `@/briques/Video` (`ouverture`: plays by itself, muted, looping, without controls; otherwise the visitor starts it). With `url`, vavi downloads the file from the person\'s site under their declaration of rights (quote them in `rights`), checks it is a real MP4 or WebM and serves it. Without `url`, the video waits for its file, which the owner drops in the console (« Gérer le contenu » › Vidéos); until then its `poster` photo shows in its place, so the page is never empty: tell the person. A YouTube or Vimeo link the person gives is not a file: embed its player (`https://www.youtube-nocookie.com/embed/<id>`) in an iframe instead.',
+    geste: (c, a) => g.poserDesVideos(c, a),
+  }),
   try_agent: def({
     title: 'Try an agent', lecture: false,
     entree: z.object({ project: projet, name: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/).describe('The agent of app.json `agents`.'),

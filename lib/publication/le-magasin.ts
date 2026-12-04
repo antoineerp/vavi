@@ -15,6 +15,8 @@ export interface Magasin {
   /** `'absent'` : la clé n'existe pas ; une exception : le magasin n'a pas répondu (jamais confondu avec absent). */
   tete(cle: string): Promise<TeteDObjet | 'absent'>;
   lire(cle: string): Promise<Objet | 'absent'>;
+  /** Les octets `debut`..`fin` (compris) et la taille de l'objet entier : une vidéo se lit par morceaux (04/12). */
+  lireUnMorceau?(cle: string, debut: number, fin: number): Promise<{ readonly octets: Buffer; readonly taille: number; readonly type: string } | 'absent'>;
 }
 
 export type LectureDuMagasin = { readonly lu: true; readonly magasin: Magasin } | { readonly lu: false; readonly manque: readonly string[] };
@@ -44,6 +46,14 @@ export function magasinS3(env: Readonly<Record<string, string | undefined>> = pr
       try {
         const r = await client.send(new GetObjectCommand({ Bucket, Key: cle }));
         return { octets: Buffer.from(await r.Body!.transformToByteArray()), type: r.ContentType ?? 'application/octet-stream', meta: r.Metadata ?? {} };
+      } catch (e) { if (estAbsent(e)) return 'absent'; throw e; }
+    },
+    async lireUnMorceau(cle, debut, fin) {
+      try {
+        const r = await client.send(new GetObjectCommand({ Bucket, Key: cle, Range: `bytes=${debut}-${fin}` }));
+        const taille = Number(/\/(\d+)$/.exec(r.ContentRange ?? '')?.[1] ?? NaN);
+        const octets = Buffer.from(await r.Body!.transformToByteArray());
+        return { octets, taille: Number.isFinite(taille) ? taille : octets.length, type: r.ContentType ?? 'application/octet-stream' };
       } catch (e) { if (estAbsent(e)) return 'absent'; throw e; }
     },
   } };

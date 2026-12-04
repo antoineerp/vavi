@@ -469,6 +469,29 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     // Sans les mots de la personne sur ses droits, l'outil ne part pas.
     await expect(appel('import_images', { project, work_session, rights: 'oui', images: [{ name: 'a', url: 'https://monsite.fr/a.png', alt: 'aaa' }] })).rejects.toThrow(/import_images/);
   });
+  it('04/12 — set_videos déclare les vidéos ; une adresse est reprise sous la déclaration de la personne, sinon le fichier attend la console', async () => {
+    const { project, work_session } = await unChantier();
+    const mp4 = Uint8Array.from([0, 0, 0, 24, ...[...'ftypisom'].map((x) => x.charCodeAt(0)), 0, 0, 2, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const mov = Uint8Array.from([0, 0, 0, 20, ...[...'ftypqt  '].map((x) => x.charCodeAt(0)), 0, 0, 0, 0, 1, 2, 3, 4]);
+    Object.assign(c, { resolveur: async () => ['93.184.216.34'],
+      sortie: (async (u: string) => new Response(u.endsWith('.mov') ? mov : mp4, { status: 200 })) as typeof fetch });
+    // Sans les mots de la personne : la vidéo est déclarée, son fichier attend (réparé, jamais refusé).
+    const sans = await ok('set_videos', { project, work_session, videos: [{ name: 'ouverture', alt: 'Le vélo plié en ville', url: 'https://monsite.fr/o.mp4', poster: 'absente' }] });
+    expect(sans.waiting_for_a_file).toEqual(['ouverture']);
+    expect((sans.videos as string[]).join(' ')).toMatch(/poster « absente » is not a photo[\s\S]*no declaration of rights/);
+    const r = await ok('set_videos', { project, work_session, rights: 'Antoine : « c’est ma vidéo »', videos: [
+      { name: 'ouverture', alt: 'Le vélo plié en ville', url: 'https://monsite.fr/o.mp4' }, { name: 'iphone', alt: 'Un essai', url: 'https://monsite.fr/e.mov' }] });
+    expect((r.videos as string[])[0]).toMatch(/^ouverture: file set/);
+    expect((r.videos as string[])[1]).toMatch(/QuickTime \.mov/);
+    expect(r.waiting_for_a_file).toEqual(['iphone']);
+    const f = await ok('read_files', { project, paths: ['src/videos.json'] });
+    const v = JSON.parse((f.files as { content: string }[])[0]!.content) as Record<string, { source?: string; type?: string; reprise?: { droits: string } }>;
+    expect(v.ouverture).toMatchObject({ type: 'video/mp4', reprise: { droits: 'Antoine : « c’est ma vidéo »' } });
+    expect(v.ouverture!.source).toMatch(new RegExp(`/videos/${project}/[0-9a-f]{32}\\.mp4$`));
+    expect(v.iphone!.source).toBeUndefined();
+    expect((c.magasin as ReturnType<typeof unMagasinEnMemoire>).ecrits.some((k) => k.startsWith(`videos/${project}/`))).toBe(true);
+    expect((await refus('apply_changes', { project, work_session, why: 'écrire les vidéos', changes: [{ path: 'src/videos.json', content: '{}' }] })).code).toBe('fichier_du_cadre');
+  });
   it('26/11 — try_agent fait tourner l’agent du build vert sur une copie, et rend son résultat, son journal, son erreur avec sa ligne', async () => {
     const app = { ...APP_JSON,
       agents: [{ nom: 'tri', libelle: 'Tri', dit: 'Classe les demandes chaque matin.', reveil: { type: 'horaire', cadence: 'quotidien', heure: 7 } }] };

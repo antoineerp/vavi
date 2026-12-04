@@ -38,7 +38,7 @@ const MONTRES = [
 export const CHEMINS_DERIVES = ['app.json', 'src/donnees/types.ts', 'src/styles/tokens.css', 'index.html', 'package.json'] as const;
 
 /** `vavi-gabarit.json` : la version du gabarit fixée sur le projet (`lib/projets/le-gabarit-du-projet`). */
-export const POSES_PAR_UN_OUTIL = ['src/images.json', 'src/referencement.json', 'vavi-paquets.json', 'vavi-gabarit.json'] as const;
+export const POSES_PAR_UN_OUTIL = ['src/images.json', 'src/videos.json', 'src/referencement.json', 'vavi-paquets.json', 'vavi-gabarit.json'] as const;
 
 function fichiersDu(dossier: string): string[] {
   return readdirSync(dossier).flatMap((n) => {
