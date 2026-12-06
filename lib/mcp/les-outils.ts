@@ -18,6 +18,7 @@ import { META_DE_LA_VUE, META_DE_LA_VUE_SEULE } from './la-vue';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
 import { laFormeDAppJson } from '@/lib/backend/app/l-exemple-d-app-json';
 import { Nature } from '@/lib/backend/app/manifeste';
+import { horsDeLaPortee } from './la-portee';
 
 const projet = z.string().min(1).max(64).describe('The project id, as `list_projects` returns it.');
 const chantier = z.string().min(1).max(64).describe('The id of the open work session, as `ouvrir_chantier` returned it.');
@@ -80,9 +81,9 @@ export const DEFINITIONS = {
   }),
   write_notes: def({
     title: 'Write the project notes', lecture: false,
-    entree: z.object({ project: projet, notes: z.string().max(LONGUEUR_DES_NOTES).describe('The whole notes, rewritten: short lines in English.'),
+    entree: z.object({ project: projet, notes: z.string().max(LONGUEUR_DES_NOTES).describe('The whole notes, rewritten: short lines in English, under the headings ## Client, ## Brand, ## Decisions, ## Requests (the `template` of `project_notes`).'),
       read_fingerprint: z.string().min(1).max(64).describe('The fingerprint of the notes as you read them (`none` when there were none).') }),
-    description: 'The lasting notes of the project, kept across conversations and shown to the person in the vavi console: the person\'s choices that the code does not show (audience, tone, colours or ideas they refused, what they asked to keep). Not what you did: that is in the history. Read them in `get_project_state` or `ouvrir_chantier` and follow them; when the person states a lasting choice, add it here in the same turn.',
+    description: 'The memory of THIS project, kept across conversations and shown to the person in the vavi console; it never holds anything of another project. Four headings: Client (who, trade, audience, languages), Brand (colours, fonts, logo, tone, words), Decisions (each lasting choice or refusal, dated, with why), Requests (what the person asked, dated, done or still to do). Read them in `get_project_state` or `ouvrir_chantier` with `recent_requests`, and follow them; when the person states a choice or a request, add it here in the same turn.',
     geste: (c, a) => g.ecrireLesNotes(c, a),
   }),
   ouvrir_chantier: def({
@@ -267,6 +268,9 @@ export type Appel = { readonly connu: false } | { readonly connu: true; readonly
 export async function appelerUnOutil(c: g.Contexte, nom: string, args: unknown): Promise<Appel> {
   if (!Object.hasOwn(TOUTES, nom)) return { connu: false };
   const d = TOUTES[nom]!;
+  // Un branchement lié à un projet (`la-portee.ts`) : tout autre projet est refusé avant même que l'entrée ne soit relue.
+  const autre = horsDeLaPortee(c.portee, args);
+  if (autre !== null) return { connu: true, rendu: g.refuserHorsDuBranchement(autre) };
   const e = d.entree.safeParse(args ?? {});
   if (!e.success) return { connu: true, invalide: e.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ') };
   const rendu = await d.geste(c, e.data);

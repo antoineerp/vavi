@@ -19,6 +19,7 @@ import { adresseDeLaPlateforme } from './l-adresse';
 import { ouvrirUnSecret, scellerUnSecret } from './les-jetons';
 import { lesFichiersDansLaPage, lesFichiersEnEntier } from './la-vue';
 import { avecUneMemoire, etatSurSupabase, type EtatDeLAcces } from './l-etat-de-l-acces';
+import { branchementsSurSupabase, dansLaPortee, type Branchements, type Portee } from './la-portee';
 import { configurationPublique } from '@/lib/supabase/configuration';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { ouvrirLeNavigateur, preRendre } from '@/lib/seo/le-pre-rendu';
@@ -98,9 +99,10 @@ function lesGestesDeLaCopie(base: ReturnType<typeof clientDeService>, cle: NonNu
   };
 }
 
-export async function leContexteReel(compte: string): Promise<ContexteDuServeur> {
+/** `portee` : le seul projet qu'un branchement lié ouvre (`la-portee.ts`) ; absente, tous les projets du compte. */
+export async function leContexteReel(compte: string, portee?: Portee): Promise<ContexteDuServeur> {
   const base = clientDeService();
-  const projets = projetsSurSupabase(base);
+  const projets = dansLaPortee(projetsSurSupabase(base), portee);
   const magasin = magasinS3();
   /** Le code d'entrée du propriétaire dans son app (`unCodeDuProprietaire`), son adresse lue de son compte vavi ;
    * `null` : une app sans compte, ou rien de lisible (la porte s'affiche, comme avant). */
@@ -140,6 +142,7 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
     },
     outils: {
       compte, projets, base, magasin: magasin.lu ? magasin.magasin : null,
+      ...(portee ? { portee, branchements: lesBranchementsReels() } : {}),
       construire: (arbre, b) => enFile('build', () => construireLApp(arbre, b)),
       preRendre: (projet, dist, m) => enFile('pré-rendu', async () => {
         const publique = configurationPublique(process.env);
@@ -289,6 +292,10 @@ export async function compteDeLaSession(jeton: string): Promise<string | null> {
   const u = await clientDeService().auth.getUser(jeton);
   return u.error || !u.data.user ? null : u.data.user.id;
 }
+
+let branchements: Branchements | null = null;
+/** Les branchements de Claude liés à un seul projet, en base (`vavi_branchements`). */
+export const lesBranchementsReels = (): Branchements => (branchements ??= branchementsSurSupabase(clientDeService()));
 
 let etat: EtatDeLAcces | null = null;
 /** Les codes échangés et les déconnexions de Claude, en base ; la révocation lue au plus toutes les 30 s par compte. */

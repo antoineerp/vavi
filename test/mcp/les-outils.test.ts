@@ -516,7 +516,7 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
   it('26/11 — les notes durables : écrites par write_notes, relues à l’état et au chantier, jamais écrasées sans avoir été lues', async () => {
     const { project } = await unChantier();
     const etat = await ok('get_project_state', { project });
-    expect(etat.project_notes).toEqual({ text: null, fingerprint: 'none' });
+    expect(etat.project_notes).toMatchObject({ text: null, fingerprint: 'none', template: expect.stringContaining('## Decisions') });
     const w = await ok('write_notes', { project, notes: '- Warm tone.\n- No purple.', read_fingerprint: 'none' });
     const lue = (w.notes as { fingerprint: string }).fingerprint;
     expect((await refus('write_notes', { project, notes: '- Formal tone.', read_fingerprint: 'none' })).code).toBe('conflit');

@@ -23,9 +23,11 @@ export const DUREE_DU_RENOUVELLEMENT_MS = 30 * 24 * 60 * 60_000;
 export const PORTEE = 'projets';
 
 export interface Client { readonly redirections: readonly string[]; readonly nom: string }
-export interface Code { readonly client: string; readonly redirection: string; readonly compte: string; readonly defi: string }
-/** `emis` : l'instant d'émission (ms), que la déconnexion de Claude compare ; absent sur un jeton d'avant le 24/11. */
-export interface Acces { readonly compte: string; readonly client: string; readonly emis?: number }
+/** `attache` : le branchement lié à un seul projet (`la-portee.ts`, 06/12) ; absent, tous les projets du compte. */
+export interface Code { readonly client: string; readonly redirection: string; readonly compte: string; readonly defi: string; readonly attache?: string }
+/** `emis` : l'instant d'émission (ms), que la déconnexion de Claude compare ; absent sur un jeton d'avant le 24/11.
+ * `attache` : le branchement lié dont l'accès ne sort pas (`la-portee.ts`), porté du code au renouvellement. */
+export interface Acces { readonly compte: string; readonly client: string; readonly emis?: number; readonly attache?: string }
 
 type Piece = 'client' | 'code' | 'acces' | 'renouvellement' | 'vue' | 'liaison' | 'accord' | `secret:${string}`;
 const PREFIXE = 'vavi.';
@@ -113,7 +115,7 @@ export function echangerUnCode(code: unknown, client: unknown, redirection: unkn
   if (typeof verificateur !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verificateur) || defiDe(verificateur) !== c.valeur.defi) {
     return pasLu('code_verifier ne répond pas au défi (PKCE)');
   }
-  return lu({ compte: c.valeur.compte, client: c.valeur.client });
+  return lu({ compte: c.valeur.compte, client: c.valeur.client, ...(c.valeur.attache ? { attache: c.valeur.attache } : {}) });
 }
 
 /* ── L'ACCÈS ET SON RENOUVELLEMENT ──────────────────────────────────────── */
@@ -121,10 +123,11 @@ export function echangerUnCode(code: unknown, client: unknown, redirection: unkn
 export interface JetonsDelivres { access_token: string; token_type: 'Bearer'; expires_in: number; refresh_token: string; scope: string }
 
 export function delivrer(a: Acces, maintenant = Date.now()): JetonsDelivres {
+  const piece = { compte: a.compte, client: a.client, emis: maintenant, ...(a.attache ? { attache: a.attache } : {}) } satisfies Acces;
   return {
-    access_token: sceller('acces', { compte: a.compte, client: a.client, emis: maintenant } satisfies Acces, maintenant + DUREE_DE_L_ACCES_MS),
+    access_token: sceller('acces', piece, maintenant + DUREE_DE_L_ACCES_MS),
     token_type: 'Bearer', expires_in: DUREE_DE_L_ACCES_MS / 1000,
-    refresh_token: sceller('renouvellement', { compte: a.compte, client: a.client, emis: maintenant } satisfies Acces, maintenant + DUREE_DU_RENOUVELLEMENT_MS),
+    refresh_token: sceller('renouvellement', piece, maintenant + DUREE_DU_RENOUVELLEMENT_MS),
     scope: PORTEE,
   };
 }

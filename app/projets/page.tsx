@@ -20,6 +20,8 @@ import { deplacerLeProjet, publier } from './[id]/gestes';
 import { JOURS_DE_CORBEILLE, laCorbeille, lesJoursRestants } from '@/lib/projets/la-corbeille';
 import { lesProjetsPartages } from '@/lib/projets/les-invites';
 import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
+import { branchementsSurSupabase } from '@/lib/mcp/la-portee';
+import { LesBranchements } from './les-branchements';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,9 +55,11 @@ const MOTS = {
 const nomDuJour = (j: string, langue: 'fr' | 'en') => new Date(`${j}T12:00:00Z`).toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short' });
 const ICONE_D_EVENEMENT = { claude: 'eclair', en_ligne: 'globe', version: 'version' } as const;
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ claude?: string; fait?: string; erreur?: string; voir?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ claude?: string; fait?: string; erreur?: string; voir?: string; branchement?: string }> }) {
   const c = await laConsole('/projets');
-  const { claude, fait, erreur, voir } = await searchParams;
+  const { claude, fait, erreur, voir, branchement } = await searchParams;
+  // Les branchements liés à un projet (06/12) : illisibles tant que leur migration n'est pas posée, ils ne s'affichent pas.
+  const branchements = await branchementsSurSupabase(c.base).lister(c.compte).catch(() => ({ lu: false as const, pourquoi: 'panne' }));
   const filtre = leFiltre(voir);
   const fr = c.langue === 'fr';
   // La corbeille (27/11) : illisible tant que sa migration n'est pas posée, elle ne s'affiche simplement pas.
@@ -211,6 +215,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
             </div>
           </>
         )}
+        {l.lu && branchements.lu && <LesBranchements langue={c.langue} branchements={branchements.valeur} projets={projets.map((p) => ({ id: p.id, nom: p.nom }))} {...(branchement ? { etat: branchement } : {})} />}
         {corbeille.lu && corbeille.valeur.length > 0 && (
           <section className="panneau" style={{ marginTop: '1rem' }} aria-labelledby="corbeille">
             <div className="panneau-tete"><div><h2 id="corbeille">{fr ? 'Corbeille' : 'Bin'}</h2>
