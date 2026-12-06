@@ -244,9 +244,10 @@ body::before{background:var(--nuit)}
     <h1>Ce que Claude construit, <span>en ligne et tenu</span>.</h1>
     <p class="chapeau">vavi ajoute à Claude ce qui manque pour la production : l'hébergement en Europe, la base de données, les comptes, les paiements et une console pour votre client. Claude reste celui qui écrit.</p>
     <div class="actions">
-      <a class="bouton plein" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a>
-      <a class="bouton" href="#securite">Comment c'est sécurisé</a>
+      <a class="bouton plein" href="__CONSOLE__/connexion?suite=%2Fcommencer">Créer mon compte gratuit</a>
+      <a class="bouton" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a>
     </div>
+    <p style="margin-top:.8rem;color:var(--douce);font-size:.92rem">Essai sans carte bancaire : vos projets en aperçu, leur code et leurs données exportables.</p>
     <figure class="fenetre">
       <div class="barre" aria-hidden="true"><i></i><i></i><i></i><span>claude.ai</span></div>
       <video controls preload="metadata" playsinline width="1280" height="720" poster="__IMAGES__/demo-affiche.jpg" aria-label="Démonstration de vavi : brancher vavi à Claude, Claude construit l'app, puis la console vavi">

@@ -8,6 +8,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Claude écrit votre site ou votre app. vavi l'héberge en Europe avec la base de données, les comptes, la réservation et le paiement, et montre comment c'est sécurisé.": "Claude writes your site or app. vavi hosts it in Europe with the database, accounts, bookings and payments, and shows how it is secured.",
   "Freelances": "Freelancers",
   "Développeurs": "Developers",
+  "Créer mon compte gratuit": "Create my free account",
+  "Essai sans carte bancaire : vos projets en aperçu, leur code et leurs données exportables.": "Free trial, no card: your projects in preview, their code and data exportable.",
   "Le backend se déclare, il ne s'écrit plus": "You declare the backend, you no longer write it",
   "Claude écrit déjà votre front. Avec vavi, vous déclarez les tables, les rôles et les règles ; vavi écrit la base, ses droits, les comptes et la mise en ligne, et Claude reçoit les erreurs avec leur fichier et leur ligne.": "Claude already writes your front end. With vavi you declare the tables, roles and rules; vavi writes the database, its access rules, the accounts and the deployment, and Claude gets each error with its file and line.",
   "PostgreSQL et RLS dérivés": "PostgreSQL and RLS, derived",
