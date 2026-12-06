@@ -18,7 +18,7 @@ it('la migration des abonnements est celle que sa source écrit', () => {
 });
 
 describe('ce que chaque offre publie', () => {
-  it('l’essai n’a que l’aperçu', () => {
+  it('sans offre ni essai, l’état seul ne publie rien (l’essai en ligne se décide au geste : l-essai-en-ligne.test.ts)', () => {
     expect(lePeutPublier(lEtat(null, T), 'site', 0)).toMatchObject({ permis: false, pourquoi: 'aucune_offre' });
     expect(leSiteEstServi(lEtat(null, T))).toBe(false);
   });
@@ -111,7 +111,7 @@ describe('le webhook des abonnements', () => {
     return { appliques, resiliations, envois, cle: 'sk_test_vavi', secretDuWebhook: 'whsec_ab', maintenant: T, adresseDeLaPage: 'https://v/abonnement', journal: () => {},
       stripe: async (url) => { resiliations.push(url); return { ok: true, json: async () => ({}) }; },
       lAbonnement: async () => ({ lu: true, valeur: { ...ab(), client: 'cus_ABCDEF1', abonnement: 'sub_ABCDEF1' } }),
-      lOffert: async () => ({ lu: true, valeur: null }), laGrille: async () => ({ lu: true, valeur: GRILLE_DU_CODE }), lesReductions: async () => ({ lu: true, valeur: [] }),
+      lOffert: async () => ({ lu: true, valeur: null }), ouvrirLEssai: async () => ({ lu: true, valeur: true }), laGrille: async () => ({ lu: true, valeur: GRILLE_DU_CODE }), lesReductions: async () => ({ lu: true, valeur: [] }),
       appliquer: async (m, le) => { appliques.push({ ...m, le }); return { lu: true, valeur: { applique: true, ancien: 'sub_ANCIEN1' } }; },
       leCompteDe: async () => COMPTE, autresEnLigne: async () => ({ lu: true, valeur: 0 }),
       laPersonne: async () => ({ courriel: 'a@b.fr', langue: 'fr' }), courrier: async (m) => { envois.push(m.texte); return true; }, ...x };

@@ -9,7 +9,7 @@
  */
 import { verifierLaSignature, type AppelStripe } from '@/lib/vente/stripe';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
-import { lEtat, lEtatAvecLOffert, lePeutPublier, lesProjetsDits, laReductionDuPaiement, laFinDUneResiliation, estUneOffre, PROJETS_EN_PLUS_AU_PLUS, type Abonnement, type DroitDePublier, type EtatDeLAbonnement,
+import { lEtat, lEtatAvecLOffert, lEssaiAOuvrir, lePeutPublier, lesProjetsDits, laReductionDuPaiement, laFinDUneResiliation, estUneOffre, PROJETS_EN_PLUS_AU_PLUS, type Abonnement, type DroitDePublier, type EtatDeLAbonnement,
   type Grille, type Offert, type Reduction } from './les-offres';
 import { lEvenement, lesFactures, ouvrirLePaiement, ouvrirLePortail, resilier, type Facture, type MiseAJour } from './stripe-billing';
 
@@ -24,6 +24,8 @@ export interface DependancesDesAbonnements {
   lAbonnement(compte: string): Promise<Issue<(Abonnement & { readonly client: string | null; readonly abonnement: string | null }) | null>>;
   /** L'abonnement offert par l'administrateur ; `null` : aucun. */
   lOffert(compte: string): Promise<Issue<Offert | null>>;
+  /** Pose l'essai en ligne s'il n'y a encore aucun offert pour ce compte ; `false` : une ligne était déjà là. */
+  ouvrirLEssai(compte: string, essai: Offert): Promise<Issue<boolean>>;
   /** La grille en vigueur (`laGrille`). */
   laGrille(): Promise<Issue<Grille>>;
   /** Les réductions temporaires de ce compte et celles de tous. */
@@ -147,14 +149,31 @@ async function avertirDeLImpaye(d: DependancesDesAbonnements, compte: string): P
   if (!parti) d.journal(`[abonnements] ${compte.slice(0, 8)} — impayé, le courriel n'est pas parti`);
 }
 
-/** Le geste « Publier », vérifié par le serveur : l'offre, la nature du projet, la place qui reste. */
+/**
+ * Le geste « Publier », vérifié par le serveur : l'offre, la nature du projet, la place qui reste. Sans offre, l'essai en
+ * ligne (`lEssaiAOuvrir`) le permet s'il n'a jamais servi : le droit le rend dans `essai`, à poser par `publierAvecLEssai`.
+ */
 export async function leDroitDePublier(d: Pick<DependancesDesAbonnements, 'lAbonnement' | 'lOffert' | 'maintenant' | 'autresEnLigne'>, compte: string, projet: string,
   manifeste: Manifeste | null): Promise<Issue<DroitDePublier>> {
-  const e = await lEtatDuCompte(d, compte);
-  if (!e.lu) return e;
+  const [a, o] = await Promise.all([d.lAbonnement(compte), d.lOffert(compte)]);
+  if (!a.lu) return a;
+  if (!o.lu) return o;
+  const e = lEtatAvecLOffert(lEtat(a.valeur, d.maintenant), o.valeur, d.maintenant);
   const n = await d.autresEnLigne(compte, projet);
   if (!n.lu) return n;
-  return { lu: true, valeur: lePeutPublier(e.valeur, manifeste?.nature ?? null, n.valeur) };
+  const nature = manifeste?.nature ?? null;
+  const droit = lePeutPublier(e, nature, n.valeur);
+  const essai = !droit.permis && droit.pourquoi === 'aucune_offre' ? lEssaiAOuvrir(a.valeur, o.valeur, d.maintenant) : null;
+  if (essai && lePeutPublier(lEtatAvecLOffert(e, essai, d.maintenant), nature, n.valeur).permis) return { lu: true, valeur: { permis: true, essai } };
+  return { lu: true, valeur: droit };
+}
+
+/** Avant la mise en ligne : pose l'essai que le droit a permis ; `false` si un autre geste l'a posé entre-temps (on refuse alors, sans rien publier). */
+export async function poserLEssaiDuDroit(d: Pick<DependancesDesAbonnements, 'ouvrirLEssai' | 'journal'>, compte: string, droit: DroitDePublier): Promise<Issue<boolean>> {
+  if (!droit.permis || !droit.essai) return { lu: true, valeur: true };
+  const r = await d.ouvrirLEssai(compte, droit.essai);
+  if (r.lu && r.valeur) d.journal(`[abonnements] ${compte.slice(0, 8)} — essai en ligne ouvert jusqu'au ${droit.essai.jusquAu.slice(0, 10)}`);
+  return r;
 }
 
 /** La console : choisir une offre (ou en changer) ouvre la page d'abonnement de Stripe. */
@@ -213,7 +232,9 @@ export async function ouvrirLePortailDuCompte(d: DependancesDesAbonnements, comp
 
 /** Ce que Claude lit de l'abonnement du compte, dans les réponses des outils. */
 export function laVueDeLAbonnement(e: EtatDeLAbonnement, adresseDeLaPage: string): Record<string, unknown> {
-  if (e.etat === 'aucun') return { plan: 'free trial', publishing: 'preview only: nothing goes online before the person chooses an offer', choose_an_offer: adresseDeLaPage };
+  if (e.etat === 'aucun') return { plan: 'free trial', publishing: 'preview; one project can go online free for 30 days with « Publier » in the console (once per account), then an offer keeps it online', choose_an_offer: adresseDeLaPage };
+  if (e.etat === 'actif' && e.essai) return { plan: 'free trial, online', projects_online_allowed: e.projets,
+    publishing: `one project online free until ${e.jusquAu?.slice(0, 10)}; then it pauses (nothing erased) unless the person chooses an offer`, choose_an_offer: adresseDeLaPage };
   if (e.etat === 'suspendu') return { plan: e.offre, publishing: 'paused: a payment is missing, the published sites are paused (nothing erased)', settle_at: adresseDeLaPage };
   if (e.etat === 'actif' && e.offert) return { plan: e.offre, projects_online_allowed: lesProjetsDits(e.projets, 'en'),
     publishing: `offered${e.jusquAu ? ` until ${e.jusquAu.slice(0, 10)}` : ', without end'}: the person publishes with « Publier » in the console`, manage_at: adresseDeLaPage };

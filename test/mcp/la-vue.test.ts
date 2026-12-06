@@ -179,6 +179,20 @@ describe('« Publier » dans Claude, cliqué par la personne seule', () => {
     const p = await c.projets.lire(MOI, id);
     expect(p.lu && p.valeur!.enLigneEmpreinte).toBe(p.lu && p.valeur!.apercuEmpreinte);
   });
+
+  it('06/12 — permis par l’essai en ligne : l’essai posé avant la mise en ligne ; déjà pris entre-temps ou illisible : refusé, rien en ligne', async () => {
+    const poses: string[] = [];
+    for (const [pose, enLigne] of [[false, false], [null, false], [true, true]] as const) {
+      c = { ...c, projets: desProjetsEnMemoire(), magasin: unMagasinEnMemoire() };
+      const id = await unApercu();
+      c = { ...c, vue: { ...c.vue!, droitDePublier: async () => ({ permis: true as const, essai: true as const }), poserLEssai: async (p: string) => { poses.push(p); return pose; } } };
+      const r = await appel('vavi_mettre_en_ligne', { project: id, geste: ecrireUnJetonDeVue(MOI) });
+      expect(r).toMatchObject(enLigne ? { ok: true, published: true } : { refuse: true });
+      const p = await c.projets.lire(MOI, id);
+      expect(p.lu && p.valeur!.enLigneEmpreinte !== null).toBe(enLigne);
+    }
+    expect(poses).toHaveLength(3);
+  });
 });
 
 describe('« Revenir en arrière » dans Claude, cliqué par la personne seule (30/11)', () => {

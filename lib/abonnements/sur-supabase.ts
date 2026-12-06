@@ -1,6 +1,6 @@
 /** Les abonnements dans la base de la plateforme, sous la clé de service (`le-sql-des-abonnements.ts`). */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { estUneOffre, laGrille, JUSQU_AU_SANS_LIMITE, type Offert } from './les-offres';
+import { estUneOffre, laGrille, JUSQU_AU_SANS_LIMITE, MOTIF_DE_L_ESSAI, type Offert } from './les-offres';
 import { estAdministrateur, laListeNommeDesAdresses, VARIABLE_DES_ADMINISTRATEURS } from './les-administrateurs';
 import type { DependancesDesAbonnements } from './l-abonnement';
 
@@ -9,7 +9,7 @@ type Base = Pick<SupabaseClient, 'from' | 'rpc'> & { readonly auth?: Pick<Supaba
 /** L'offert d'un administrateur de vavi : sans limite, sans rien poser dans /admin (Antoine, 02/12). */
 const L_OFFERT_DE_L_ADMINISTRATEUR: Offert = { offre: 'agence', projetsEnPlus: 0, jusquAu: JUSQU_AU_SANS_LIMITE };
 
-export function abonnementsSurSupabase(base: Base, administrateurs: string | undefined = process.env[VARIABLE_DES_ADMINISTRATEURS]): Pick<DependancesDesAbonnements, 'lAbonnement' | 'lOffert' | 'laGrille' | 'lesReductions' | 'appliquer' | 'leCompteDe' | 'autresEnLigne'> {
+export function abonnementsSurSupabase(base: Base, administrateurs: string | undefined = process.env[VARIABLE_DES_ADMINISTRATEURS]): Pick<DependancesDesAbonnements, 'lAbonnement' | 'lOffert' | 'ouvrirLEssai' | 'laGrille' | 'lesReductions' | 'appliquer' | 'leCompteDe' | 'autresEnLigne'> {
   return {
     async lAbonnement(compte) {
       const r = await base.from('vavi_abonnements').select('offre, projets_en_plus, statut, fin_de_periode, impaye_depuis, resilie_a_la_fin, client_stripe, abonnement_stripe, engage_jusqu_au')
@@ -30,10 +30,18 @@ export function abonnementsSurSupabase(base: Base, administrateurs: string | und
         const p = u && !u.error ? u.data.user : null;
         if (p && estAdministrateur(administrateurs, { id: p.id, courriel: p.email ?? null, confirme: !!p.email_confirmed_at })) return { lu: true, valeur: L_OFFERT_DE_L_ADMINISTRATEUR };
       }
-      const r = await base.from('vavi_offerts').select('offre, projets_en_plus, jusqu_au').eq('compte', compte)
-        .maybeSingle<{ offre: string; projets_en_plus: number; jusqu_au: string }>();
+      const r = await base.from('vavi_offerts').select('offre, projets_en_plus, jusqu_au, motif').eq('compte', compte)
+        .maybeSingle<{ offre: string; projets_en_plus: number; jusqu_au: string; motif: string | null }>();
       if (r.error) return { lu: false, pourquoi: r.error.message };
-      return { lu: true, valeur: r.data && estUneOffre(r.data.offre) ? { offre: r.data.offre, projetsEnPlus: r.data.projets_en_plus, jusquAu: r.data.jusqu_au } : null };
+      return { lu: true, valeur: r.data && estUneOffre(r.data.offre) ? { offre: r.data.offre, projetsEnPlus: r.data.projets_en_plus, jusquAu: r.data.jusqu_au,
+        ...(r.data.motif === MOTIF_DE_L_ESSAI ? { essai: true as const } : {}) } : null };
+    },
+    async ouvrirLEssai(compte, essai) {
+      // Une ligne déjà là (essai passé, offert de l'administrateur) n'est jamais remplacée : l'essai ne sert qu'une fois.
+      const r = await base.from('vavi_offerts').upsert({ compte, offre: essai.offre, projets_en_plus: essai.projetsEnPlus, jusqu_au: essai.jusquAu, motif: MOTIF_DE_L_ESSAI },
+        { onConflict: 'compte', ignoreDuplicates: true }).select('compte');
+      if (r.error) return { lu: false, pourquoi: r.error.message };
+      return { lu: true, valeur: (r.data ?? []).length === 1 };
     },
     async laGrille() {
       const r = await base.from('vavi_tarifs').select('cle, centimes');

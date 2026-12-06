@@ -25,9 +25,9 @@ import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { construireLApercu as batir, estUnRefus } from '@/lib/mcp/les-gestes';
 import { leContexteReel } from '@/lib/mcp/le-contexte-reel';
 import { laSituationDuTexteClique, lesTextesDUnElement, reecrireUnTexte, type Reecriture } from '@/lib/contenus/reecrire';
-import { leDroitDePublier } from '@/lib/abonnements/l-abonnement';
+import { leDroitDePublier, poserLEssaiDuDroit } from '@/lib/abonnements/l-abonnement';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
-import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
+import { lesAbonnementsReels, oublierLeServi } from '@/app/_partage/les-abonnements-reels';
 import { deplacer } from '@/lib/projets/la-corbeille';
 import { lEtatDuProjetEnUneLigne } from './l-etat-de-la-page';
 
@@ -39,15 +39,21 @@ export async function publier(id: string) {
   // Depuis l'espace du client (`/manage` du site, 30/11), qui en a reçu le droit : au nom du propriétaire, mêmes règles.
   const e = await lAccesDeLEspace(id, 'publier');
   const c = e ?? await laConsole(`/projets/${id}`);
-  // L'OFFRE, VÉRIFIÉE PAR LE SERVEUR : l'essai n'a que l'aperçu ; une offre payante publie ses natures, dans sa place.
+  // L'OFFRE, VÉRIFIÉE PAR LE SERVEUR : une offre publie ses natures, dans sa place ; sans offre, l'essai met un projet en
+  // ligne 30 jours, une fois par compte (Antoine, 06/12), posé ici juste avant la mise en ligne.
   // Le quota de l'offre et la mise en ligne, l'un après l'autre pour un même compte : deux « Publier » au même instant
   // ne dépassent pas l'offre (audit du 25/11).
   const issue = await uneAUneParCompte(c.compte, async (): Promise<Record<string, string>> => {
     const f = await c.projets.fichiers(c.compte, id);
     const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
-    const droit = await leDroitDePublier(lesAbonnementsReels(), c.compte, id, m?.lu ? m.manifeste : null);
+    const abonnements = lesAbonnementsReels();
+    const droit = await leDroitDePublier(abonnements, c.compte, id, m?.lu ? m.manifeste : null);
     if (!droit.lu) return { erreur: 'panne' };
     if (!droit.valeur.permis) return { erreur: droit.valeur.pourquoi };
+    const essai = await poserLEssaiDuDroit(abonnements, c.compte, droit.valeur);
+    if (!essai.lu) return { erreur: 'panne' };
+    if (!essai.valeur) return { erreur: 'aucune_offre' };
+    if (droit.valeur.essai) oublierLeServi(c.compte);
     const r = await mettreLApercuEnLigne(c.projets, c.compte, id);
     if (r.publie) console.log(`[console] ${id.slice(0, 8)} mis en ligne (${r.empreinte.slice(0, 12)})`);
     return r.publie ? { fait: 'publie' } : { erreur: r.pourquoi };

@@ -19,7 +19,9 @@ export interface LecturesDeLaVue {
   messages(projet: string): Promise<number | null>;
   visites(projet: string): Promise<number | null>;
   /** Le droit de l'offre, vérifié par le serveur ; `null` : illisible. */
-  droitDePublier(projet: string): Promise<{ readonly permis: true } | { readonly permis: false; readonly pourquoi: string; readonly raison?: string } | null>;
+  droitDePublier(projet: string): Promise<{ readonly permis: true; readonly essai?: true } | { readonly permis: false; readonly pourquoi: string; readonly raison?: string } | null>;
+  /** L'essai en ligne de 30 jours, posé juste avant la mise en ligne quand le droit le permet ; `false` : posé entre-temps ; `null` : illisible. */
+  poserLEssai?(projet: string): Promise<boolean | null>;
   /** ESSAI du 24/11 : la page de l'aperçu, son environnement posé et sa base absolue, que la vue exécute elle-même
    * (Claude.ai n'encadre pas un site extérieur) ; `null` : illisible. */
   pageDeLApercu?(projet: string, empreinte: string, adresse: string): Promise<string | null>;
@@ -45,6 +47,12 @@ export async function mettreEnLigneDepuisLaVue(c: Contexte, a: { project: string
     const droit = await vue.droitDePublier(a.project);
     if (!droit) return refuser('plateforme_en_panne', 'The subscription of this account could not be read.');
     if (!droit.permis) return refuser('confirmation_requise', `Publishing needs a plan (${droit.pourquoi}): ${c.adresse}/abonnement`);
+    // L'essai en ligne (Antoine, 06/12) : posé avant la mise en ligne, sinon le site ne serait pas servi.
+    if (droit.essai) {
+      const pose = vue.poserLEssai ? await vue.poserLEssai(a.project) : null;
+      if (pose === null) return refuser('plateforme_en_panne', 'The free online trial could not be recorded.');
+      if (!pose) return refuser('confirmation_requise', `Publishing needs a plan (the free online trial is used): ${c.adresse}/abonnement`);
+    }
     return mettreLApercuEnLigne(c.projets, c.compte, a.project);
   });
   if ('refuse' in r) return r;

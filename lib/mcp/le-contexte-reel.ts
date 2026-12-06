@@ -34,7 +34,7 @@ import type { Manifeste } from '@/lib/backend/app/manifeste';
 import { laCleDesComptes, signerUnJeton, DUREE_DU_JETON_S } from '@/lib/comptes/les-jetons';
 import type { ContexteDuServeur } from './le-serveur';
 import { abonnementsSurSupabase } from '@/lib/abonnements/sur-supabase';
-import { lEtatDuCompte, laVueDeLAbonnement, leDroitDePublier } from '@/lib/abonnements/l-abonnement';
+import { lEtatDuCompte, laVueDeLAbonnement, leDroitDePublier, poserLEssaiDuDroit } from '@/lib/abonnements/l-abonnement';
 import { boiteSurSupabase, lesVisites } from '@/lib/formulaires/sur-supabase';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
@@ -277,7 +277,16 @@ export async function leContexteReel(compte: string): Promise<ContexteDuServeur>
           const f = await projets.fichiers(compte, projet);
           const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
           const d = await leDroitDePublier({ ...abonnementsSurSupabase(base), maintenant: Date.now() }, compte, projet, m?.lu ? m.manifeste : null);
-          return !d.lu ? null : d.valeur.permis ? { permis: true } : { permis: false, pourquoi: d.valeur.detail, raison: d.valeur.pourquoi };
+          return !d.lu ? null : d.valeur.permis ? { permis: true, ...(d.valeur.essai ? { essai: true as const } : {}) } : { permis: false, pourquoi: d.valeur.detail, raison: d.valeur.pourquoi };
+        },
+        async poserLEssai(projet) {
+          const f = await projets.fichiers(compte, projet);
+          const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
+          const ab = { ...abonnementsSurSupabase(base), maintenant: Date.now(), journal: (l: string) => { console.log(l); } };
+          const d = await leDroitDePublier(ab, compte, projet, m?.lu ? m.manifeste : null);
+          if (!d.lu) return null;
+          const r = await poserLEssaiDuDroit(ab, compte, d.valeur);
+          return r.lu ? r.valeur : null;
         },
       },
     },
