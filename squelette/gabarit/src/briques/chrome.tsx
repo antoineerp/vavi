@@ -10,7 +10,7 @@
  *
  * LE CADRE TIENT CE QUI SE MONTRE ET OÙ IL MÈNE, L'AGENT EN DESSINE L'ALLURE. `<CommandeDuCompte>` et `<LienDuPanier>`
  * prennent l'icône du site (`icone`) et sa forme (`forme` : les classes du bouton, à la place des leurs). INCIDENT 04/12
- * (Antoine, OneBotBike repris dans vavi : « on voit une vieille icône de panier ») : le sac et la forme de ces deux
+ * (un site repris dans vavi : « on voit une vieille icône de panier ») : le sac et la forme de ces deux
  * commandes étaient écrits ici, les mêmes sur tous les sites ; le chrome de l'agent ne pouvait pas suivre sa direction.
  */
 import { useState, type ReactNode } from 'react';
@@ -194,7 +194,7 @@ export function PiedDePage({ menu, marque, phrase, colonnes }: {
 }
 
 /**
- * LA LIGNE LÉGALE, seule pièce imposée du pied (Antoine, 30/11 : « les headers et footers sont toujours pareils ») : le ©
+ * LA LIGNE LÉGALE, seule pièce imposée du pied (30/11 : « les headers et footers sont toujours pareils ») : le ©
  * de l'éditeur et les pages que le cadre sert (mentions légales, confidentialité, conditions de vente d'une app qui vend,
  * crédits des photos de la banque). Le reste du pied est composé par l'agent pour CE site ; ses couleurs suivent le pied
  * qui la porte (`className`). Ce qu'elle remplace : `<PiedDePage>` imposé à toute vitrine, la même mise en page partout.

@@ -74,7 +74,7 @@ export function lireLaVitrine(m: Lu, ctx: z.RefinementCtx): void {
   }
   const venus = m.roles.some((r) => r.obtenu === 'inscription' || r.obtenu === 'paiement');
   if (m.nature === 'app' && venus && !m.resultat) {
-    dire('l’app sert des personnes venues de sa vitrine : `resultat` nomme la table de ce qu’elles en obtiennent, dont la page publique montre les exemples');
+    dire(`the app serves people who come from its public pages (a role obtained by inscription or paiement): add "resultat": "<table>" at the top level of app.json, naming the table whose rows are what they get from the app${m.tables.length ? ` (one of: ${m.tables.map((x) => x.nom).join(', ')})` : ''}; its public pages show that table’s examples`);
   }
   if (m.resultat) {
     const t = m.tables.find((x) => x.nom === m.resultat);

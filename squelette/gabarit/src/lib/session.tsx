@@ -70,7 +70,7 @@ let codeAEchanger: string | null = CODE_DU_LIEN;
 /**
  * Entré par un lien « mot de passe oublié » (`#vavi=mot_de_passe.<code>`) : la personne est conduite à la porte, qui lui
  * fait choisir son mot de passe avant tout. Ce qu'il remplace (interdit 9) : le lien qui ouvrait la session puis menait
- * à la première page, sans écran pour choisir le mot de passe (Antoine, 04/12 : « j'arrive directement sur le site »).
+ * à la première page, sans écran pour choisir le mot de passe (04/12 : « j'arrive directement sur le site »).
  * Tenu hors du composant : la session se remonte à chaque rôle essayé.
  */
 let motDePasseAChoisirDuLien = false;

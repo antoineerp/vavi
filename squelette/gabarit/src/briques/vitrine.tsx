@@ -33,7 +33,7 @@ export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
   // Les promesses viennent d'app.json, où chacune nomme ce qui la tient : aucune ne s'écrit dans la page.
   const preuves = (APP.promesses ?? []).map((p) => p.texte);
   // La signature de la direction (26/11) : une bande en inversion de contraste, ou deux taches de couleur floues derrière ;
-  // sinon le fond de la page, sans bande teintée (Antoine, 26/11 : « des bandeaux très IA »).
+  // sinon le fond de la page, sans bande teintée (26/11 : « des bandeaux très IA »).
   const signature = APP.direction?.signatureVisuelle;
   const fond = signature === 'bande-inversee' ? 'bande-ancre [&_.text-muted-foreground]:text-sur-ancre-attenue [&_.text-accent-texte]:text-seconde'
     : signature === 'maillage' ? 'maillage overflow-hidden bg-background' : 'bg-background';
@@ -88,7 +88,7 @@ export function SectionIllustree({ surtitre, titre, texte, points = [], geste, v
 
 /**
  * La dernière section de l'accueil : une phrase qui décide et le geste principal, posés à côté de ce qui les porte
- * (`visuel` : une `<Photo>` du sujet, les coordonnées, une carte). CE QU'ELLE REMPLACE (26/11, Antoine : « des bandeaux
+ * (`visuel` : une `<Photo>` du sujet, les coordonnées, une carte). CE QU'ELLE REMPLACE (26/11, retour : « des bandeaux
  * très IA ») : la bande pleine de l'accent, titre centré et un bouton, le motif que tout générateur produit (constructor-
  * v13, interdits nommés du 24/09). Sans visuel, le texte se cale à gauche sous un filet, en grand, sans bande.
  */

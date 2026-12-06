@@ -4,7 +4,7 @@
  * faire ensuite) et la carte qui range un bloc. Le chrome de l'agent monte la coquille quand `surface` vaut `travail`.
  * Leur allure suit la direction (`direction.travail`, 10/11) : `affirme`, la colonne sombre et les grands titres ; `sobre`,
  * la colonne claire et des titres courants. Ce qu'elle remplace : une seule allure, sombre, qu'aucune app à colonne claire
- * (Qualite.cloud, jointe en ZIP) ne pouvait garder. Depuis le 30/11 (Antoine : « suivre juste la direction artistique »), la
+ * (Qualite.cloud, jointe en ZIP) ne pouvait garder. Depuis le 30/11 (retour : « suivre juste la direction artistique »), la
  * coquille est UNE forme de `intention.chrome` parmi d'autres, sa colonne sombre dans l'`ancre` de la direction, et la carte
  * n'impose plus d'ombre ni de grand arrondi : `Chrome` compose la sienne quand la direction en dit une autre.
  *

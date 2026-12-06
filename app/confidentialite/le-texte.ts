@@ -15,7 +15,7 @@ export const POLITIQUE: Readonly<Record<'fr' | 'en', Politique>> = {
     sections: [
       { titre: 'Qui sommes-nous', paragraphes: [`vavi est édité par Antoine Cirier, entrepreneur individuel (voir les mentions légales, à l’adresse /mentions-legales). Contact pour vos données : ${CONTACT}.`] },
       { titre: 'Ce que nous collectons', liste: [
-        'Votre adresse électronique, pour vous connecter par un lien reçu par courriel.',
+        'Votre adresse électronique, pour vous connecter par un code reçu par courriel.',
         'Vos projets : les fichiers que Claude écrit pour vous, leurs versions, la déclaration de leurs données.',
         'Les données que les visiteurs de vos sites y saisissent, rangées dans la base de chaque projet. Pour elles, c’est vous, propriétaire du site, qui êtes responsable du traitement, et vavi votre sous-traitant.',
         'Les clés secrètes que vous confiez à un projet, chiffrées, jamais réaffichées.',
@@ -51,7 +51,7 @@ export const POLITIQUE: Readonly<Record<'fr' | 'en', Politique>> = {
     sections: [
       { titre: 'Who we are', paragraphes: [`vavi is published by Antoine Cirier, French sole trader (see the legal notice, at /mentions-legales). Contact for your data: ${CONTACT}.`] },
       { titre: 'What we collect', liste: [
-        'Your e-mail address, to sign you in with a link sent by e-mail.',
+        'Your e-mail address, to sign you in with a code sent by e-mail.',
         'Your projects: the files Claude writes for you, their versions, the declaration of their data.',
         'The data that visitors of your sites enter there, stored in the database of each project. For that data, you, the owner of the site, are the controller, and vavi is your processor.',
         'The secret keys you entrust to a project, encrypted, never shown again.',

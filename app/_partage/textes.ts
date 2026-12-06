@@ -9,7 +9,7 @@ export const TEXTES = {
       etapes: [
         'Cliquez « Ajouter vavi à Claude » ci-dessus : Claude.ai s’ouvre avec le nom et l’adresse déjà remplis. Connectez-vous à Claude si on vous le demande.',
         'Vérifiez que le nom est vavi, puis cliquez « Ajouter ».',
-        'Cliquez « Se connecter » : une page vavi s’ouvre. Donnez votre adresse, cliquez le lien reçu par courriel, puis « Autoriser ».',
+        'Cliquez « Se connecter » : une page vavi s’ouvre. Donnez votre adresse, tapez le code reçu par courriel, puis « Autoriser ».',
         'Ouvrez une nouvelle conversation dans Claude, collez le premier message ci-dessous, et complétez-le avec vos mots.',
       ],
       premier: 'Votre premier message à Claude',
@@ -93,7 +93,7 @@ export const TEXTES = {
       etapes: [
         'Click “Add vavi to Claude” above: Claude.ai opens with the name and URL already filled in. Sign in to Claude if asked.',
         'Check that the name is vavi, then click “Add”.',
-        'Click “Connect”: a vavi page opens. Enter your e-mail, click the link you receive, then “Allow”.',
+        'Click “Connect”: a vavi page opens. Enter your e-mail, type the code you receive, then “Allow”.',
         'Open a new conversation in Claude, paste the first message below, and finish it in your own words.',
       ],
       premier: 'Your first message to Claude',

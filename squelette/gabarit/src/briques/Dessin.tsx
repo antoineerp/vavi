@@ -4,8 +4,8 @@
  * `fill-seconde`, `fill-secondary`, `fill-ancre`, `fill-card`, `fill-muted`, `fill-foreground`, `stroke-foreground`…),
  * si bien que la direction le repeint avec le reste de l'app. Il se pose là où il explique à quoi sert le site.
  *
- * Ce qu'il remplace (Antoine, 06/11) : l'accueil sans image qui rangeait ses atouts en liste numérotée « 01, 02… ».
- * Le 26/11 (Antoine : « les dessins à la main doivent être beaucoup plus travaillés, ils sont très basiques ») : le
+ * Ce qu'il remplace (06/11) : l'accueil sans image qui rangeait ses atouts en liste numérotée « 01, 02… ».
+ * Le 26/11 (retour : « les dessins à la main doivent être beaucoup plus travaillés, ils sont très basiques ») : le
  * trait de la main est posé par la brique elle-même (un filtre qui fait vibrer légèrement chaque ligne, un grain de
  * papier), et des trames prêtes (hachures, points) donnent ombres et matières ; Claude dessine la scène, la brique lui
  * donne la main. `trait="net"` garde la ligne exacte.

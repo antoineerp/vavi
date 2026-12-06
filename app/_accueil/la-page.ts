@@ -231,6 +231,7 @@ body::before{background:var(--nuit)}
   <nav class="sous-entete" aria-label="Sections">
     <div class="enveloppe">
       <a href="#freelances">Freelances</a>
+      <a href="#developpeurs">Développeurs</a>
       <a href="#securite">Sécurité</a>
       <a href="#etapes">Comment ça marche</a>
       <a href="#prix">Prix</a>
@@ -279,6 +280,22 @@ __SITES__
       <img src="__CONSOLE__/accueil/console.jpg" alt="La console de vavi : vos projets, leur état, leurs visites" width="1440" height="900" loading="lazy">
       <figcaption>La console, montrée ici avec des projets d'exemple (données fictives).</figcaption>
     </figure>
+  </div>
+</section>
+<section id="developpeurs" aria-labelledby="t-developpeurs">
+  <div class="enveloppe">
+    <span class="repere">Développeurs</span>
+    <h2 id="t-developpeurs">Le backend se déclare, il ne s'écrit plus</h2>
+    <p class="chapeau">Claude écrit déjà votre front. Avec vavi, vous déclarez les tables, les rôles et les règles ; vavi écrit la base, ses droits, les comptes et la mise en ligne, et Claude reçoit les erreurs avec leur fichier et leur ligne.</p>
+    <div class="trois">
+      <div><h3>PostgreSQL et RLS dérivés</h3><p>Un schéma par app, row level security forcée sur chaque table, droits tirés de la déclaration. Claude n'écrit jamais de SQL.</p></div>
+      <div><h3>Comptes et rôles</h3><p>Inscription, confirmation par courriel, mot de passe oublié, invitations et rôles, sans serveur à monter.</p></div>
+      <div><h3>Les règles tenues par la base</h3><p>Créneaux qui se chevauchent, valeurs uniques, plafonds : refusés par PostgreSQL, avec une phrase lisible, sur chaque écran.</p></div>
+      <div><h3>Une stack connue</h3><p>Vite, React 19, TypeScript strict, Tailwind 4, shadcn/ui. Chaque version passe tsc puis le build avant l'aperçu.</p></div>
+      <div><h3>Dans Claude Code aussi</h3><p>Le connecteur suit le standard MCP avec OAuth : une commande, puis Autoriser dans le navigateur.</p></div>
+      <div><h3>Les limites, franchement</h3><p>Pas encore de dépôt git : le code change par Claude, versionné dans la console. L'export fait tourner ailleurs les pages, et les formulaires avec votre service d'envoi ; pas les comptes ni le paiement.</p></div>
+    </div>
+    <div class="copie" style="margin-top:1.5rem"><code id="commande-claude-code">claude mcp add --transport http vavi https://www.vavi.dev/api/mcp</code><button type="button" data-copier="commande-claude-code">Copier</button></div>
   </div>
 </section>
 <section id="securite" class="securite" aria-labelledby="t-securite">
@@ -362,7 +379,7 @@ __SITES__
     <div class="questions">
       <details><summary>Faut-il savoir coder ?</summary><p>Non. Vous parlez à Claude ; le code existe et vous appartient, mais vous n'avez pas à le lire.</p></details>
       <details><summary>Claude peut-il casser mon site en ligne ?</summary><p>Non. Claude travaille sur l'aperçu. Le site en ligne ne change que lorsque vous cliquez sur Publier, et vous revenez à une version précédente d'un clic.</p></details>
-      <details><summary>À qui appartiennent mon site et mes données ?</summary><p>À vous. Vous exportez le code et les données (un PostgreSQL standard) pour partir ailleurs.</p></details>
+      <details><summary>À qui appartiennent mon site et mes données ?</summary><p>À vous. Vous exportez à tout moment le code, les données (un PostgreSQL standard) et les fichiers. Un site vitrine repart tel quel chez un autre hébergeur ; une app à comptes ou à paiement a encore besoin de vavi pour connecter et encaisser.</p></details>
       <details><summary>Mon site sera-t-il conforme au RGPD ?</summary><p>vavi pose les mentions légales, la politique de confidentialité, une mesure d'audience sans cookie et le registre des traitements tiré de la déclaration de l'app. Le contenu reste sous votre responsabilité.</p></details>
     </div>
     <div class="fin"><a class="bouton plein" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a></div>
