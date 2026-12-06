@@ -2,7 +2,7 @@
  * La porte de l'app : entrer, créer un compte, recevoir un lien quand le mot de passe est oublié, et, entré par ce lien,
  * choisir le nouveau mot de passe (`ChoisirLeMotDePasse`) avant d'aller plus loin.
  * Servie par le cadre à `/connexion`. Une personne déjà entrée est conduite à sa première page. « Créer un compte » ne
- * s'offre que si l'on en obtient un ici : un visiteur qui s'inscrit ou achète, un invité (Antoine, 30/11 : seuls le
+ * s'offre que si l'on en obtient un ici : un visiteur qui s'inscrit ou achète, un invité (30/11 : seuls le
  * propriétaire et son équipe ont un compte sur la plupart des sites ; l'administration est à `/manage`).
  */
 import { useState, type FormEvent } from 'react';
@@ -66,7 +66,7 @@ export function Porte() {
 
   const visiteurs = lesVisiteursOntUnCompte(APP.roles, APP.fonctions.panier);
   // Sans comptes de visiteurs, seule une personne invitée crée le sien ici (son rôle l'attend sur ce courriel) : la porte
-  // le lui dit, au lieu d'offrir l'inscription à tous (Antoine, 30/11 : une app privée proposait « Créer un compte »).
+  // le lui dit, au lieu d'offrir l'inscription à tous (30/11 : une app privée proposait « Créer un compte »).
   const inscription = visiteurs || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
 
   return (

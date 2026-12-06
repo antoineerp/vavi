@@ -1,6 +1,6 @@
 /**
- * LES ORNEMENTS — de petits gestes graphiques d'éditeur, qui donnent à une page publique la patte d'un studio (Antoine,
- * 28/11 : « je trouve le site pauvre » ; il propose le timbre au texte qui tourne, le mot souligné à la main, l'étiquette
+ * LES ORNEMENTS — de petits gestes graphiques d'éditeur, qui donnent à une page publique la patte d'un studio (retour du
+ * 28/11 : « je trouve le site pauvre » ; proposés : le timbre au texte qui tourne, le mot souligné à la main, l'étiquette
  * verticale, la vignette dans le titre, la lettrine, les repères de coupe, la trame, le tampon, la règle graduée, l'aperçu
  * au survol, le bouton qui se remplit et le cadre décalé). Ce qu'ils remplacent : rien ; Claude n'avait que des sections
  * entières, et l'œil d'une page générée reconnaît des blocs nus.

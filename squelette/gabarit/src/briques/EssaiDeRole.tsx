@@ -49,7 +49,7 @@ export function EssaiDeRole() {
  * vers chacun des autres que le compte porte. Un compte de plusieurs rôles entre sous un seul (`roleParDefaut`).
  * Dans l'aperçu, toujours (le concepteur essaie son app). EN LIGNE, seulement quand la personne a choisi elle-même un
  * rôle dans « Mon compte », pour pouvoir en revenir. Ce qu'il remplace (interdit 9) : le bandeau sur l'app publiée dès
- * l'entrée du propriétaire (Antoine, 04/12 : « je vois mon rôle tout en haut, cela ne devrait pas s'afficher »).
+ * l'entrée du propriétaire (04/12 : « je vois mon rôle tout en haut, cela ne devrait pas s'afficher »).
  */
 export function BandeauDEssai() {
   const L = libellesPour(langueCourante());

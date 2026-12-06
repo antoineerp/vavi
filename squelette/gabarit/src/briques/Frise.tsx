@@ -3,7 +3,7 @@
  * à sa fin, sur l'axe des mois, et le jour présent marqué. Montée dans les enfants de `<Lignes table="…">`, qui dit
  * l'attente, la panne et le vide ; `vers` mène à l'écran d'une ligne.
  *
- * LE GANTT (Antoine, 27/11 : « des Gantt » dans les apps métier) : chaque barre prend la couleur de son groupe (l'état de
+ * LE GANTT (27/11 : « des Gantt » dans les apps métier) : chaque barre prend la couleur de son groupe (l'état de
  * son cycle, ou le champ `groupe`), avec sa légende ; `avancement` (un champ chiffré de 0 à 100) remplit la barre de ce
  * qui est fait ; une barre qui finit avant aujourd'hui sans être remplie se dit en retard. Ce qu'il remplace : une barre
  * d'une seule couleur, sans avancement ni groupe.

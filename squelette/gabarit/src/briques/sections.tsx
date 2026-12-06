@@ -5,7 +5,7 @@
  * la section ne s'affiche pas), le plan chargé chez Google seulement sur le geste du visiteur (aucun traceur posé
  * d'avance), le contact envoyé à la boîte du projet avec sa validation, la galerie qui s'agrandit au clavier.
  *
- * Ce qu'elles remplacent : chaque site réécrivait ces sections à neuf (Antoine, 26/11 : « Claude les assemble et les
+ * Ce qu'elles remplacent : chaque site réécrivait ces sections à neuf (26/11 : « Claude les assemble et les
  * habille au lieu de tout réécrire »), et les tarifs ou les avis finissaient en dur dans la page.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -286,7 +286,7 @@ export function QuestionsFrequentes({ surtitre, titre, questions }: {
 export interface Onglet { readonly nom: string; readonly titre?: string; readonly texte: ReactNode; readonly points?: readonly string[]; readonly visuel?: ReactNode; readonly geste?: Geste }
 
 /**
- * La section à onglets (Antoine, 02/12 : « les sections avec onglets, cela manque ») : plusieurs facettes d'un même sujet
+ * La section à onglets (02/12 : « les sections avec onglets, cela manque ») : plusieurs facettes d'un même sujet
  * (des formules, des publics, des étapes, des usages) montrées une à la fois, chacune avec son texte, ses points, son
  * visuel et son geste. Tous les panneaux sont dans la page (lus sans JS, par les moteurs) ; seul l'actif se voit. Le rang
  * des onglets défile sur un téléphone ; `cote` les range en colonne à gauche sur un grand écran. Ce qu'elle remplace :

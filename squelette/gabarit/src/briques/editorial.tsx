@@ -1,5 +1,5 @@
 /**
- * LES PIÈCES D'UN SITE QUI PUBLIE (articles, actualités, recettes, carnets) — Antoine, 27/11 : « j'ai demandé un blog et je
+ * LES PIÈCES D'UN SITE QUI PUBLIE (articles, actualités, recettes, carnets) — 27/11 : « j'ai demandé un blog et je
  * le trouve très commun ». Ce qu'elles remplacent : rien ; Claude composait une liste d'articles de cartes identiques. Ici :
  * l'article à la une (grande photo, titre très grand), la carte d'article (couverture, rubrique, date, temps de lecture),
  * l'en-tête et le corps d'un article à largeur de lecture, et l'inscription à la lettre, qui part par le formulaire de la

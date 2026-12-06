@@ -1,7 +1,7 @@
 /**
  * LA FICHE DU COMPTE CONNECTÉ — dans une table qui déclare `personnes` (app.json), chaque compte du rôle a SA ligne, que
  * le propriétaire relie à ce compte dans la console (Utilisateurs). La page la lit ici, par le compte connecté, jamais en
- * comparant une adresse recopiée dans un champ (Antoine, 26/11 : le rôle donné, l'app disait encore « pas relié »).
+ * comparant une adresse recopiée dans un champ (26/11 : le rôle donné, l'app disait encore « pas relié »).
  * `aucune` : le compte n'a pas encore de fiche reliée ; `<FicheManquante />` le dit, et dit qui la relie.
  */
 import { useLecture, type Ligne, type NomDeTable, type TablesDeLApp } from './donnees';

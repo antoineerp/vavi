@@ -49,6 +49,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const m = fichiers?.lu ? leManifesteStocke(fichiers.valeur.get('app.json')) : null;
   const droit = etat === 'a_publier' ? await leDroitDePublier(lesAbonnementsReels(), c.compte, id, m?.lu ? m.manifeste : null).catch(() => null) : null;
   const empeche = droit?.lu && !droit.valeur.permis ? droit.valeur.pourquoi : q.erreur ?? null;
+  /** Ce qui empêche de publier se dit avant le clic : une phrase, jamais « Cela n’a pas marché » sur un geste pas encore fait. */
+  const majuscule = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
   const OFFRE = ['aucune_offre', 'suspendu', 'nature', 'quota'];
   const message = q.fait === 'publie' ? t.publie : q.fait === 'claude_a_fini' ? t.claudeAFiniFait : q.fait === 'restaure' ? (fr ? 'Projet restauré, avec son aperçu. Pour remettre le site en ligne, cliquez « Publier ».' : 'Project restored, with its preview. To put the site back online, click “Publish”.') : q.fait === 'notes' ? (fr ? 'Notes enregistrées : Claude les relira au prochain travail.' : 'Notes saved: Claude will read them at the next work session.') : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   const enLigne = projet.enLigneEmpreinte ? await adresseMontreeDeLApp(id, 'en_ligne').catch(() => adresseDeLApp(id, 'en_ligne')) : null;
@@ -143,7 +145,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {empeche === 'nature' && m?.lu && !['site', 'document'].includes(m.manifeste.nature)
                 ? (fr ? `${projet.nom} est ${m.manifeste.nature === 'boutique' ? 'une boutique' : m.manifeste.nature === 'jeu' ? 'un jeu' : 'une app'} : votre offre ne publie que des sites vitrines. Pour la publier, passez à l’offre Boutique ou app (ou Pro).`
                   : `${projet.nom} is ${m.manifeste.nature === 'boutique' ? 'a shop' : m.manifeste.nature === 'jeu' ? 'a game' : 'an app'}: your offer publishes showcase sites only. To publish it, move to the Shop or app offer (or Pro).`)
-                : <>{t.erreur} {ERREURS[empeche]?.[c.langue] ?? empeche}</>}</div>}
+                : <>{majuscule(ERREURS[empeche]?.[c.langue] ?? empeche)}</>}</div>}
             {bilan && bilan.total > 0 && <p style={{ margin: '0 0 0.75rem' }}>
               <span className={`etat ${bilan.casses.length ? 'rouge' : 'vert'}`}>{fr ? 'Recette' : 'Tests'}</span>{' '}
               {bilan.casses.length === 0 ? (fr ? `les ${bilan.total} parcours passent sur cet aperçu.` : `all ${bilan.total} journeys pass on this preview.`)

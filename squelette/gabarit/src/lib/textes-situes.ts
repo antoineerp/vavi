@@ -52,7 +52,7 @@ function estUneDonnee(s: string): boolean {
 
 /**
  * Un texte que la personne lit : au moins un mot de deux lettres, ou un nombre écrit avec son unité (« 50 € », « 1 h 30 » :
- * un prix, une durée, Antoine, 02/12 : « on devrait pouvoir changer aussi les prix ») ; et pas une donnée.
+ * un prix, une durée, 02/12 : « on devrait pouvoir changer aussi les prix ») ; et pas une donnée.
  */
 export const estUnTexte = (s: string): boolean => (/\p{L}{2}/u.test(s) || (/\d/.test(s) && /\s/.test(s.trim()))) && !estUneDonnee(s);
 
@@ -94,7 +94,7 @@ function lesElements(code: string): { readonly ou: number; readonly textes: read
 const ATTRIBUTS_QUI_NE_SONT_PAS_DU_TEXTE = /^(?:className|class|style|href|to|src|srcSet|sizes|tailles|id|key|ref|nom|name|type|value|valeur|defaultValue|role|lang|target|rel|variant|size|side|align|orientation|mode|icone|icon|as|asChild|htmlFor|form|method|action|pattern|inputMode|autoComplete|loading|decoding|accept|vers|chemin|lien|url|image|photo|data-[\w-]+|aria-[\w-]+)$/;
 
 /**
- * LES TEXTES PASSÉS À UN COMPOSANT (Antoine, 02/12 : « Gérer le contenu » ne changeait ni les prix ni les titres que
+ * LES TEXTES PASSÉS À UN COMPOSANT (02/12 : « Gérer le contenu » ne changeait ni les prix ni les titres que
  * Claude passe en attribut, `<Prix prix="50 €" />`). Ils ne sont posés sur aucun élément au build : l'élément qui les
  * affiche vit dans un autre fichier. La console les retrouve par le texte cliqué, entre ses voisins situés
  * (`laSituationDUnAttribut`, `lib/contenus/les-textes.ts`).

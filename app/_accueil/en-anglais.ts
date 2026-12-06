@@ -7,6 +7,23 @@ export const EN: Readonly<Record<string, string>> = {
   "vavi : le site que Claude écrit, en ligne et tenu": "vavi: the site Claude writes, live and looked after",
   "Claude écrit votre site ou votre app. vavi l'héberge en Europe avec la base de données, les comptes, la réservation et le paiement, et montre comment c'est sécurisé.": "Claude writes your site or app. vavi hosts it in Europe with the database, accounts, bookings and payments, and shows how it is secured.",
   "Freelances": "Freelancers",
+  "Développeurs": "Developers",
+  "Créer mon compte gratuit": "Create my free account",
+  "Essai sans carte bancaire : vos projets en aperçu, leur code et leurs données exportables.": "Free trial, no card: your projects in preview, their code and data exportable.",
+  "Le backend se déclare, il ne s'écrit plus": "You declare the backend, you no longer write it",
+  "Claude écrit déjà votre front. Avec vavi, vous déclarez les tables, les rôles et les règles ; vavi écrit la base, ses droits, les comptes et la mise en ligne, et Claude reçoit les erreurs avec leur fichier et leur ligne.": "Claude already writes your front end. With vavi you declare the tables, roles and rules; vavi writes the database, its access rules, the accounts and the deployment, and Claude gets each error with its file and line.",
+  "PostgreSQL et RLS dérivés": "PostgreSQL and RLS, derived",
+  "Un schéma par app, row level security forcée sur chaque table, droits tirés de la déclaration. Claude n'écrit jamais de SQL.": "One schema per app, row level security forced on every table, access derived from the declaration. Claude never writes SQL.",
+  "Comptes et rôles": "Accounts and roles",
+  "Inscription, confirmation par courriel, mot de passe oublié, invitations et rôles, sans serveur à monter.": "Sign-up, e-mail confirmation, password reset, invitations and roles, with no server to set up.",
+  "Les règles tenues par la base": "Rules held by the database",
+  "Créneaux qui se chevauchent, valeurs uniques, plafonds : refusés par PostgreSQL, avec une phrase lisible, sur chaque écran.": "Overlapping bookings, unique values, caps: refused by PostgreSQL, with a readable sentence, on every screen.",
+  "Une stack connue": "A familiar stack",
+  "Vite, React 19, TypeScript strict, Tailwind 4, shadcn/ui. Chaque version passe tsc puis le build avant l'aperçu.": "Vite, React 19, strict TypeScript, Tailwind 4, shadcn/ui. Every version goes through tsc and the build before the preview.",
+  "Dans Claude Code aussi": "In Claude Code too",
+  "Le connecteur suit le standard MCP avec OAuth : une commande, puis Autoriser dans le navigateur.": "The connector follows the MCP standard with OAuth: one command, then Allow in the browser.",
+  "Les limites, franchement": "The limits, plainly",
+  "Pas encore de dépôt git : le code change par Claude, versionné dans la console. L'export fait tourner ailleurs les pages, et les formulaires avec votre service d'envoi ; pas les comptes ni le paiement.": "No git repository yet: the code changes through Claude, versioned in the console. The export runs the pages elsewhere, and the forms with your own form service; not accounts or payments.",
   "La console de vavi : vos projets, leur état, leurs visites": "The vavi console: your projects, their status, their visits",
   "La console, montrée ici avec des projets d'exemple (données fictives).": "The console, shown here with sample projects (fictitious data).",
   "Sécurité": "Security",
@@ -97,7 +114,7 @@ export const EN: Readonly<Record<string, string>> = {
   "Claude peut-il casser mon site en ligne ?": "Can Claude break my live site?",
   "Non. Claude travaille sur l'aperçu. Le site en ligne ne change que lorsque vous cliquez sur Publier, et vous revenez à une version précédente d'un clic.": "No. Claude works on the preview. The live site only changes when you click Publish, and you can go back to an earlier version in one click.",
   "À qui appartiennent mon site et mes données ?": "Who owns my site and my data?",
-  "À vous. Vous exportez le code et les données (un PostgreSQL standard) pour partir ailleurs.": "To you. You export the code and the data (standard PostgreSQL) to move elsewhere.",
+  "À vous. Vous exportez à tout moment le code, les données (un PostgreSQL standard) et les fichiers. Un site vitrine repart tel quel chez un autre hébergeur ; une app à comptes ou à paiement a encore besoin de vavi pour connecter et encaisser.": "To you. You export the code, the data (standard PostgreSQL) and the files at any time. A showcase site moves to another host as it is; an app with accounts or payments still needs vavi to sign people in and take payments.",
   "Mon site sera-t-il conforme au RGPD ?": "Will my site comply with the GDPR?",
   "vavi pose les mentions légales, la politique de confidentialité, une mesure d'audience sans cookie et le registre des traitements tiré de la déclaration de l'app. Le contenu reste sous votre responsabilité.": "vavi sets up the legal notice, the privacy policy, cookie-free analytics and the record of processing derived from the app's declaration. The content remains your responsibility.",
   "Qui est derrière": "Who is behind it",
@@ -117,4 +134,4 @@ export const EN: Readonly<Record<string, string>> = {
 };
 
 /** Les textes de la page qui se lisent pareil dans les deux langues. */
-export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC", "vavi.dev/projets"];
+export const NEUTRES: readonly string[] = ["vavi", "claude.ai", "A", "vavi.dev/api/mcp", "Stripe", "accueil.tsx", "width=device-width, initial-scale=1", "curl -I https://www.vavi.dev", "notes.sql", "AC", "vavi.dev/projets", "claude mcp add --transport http vavi https://www.vavi.dev/api/mcp"];

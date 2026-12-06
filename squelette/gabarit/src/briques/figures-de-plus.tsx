@@ -1,5 +1,5 @@
 /**
- * LES FIGURES QUI MANQUAIENT AUX TABLEAUX DE BORD (Antoine, 27/11 : « pour les apps métier on avait tous les graphiques
+ * LES FIGURES QUI MANQUAIENT AUX TABLEAUX DE BORD (27/11 : « pour les apps métier on avait tous les graphiques
  * financiers modernes, des Gantt… ») : l'aire empilée, le cumul, la cascade (ce que chaque période ajoute ou retire), la
  * carte de chaleur, la tuile (le dernier chiffre, sa variation et sa petite courbe), l'entonnoir. Ce qu'elles remplacent :
  * quatre dessins seulement (colonnes, courbe, barres, anneau), si bien que tout tableau de bord se ressemblait. Elles

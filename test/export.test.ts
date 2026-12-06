@@ -26,6 +26,12 @@ describe('l’archive', () => {
     expect(f.get('LISEZ-MOI.md')).toContain('personne ne peut plus se connecter');
     expect(lArchive({ ...x, donnees: null }).get('LISEZ-MOI.md')).toContain('ABSENT');
   });
+  it('06/12 : hors de vavi, le formulaire de contact part à __FORMULAIRE_URL__ au lieu d’un « 404 » ; le LISEZ-MOI dit comment', () => {
+    expect(lArchive(x).get('LISEZ-MOI.md')).toContain('window.__FORMULAIRE_URL__');
+    const gabarit = readFileSync(join(process.cwd(), 'squelette/gabarit/src/lib/formulaire.ts'), 'utf8');
+    expect(gabarit).toContain('window.__FORMULAIRE_URL__');
+    expect(gabarit).toMatch(/__VAVI_API_URL__ === undefined\) return envoyerHorsDeVavi/);
+  });
   it('les fichiers déposés partent octet pour octet sous fichiers/, un chemin qui remonte nettoyé ; illisibles ou laissés, le LISEZ-MOI le dit', () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 1, 2]);
     const f = lArchive({ ...x, fichiers: new Map([['pieces/p1/devis/l1/plan.png', png], ['coffres/p1/../../etc/passwd', new Uint8Array([1])]]) });
