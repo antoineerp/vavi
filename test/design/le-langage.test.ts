@@ -64,6 +64,17 @@ describe('la direction rédigée dans app.json', () => {
 
 describe('les effets de la peau', () => {
   const base = unManifeste({ nature: 'site' }).direction;
+  it('07/12 — l’échelle calme : la direction la choisit, les titres et le chapeau changent, le rythme des sections reste', () => {
+    const titre = (css: string, nom: string): string => new RegExp(`@utility ${nom} \\{([^\\n]*)\\}`).exec(css)?.[1] ?? '';
+    const affirmee = lesEffets(base);
+    const calme = lesEffets({ ...base, echelle: 'calme' });
+    expect(titre(affirmee, 'titre-ouverture')).toMatch(/6\.75rem/);
+    expect(titre(calme, 'titre-ouverture')).toMatch(/3\.75rem/);
+    expect(titre(calme, 'chapeau')).toMatch(/line-height: 1\.75/);
+    expect(titre(calme, 'section')).toBe(titre(affirmee, 'section'));
+    expect(Direction.parse({ couleurs: { fond: '#ffffff', texte: '#0a2540', accent: '#1f6f5c', surface: '#ffffff', bordure: '#dddddd' }, polices: { titres: 'Inter', texte: 'Inter' }, rayon: 'doux' }).echelle).toBe('affirmee');
+    expect(leGuideAvantLeProjet().direction.join(' ')).toMatch(/`calme` when the site must feel simple[\s\S]*never pure black/);
+  });
   it('le gabarit de tokens.css est rempli entier : aucun jeton laissé', () => {
     const gabarit = readFileSync('squelette/gabarit/src/styles/tokens.css', 'utf8');
     const css = poserLesJetons(gabarit, base);
