@@ -7,7 +7,8 @@ import { lesTentatives } from '@/lib/administration/les-tentatives-du-connecteur
 import { TableauDeBord } from './le-tableau-de-bord';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { enClair, lePremierSite } from '@/lib/administration/le-premier-site';
-import { OFFRES, OFFRES_PAYANTES, lesProjetsDits, type EtatDeLAbonnement } from '@/lib/abonnements/les-offres';
+import { OFFRES, OFFRES_PAYANTES } from '@/lib/abonnements/les-offres';
+import { date, euros, lEtat } from './les-mots';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { changerLaGrille, offrirUnAbonnement, reduire, retirerLaReduction, retirerUnOffert, supprimerLeCompte } from './gestes';
 
@@ -16,12 +17,6 @@ export const metadata: Metadata = { title: 'Administration — vavi', robots: { 
 
 const JOURS = 30;
 const NATURES: Record<string, string> = { site: 'Site vitrine', boutique: 'Boutique', app: 'App métier', jeu: 'Jeu', document: 'Document', inconnue: 'Pas encore déclarée' };
-const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' }) : '—');
-const euros = (c: number | null) => (c === null ? '—' : `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`);
-const lEtat = (e: EtatDeLAbonnement) => e.etat === 'aucun' ? 'essai'
-  : e.etat === 'actif' ? `${OFFRES[e.offre].nom.fr}${e.offert ? ' (offert)' : ''} · ${lesProjetsDits(e.projets, 'fr')} projet(s)${e.resilieALaFin && !e.offert ? ' · résilié à la fin' : ''}`
-    : e.etat === 'grace' ? `${OFFRES[e.offre].nom.fr} · impayé, pause le ${date(e.pauseLe)}` : `${OFFRES[e.offre].nom.fr} · en pause`;
-
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const { sur, courriel: moi } = await lAdministrateur();

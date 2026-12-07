@@ -5,14 +5,28 @@ import type { LeTableauBrut, UnCompte } from './le-tableau';
 import type { LePremierSiteBrut } from './le-premier-site';
 import type { LAccueilBrut, LActiviteBrute } from './l-activite';
 import type { LesTentativesBrutes } from './les-tentatives-du-connecteur';
+import type { UnBuild, UneVisite } from './le-detail';
 
 type Base = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'>;
 type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
+/** Jusqu'à 50 pages de 1 000 lignes ; au-delà, la lecture est dite incomplète plutôt que tronquée en silence. */
+async function parPages<T>(page: (de: number, a: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Issue<readonly T[]>> {
+  const tout: T[] = [];
+  for (let i = 0; i < 50; i += 1) {
+    const r = await page(i * 1000, i * 1000 + 999);
+    if (r.error) return { lu: false, pourquoi: r.error.message };
+    const lignes = (r.data ?? []) as T[];
+    tout.push(...lignes);
+    if (lignes.length < 1000) return { lu: true, valeur: tout };
+  }
+  return { lu: false, pourquoi: 'plus de 50 000 lignes sur la période' };
+}
+
 const dit = (r: { error: { message: string } | null }): string | null => r.error?.message ?? null;
 
 export function administrationSurSupabase(base: Base, admin: string):
-  Omit<DependancesDeLAdministration, 'admin' | 'cle' | 'stripe' | 'maintenant'> & { leTableauBrut(depuis: string): Promise<Issue<LeTableauBrut>>; lePremierSiteBrut(): Promise<Issue<LePremierSiteBrut>>; lActiviteBrute(depuis: string): Promise<Issue<LActiviteBrute>>; lAccueilBrut(depuis: string): Promise<Issue<LAccueilBrut>>; lesTentativesBrutes(depuis: string): Promise<Issue<LesTentativesBrutes>>; lesComptes(): Promise<Issue<readonly UnCompte[]>> } {
+  Omit<DependancesDeLAdministration, 'admin' | 'cle' | 'stripe' | 'maintenant'> & { leTableauBrut(depuis: string): Promise<Issue<LeTableauBrut>>; lePremierSiteBrut(): Promise<Issue<LePremierSiteBrut>>; lActiviteBrute(depuis: string): Promise<Issue<LActiviteBrute>>; lAccueilBrut(depuis: string): Promise<Issue<LAccueilBrut>>; lesTentativesBrutes(depuis: string): Promise<Issue<LesTentativesBrutes>>; lesComptes(): Promise<Issue<readonly UnCompte[]>>; lesBuilds(depuis: string): Promise<Issue<readonly UnBuild[]>>; lesVisitesDesSites(depuis: string): Promise<Issue<readonly UneVisite[]>> } {
   return {
     async leTableauBrut(depuis) {
       const r = await base.rpc('vavi_admin_le_tableau', { p_depuis: depuis });
@@ -34,6 +48,9 @@ export function administrationSurSupabase(base: Base, admin: string):
       const r = await base.rpc('vavi_admin_les_tentatives', { p_depuis: depuis.slice(0, 10) });
       return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data as LesTentativesBrutes };
     },
+    // Le détail d'un chiffre (`le-detail.ts`) : les lignes elles-mêmes, par pages de 1 000 (la limite de PostgREST).
+    async lesBuilds(depuis) { return parPages<UnBuild>((de, a) => base.from('vavi_builds').select('projet, vert, cree_le').gte('cree_le', depuis).order('cree_le').range(de, a)); },
+    async lesVisitesDesSites(depuis) { return parPages<UneVisite>((de, a) => base.from('vavi_visites').select('projet, jour, chemin, referent').gte('jour', depuis.slice(0, 10)).order('id').range(de, a)); },
     async lesComptes() {
       const comptes: UnCompte[] = [];
       for (let page = 1; page <= 50; page += 1) {
