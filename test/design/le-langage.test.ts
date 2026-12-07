@@ -43,7 +43,20 @@ describe('le langage visuel', () => {
     const g = leGuideDeDesign(unManifeste({ nature: 'site' }));
     expect(g.langage).toEqual(expect.arrayContaining([...CE_QUI_TRAHIT]));
     expect(CE_QUI_TRAHIT.slice(1).every((l) => /instead/.test(l))).toBe(true);
-    expect(CE_QUI_TRAHIT.join(' ')).toMatch(/full-width band in the accent colour[\s\S]*centred hero[\s\S]*counters[\s\S]*sparkles/);
+    expect(CE_QUI_TRAHIT.join(' ')).toMatch(/full-width band in the accent colour[\s\S]*centred hero[\s\S]*sparkles/);
+  });
+});
+
+describe('07/12 — les formes d’un site de service qu’Antoine aime, autorisées (« il faut autoriser cela »)', () => {
+  const tout = [...LE_LANGAGE, ...CE_QUI_TRAHIT, ...leGuideAvantLeProjet().direction].join(' ');
+  it('ne sont plus des interdits : bandes alternées, compteurs, photos de banque, bleu de logiciel, étapes numérotées', () => {
+    expect(CE_QUI_TRAHIT.join(' ')).not.toMatch(/alternating coloured bands|counters|stock photos|giant step numbers/);
+    expect(tout).not.toMatch(/default blue of software|never a stock smile/);
+  });
+  it('sont dites permises, avec leur forme', () => {
+    expect(tout).toMatch(/Pale bands are allowed[\s\S]*identical tiles, each a thin icon and a word[\s\S]*three columns, each a large number[\s\S]*row of three figures the person gave/);
+    expect(tout).toMatch(/people using it are welcome too[\s\S]*/);
+    expect(tout).toMatch(/Quicksand, Nunito/);
   });
 });
 
@@ -64,6 +77,15 @@ describe('la direction rédigée dans app.json', () => {
 
 describe('les effets de la peau', () => {
   const base = unManifeste({ nature: 'site' }).direction;
+  it('07/12 — la bande sombre est dessinée : bord déchiré, grain, lueurs ; sans dégradé, le bord et le grain restent', () => {
+    const bande = (css: string): string => /@utility bande-ancre \{([^\n]*)\}/.exec(css)?.[1] ?? '';
+    const avec = bande(lesEffets(base));
+    expect(avec).toMatch(/mask-image:[\s\S]*conic-gradient[\s\S]*feTurbulence|feTurbulence[\s\S]*mask-image/);
+    expect(avec).toMatch(/radial-gradient[\s\S]*var\(--accent\)[\s\S]*var\(--seconde\)/);
+    const sans = bande(lesEffets({ ...base, degrade: false }));
+    expect(sans).toMatch(/mask-image/);
+    expect(sans).not.toMatch(/radial-gradient|linear-gradient/);
+  });
   it('07/12 — l’échelle calme : la direction la choisit, les titres et le chapeau changent, le rythme des sections reste', () => {
     const titre = (css: string, nom: string): string => new RegExp(`@utility ${nom} \\{([^\\n]*)\\}`).exec(css)?.[1] ?? '';
     const affirmee = lesEffets(base);
@@ -108,7 +130,7 @@ describe('les effets de la peau', () => {
   it('04/12 — le guide bannit la rangée de cartes à texte seul et les aplats, chacun avec son remplaçant', () => {
     const t = CE_QUI_TRAHIT.join(' ');
     expect(t).toMatch(/row of identical text cards[^']*instead, give each item/);
-    expect(t).toMatch(/Large blocks of one plain colour[^']*instead, `fondu`/);
+    expect(t).toMatch(/Large blocks of one saturated or dark plain colour[^']*instead, `fondu`/);
     expect(LE_LANGAGE.join(' ')).toMatch(/Colour fades, it never sits in slabs/);
   });
 });

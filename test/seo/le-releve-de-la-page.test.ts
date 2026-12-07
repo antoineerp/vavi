@@ -57,14 +57,18 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     const g = await relever(GENEREE);
     const vues = ceQuiTrahitLaPage(unManifeste({ nature: 'site' }), g).map((x) => x.what);
     expect(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.n > 0]))).toEqual({
-      'bande-d-appel': true, 'bandes-alternees': true, 'heros-centre': true, 'chiffres-nus': true, 'chiffres-geants': true,
+      'bande-d-appel': true, 'heros-centre': true,
       'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, 'cartes-a-texte-seul': true, 'aplat-de-couleur': true, dessin: false, logo: false,
     });
-    expect(vues.length).toBe(13);
+    expect(vues.length).toBe(10);
     // 04/12 (image d'Antoine) : la rangée « Nos valeurs », quatre cartes blanches à titre et phrase sur un fond uni, seule.
     const v = await relever(`<html><head>${STYLE}</head><body style="background:#ece7dd"><main>${VALEURS}</main></body></html>`);
     expect(v['cartes-a-texte-seul']).toEqual({ n: 4, exemple: 'Nos valeurs' });
     expect(v['aplat-de-couleur'].n).toBe(0);
+    // 07/12 (Antoine : « il faut autoriser cela ») : une bande PÂLE n'est pas un aplat ; une bande saturée en reste un.
+    const bande = (fond: string) => `<html><head>${STYLE}</head><body><main><section style="background:${fond};padding:80px"><h2>Une bande</h2><p>Un texte posé sur la bande.</p></section></main></body></html>`;
+    expect((await relever(bande('#e4f0fb')))['aplat-de-couleur'].n).toBe(0);
+    expect((await relever(bande('#1d4ed8')))['aplat-de-couleur'].n).toBe(1);
     const c = await relever(COMPOSEE);
     expect(Object.entries(c).filter(([k, v]) => k !== 'dessin' && v.n > 0)).toEqual([]);
     // Le dessin (26/11) : ses formes comptées, les trames de la brique à part.

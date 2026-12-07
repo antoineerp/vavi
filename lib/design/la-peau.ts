@@ -163,6 +163,19 @@ export function lAncreFondue(direction: Manifeste['direction']): string {
   return ANCRE!;
 }
 
+/** Le grain de papier d'une bande sombre : un bruit clair à 7 %, en SVG. */
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>')}")`;
+/** Un bord déchiré, irrégulier, tracé à la main, pleine en dessous (`haut`) ou au-dessus (`bas`) : le masque d'un bord. */
+const vague = (haut: boolean): string => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="${haut
+  ? 'M0 40V23.3L24 25.4L42 24.5L60 26L78 28.3L102 22.9L138 22.7L162 20L198 19.7L216 24.8L234 24.1L270 24.7L294 27L318 30.2L342 32.6L372 32.6L396 29.1L420 28.2L438 27.1L462 23.8L498 21.2L534 18L570 16.8L594 19.8L618 17.5L648 21.1L678 22.5L708 21L726 17.3L762 13.8L792 10.2L828 8.1L846 8.8L876 6.4L906 9.1L942 9.7L960 16L996 18.1L1014 16.1L1044 19.9L1080 17.3L1116 18.4L1146 12.7L1182 13.9L1200 20.3V40Z'
+  : 'M0 0V24.2L24 27.3L48 27.9L84 25.5L120 22L156 21.8L186 23.7L222 24.7L252 26.3L282 29.1L318 33.5L342 30.3L366 31.2L390 29L414 28.3L432 25.7L462 24.3L492 22.7L510 18.7L546 16.8L582 15.9L618 17.4L636 22.9L672 19.7L702 21.3L720 17.2L744 17.7L774 14.7L792 13.9L828 6.8L858 9.5L888 7.4L906 10.3L942 11.8L972 12.9L990 17.9L1020 18.5L1044 19.2L1068 21.1L1098 15.7L1116 17.8L1146 17.4L1164 15.6L1194 15.1L1200 20.3V0Z'}"/></svg>`)}")`;
+/** Le bord dessiné : vague en haut, plein au milieu, vague en bas. Un plein sans dégradé (`conic-gradient`). */
+const BORD_A_LA_MAIN = (() => {
+  const m = `${vague(true)}, conic-gradient(#000 0 0), ${vague(false)}`;
+  const reste = 'size: 100% 2.25rem, 100% calc(100% - 4.4rem), 100% 2.25rem; mask-position: top, center, bottom; mask-repeat: no-repeat;';
+  return `-webkit-mask-image: ${m}; -webkit-mask-size: 100% 2.25rem, 100% calc(100% - 4.4rem), 100% 2.25rem; -webkit-mask-position: top, center, bottom; -webkit-mask-repeat: no-repeat; mask-image: ${m}; mask-${reste}`;
+})();
+
 /**
  * LES EFFETS DE LA DIRECTION (26/11, repris du langage du 12/05 de constructor-v13 : verre, titre en dégradé, maillage,
  * bande inversée, ombre teintée, apparition au défilement) : des classes que les pages et les briques emploient, dont la
@@ -186,7 +199,14 @@ export function lesEffets(direction: Manifeste['direction']): string {
     // LES FONDUS (Antoine, 04/12 : « des fondus de couleur, pas des gros pavés ») : la bande sombre glisse de l'ancre vers
     // l'accent, jusqu'où ses textes se lisent encore ; `fondu` teinte une section en douceur et la rend au fond de la page à
     // ses deux bords, sans arête entre deux aplats. Sans dégradé dans la direction : l'aplat, ou la teinte à peine posée.
-    u('bande-ancre', `background: var(--ancre);${degrade ? ` background-image: linear-gradient(155deg, var(--ancre) 30%, ${lAncreFondue(direction)});` : ''} color: var(--sur-ancre); & .surtitre, & .chapeau { color: var(--sur-ancre-attenue); }`),
+    // LA BANDE DESSINÉE (Antoine, 07/12 : « tout d'un coup un gros pavé vert foncé », « un pavé original fait à la main, qui
+    // sorte des codes classiques IA ») : la bande sombre n'est plus un rectangle. Son bord haut et son bord bas sont
+    // découpés à la main (un masque au bord déchiré, irrégulier), un grain de papier la couvre, et, avec le dégradé, l'accent et
+    // la seconde teinte la traversent en deux lueurs douces aux coins, loin du texte. Ce qu'elle remplace : un aplat (ou un
+    // dégradé à peine visible) aux arêtes droites, la même bande sur tous les sites.
+    u('bande-ancre', `background-color: var(--ancre); background-image: ${GRAIN}${degrade
+      ? `, radial-gradient(75% 85% at 96% 4%, color-mix(in oklab, var(--accent) 60%, transparent), transparent 72%), radial-gradient(60% 75% at 2% 100%, color-mix(in oklab, var(--seconde) 45%, transparent), transparent 70%), linear-gradient(155deg, var(--ancre) 30%, ${lAncreFondue(direction)})`
+      : ''}; color: var(--sur-ancre); ${BORD_A_LA_MAIN} & .surtitre, & .chapeau { color: var(--sur-ancre-attenue); }`),
     u('fondu', degrade
       ? 'background-image: linear-gradient(180deg, var(--fond), color-mix(in oklab, var(--accent) 9%, var(--fond)) 28%, color-mix(in oklab, var(--seconde) 11%, var(--fond)) 72%, var(--fond));'
       : 'background-color: color-mix(in oklab, var(--accent) 5%, var(--fond));'),

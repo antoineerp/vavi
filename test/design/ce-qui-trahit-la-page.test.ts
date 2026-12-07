@@ -14,7 +14,7 @@ describe('ce qui trahit la page rendue', () => {
   it('sous le seuil, rien ; au seuil, la forme dite avec son exemple et ce qui la remplace', () => {
     const site = unManifeste({ nature: 'site' });
     expect(ceQuiTrahitLaPage(site, vide)).toEqual([]);
-    expect(ceQuiTrahitLaPage(site, { ...vide, 'chiffres-nus': { n: 2, exemple: '' } })).toEqual([]);
+    expect(ceQuiTrahitLaPage(site, { ...vide, 'icones-en-pastille': { n: 2, exemple: '' } })).toEqual([]);
     const r = ceQuiTrahitLaPage(site, { ...vide, 'bande-d-appel': { n: 1, exemple: 'Prêt à commencer ?' } });
     expect(r).toHaveLength(1);
     expect(r[0]!.found).toContain('Prêt à commencer ?');

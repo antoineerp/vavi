@@ -9,7 +9,10 @@
  *
  * QUALITÉ, JAMAIS UN REFUS : chaque forme est dite avec ce qu'elle a trouvé et ce qui la remplace ; Claude corrige au
  * tour, ou la garde si la personne l'a demandée (« ne pas brider Claude », 25/11). Seulement sur une app qui a une
- * vitrine publique : un écran de travail a le droit d'aligner des blocs égaux. Aucun mot lu, aucun métier. PUR.
+ * vitrine publique : un écran de travail a le droit d'aligner des blocs égaux. Aucun mot lu, aucun métier.
+ *
+ * 07/12 (Antoine, après lecture d'un site de service qu'il aime : « il faut autoriser cela ») : les bandes alternées, la
+ * rangée de chiffres et les étapes numérotées ne sont plus reprochées ; le relevé les mesure encore. PUR.
  */
 import type { Manifeste } from '../backend/app/manifeste';
 import { aUneVitrine } from './le-guide';
@@ -20,14 +23,8 @@ export type ReleveVu = Readonly<Record<string, { readonly n: number; readonly ex
 export const FORMES_QUI_TRAHISSENT = [
   { id: 'bande-d-appel', auMoins: 1, quoi: 'a band in the accent colour (or a gradient) with a centred headline and one or two buttons, nothing to see',
     auLieu: 'end on something of the subject: a split with a real photo and the action beside it (`<AppelFinal visuel={…}>`), the contact details themselves, a last image with one sentence' },
-  { id: 'bandes-alternees', auMoins: 4, quoi: 'sections stacked as alternating coloured bands, each centred',
-    auLieu: 'sections that differ by their composition (split, mosaic, editorial list, full photo), on the page background, with one inverted band (`bande-ancre`) at most where the content earns it' },
   { id: 'heros-centre', auMoins: 1, quoi: 'a centred first screen with two buttons and no image, plus a pill badge, a headline entirely in gradient or a row of avatars or logos',
     auLieu: 'a first screen derived from the subject and the direction’s `signatureVisuelle`: a photo held full-frame, a split with the real thing, a monumental headline set off-centre' },
-  { id: 'chiffres-nus', auMoins: 3, quoi: 'a row of big numbers, each on its label, with nothing they count',
-    auLieu: 'one figure that matters, with what it measures and its period, next to what it is about, or the figure in the sentence that explains it' },
-  { id: 'chiffres-geants', auMoins: 3, quoi: 'giant step numbers (01, 02, 03)',
-    auLieu: 'steps told with their own picture, a line that advances, or numbers at the size of a label' },
   { id: 'carrousel-d-ouverture', auMoins: 1, quoi: 'a carousel of slides on the first screen',
     auLieu: 'one image held; what hides behind an arrow is not seen' },
   { id: 'icones-en-pastille', auMoins: 3, quoi: 'an icon alone in a coloured square, repeated on each item',
@@ -44,7 +41,7 @@ export const FORMES_QUI_TRAHISSENT = [
     auLieu: 'the direction’s radius, and depth only where something floats or is highlighted' },
   { id: 'cartes-a-texte-seul', auMoins: 3, quoi: 'a row of identical boxes, each a bold title and one short sentence, nothing to see (the most generic section there is)',
     auLieu: 'give each item what makes it real: an editorial list with its photo or drawing, one large featured item with the others smaller, a statement set large with the items woven in, a split with a photo, tabs; or write the items as one sentence' },
-  { id: 'aplat-de-couleur', auMoins: 1, quoi: 'a large section painted in one plain colour, with hard edges against its neighbours',
+  { id: 'aplat-de-couleur', auMoins: 1, quoi: 'a large section painted in one saturated or dark plain colour, with hard edges against its neighbours (a pale tint is allowed)',
     auLieu: 'colour that fades: `fondu` on the section, or `bande-ancre` (it fades from the anchor towards the accent), a photo, or the page background' },
 ] as const;
 

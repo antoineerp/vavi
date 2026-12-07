@@ -365,7 +365,7 @@ describe('les règles seulement demandées, rendues sûres (choix d’Antoine du
   it('le build vert rend la mesure de l’accueil comparée au guide, et les liens qui ne mènent nulle part', async () => {
     const w = await unChantier();
     (c as { capturer?: Contexte['capturer'] }).capturer = async () => ({ captures: [], manquees: ['x'], mesure: { sections: 3, photos: 4, photosCassees: 1, titres: 1 },
-      releve: { 'bande-d-appel': { n: 1, exemple: 'Prêt ?' }, 'chiffres-nus': { n: 2, exemple: '' } } });
+      releve: { 'bande-d-appel': { n: 1, exemple: 'Prêt ?' }, 'icones-en-pastille': { n: 2, exemple: '' } } });
     const r = await ok('apply_changes', { ...w, why: 'accueil', changes: [{ path: 'src/pages/index.tsx', content: 'export default function A() {\n  return <a href="/equipe">Équipe</a>;\n}' }] });
     const b = r.build as Record<string, unknown>;
     expect(b.home_checks).toMatchObject({ to_fix: ['1 image(s) on the home page did not load'] });
