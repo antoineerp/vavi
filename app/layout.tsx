@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { connection } from 'next/server';
 import { leScriptDeLaConfiguration } from '@/lib/supabase/configuration';
 import { laLangue } from './_partage/la-langue';
+import { TemoinDesErreurs } from './_partage/le-temoin-des-erreurs';
 import './console.css';
 
 const DESCRIPTIONS = {
@@ -34,7 +35,7 @@ export default async function Racine({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
         {script && <script dangerouslySetInnerHTML={{ __html: script }} />}
       </head>
-      <body>{children}</body>
+      <body><TemoinDesErreurs />{children}</body>
     </html>
   );
 }
