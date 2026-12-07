@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, DELETE ON public.vavi_invites TO service_role;
  * `l-espace-du-client.ts`) : le contenu (textes et photos), les visites, le référencement, la mise en ligne. Avant : le
  * contenu seul, pour tous.
  */
-export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier'] as const;
+export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'agents', 'a_valider', 'cles'] as const;
 export type DroitDUnInvite = (typeof DROITS_D_UN_INVITE)[number];
 
 /** PURE — les droits lus (une liste, un champ de formulaire), sans doublon, dans l'ordre de `DROITS_D_UN_INVITE`. */
@@ -52,10 +52,24 @@ export function lesDroitsLus(brut: unknown): readonly DroitDUnInvite[] {
 export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_DES_INVITES = 'supabase/migrations/20261130160000_les_droits_des_invites.sql';
 export const SQL_DES_DROITS_DES_INVITES = String.raw`
 ALTER TABLE public.vavi_invites ADD COLUMN IF NOT EXISTS droits TEXT[] NOT NULL DEFAULT '{contenu}'
-  CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
+  CHECK (droits <@ ARRAY['contenu', 'visites', 'referencement', 'publier']::TEXT[]);
 -- Réinviter une adresse change ses droits.
 GRANT UPDATE (droits) ON public.vavi_invites TO service_role;
 `;
+
+/** Les droits élargis (07/12) : la contrainte de la colonne suit `DROITS_D_UN_INVITE`. */
+export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_ELARGIS = 'supabase/migrations/20261207140000_les_droits_des_invites_elargis.sql';
+export const SQL_DES_DROITS_ELARGIS = String.raw`
+ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
+ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
+  CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
+`;
+
+/** PURE — le texte de la migration des droits élargis. */
+export function laMigrationDesDroitsElargis(): string {
+  return ['-- CE QUE CHAQUE INVITÉ PEUT AUSSI FAIRE (07/12) : agents, travail à valider, clés — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/projets/les-invites.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DES_DROITS_ELARGIS.trim(), ''].join('\n');
+}
 
 /** PURE — le texte de la migration des droits. */
 export function laMigrationDesDroitsDesInvites(): string {

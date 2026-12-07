@@ -83,23 +83,41 @@ export function lesHotesDuSite(projet: string, domaine: string | null, domaines:
   return [...(domaine ? [`apercu-${projet}.${domaine}`, `${projet}.${domaine}`, ...(nom ? [`${nom}.${domaine}`] : [])] : []), ...(soi ? [soi] : [])];
 }
 
-export const ECRANS_DE_L_ESPACE = { contenu: 'gerer', visites: 'visites', referencement: 'referencement' } as const;
+/**
+ * Les écrans de la console ouverts dans l'espace : son adresse (`/manage/<clé>`) → l'écran de la console qui le rend
+ * (UNE seule version de chaque écran) et le droit de l'invité qui l'ouvre (`lib/projets/les-invites.ts`). Agents, travail à
+ * valider, clés et connecteurs : 07/12.
+ */
+export const ECRANS_DE_L_ESPACE = {
+  contenu: { ecran: 'gerer', droit: 'contenu' },
+  visites: { ecran: 'visites', droit: 'visites' },
+  referencement: { ecran: 'referencement', droit: 'referencement' },
+  valider: { ecran: 'a-valider', droit: 'a_valider' },
+  agents: { ecran: 'agents', droit: 'agents' },
+  cles: { ecran: 'secrets', droit: 'cles' },
+  connecteurs: { ecran: 'connecteurs', droit: 'cles' },
+} as const;
+export type EcranDeLEspace = keyof typeof ECRANS_DE_L_ESPACE;
+
+/** PURE — l'écran de l'espace que rend cet écran de la console ; `null` : aucun. */
+export const lEcranDeLEspace = (ecran: string): EcranDeLEspace | null =>
+  (Object.entries(ECRANS_DE_L_ESPACE).find(([, e]) => e.ecran === ecran)?.[0] as EcranDeLEspace | undefined) ?? null;
 
 export function leCheminDeLEspace(projet: string, chemin: string): { readonly faire: 'reecrire' | 'rediriger'; readonly chemin: string } | null {
   const m = /^\/manage(?:\/([a-z]+))?\/?$/.exec(chemin);
   if (m) {
     const ici = m[1] ?? '';
     if (ici === '' || ici === 'entrer' || ici === 'sortir') return { faire: 'reecrire', chemin: `/espace/${projet}${ici ? `/${ici}` : ''}` };
-    const ecran = (ECRANS_DE_L_ESPACE as Record<string, string>)[ici];
+    const ecran = (ECRANS_DE_L_ESPACE as Record<string, { ecran: string } | undefined>)[ici]?.ecran;
     return ecran ? { faire: 'reecrire', chemin: `/projets/${projet}/${ecran}` } : null;
   }
   // Un geste de l'espace revient à sa page par son chemin interne (`redirect` d'une action serveur se rend sans le
   // middleware) : demandé par le navigateur, il y renvoie, à son adresse.
   const interne = /^\/espace\/([0-9a-f-]{36})(\/[a-z]+)?\/?$/.exec(chemin);
   if (interne && interne[1] === projet) return { faire: 'rediriger', chemin: `/manage${interne[2] ?? ''}` };
-  const retour = /^\/projets\/([0-9a-f-]{36})\/([a-z]+)\/?$/.exec(chemin);
+  const retour = /^\/projets\/([0-9a-f-]{36})\/([a-z-]+)\/?$/.exec(chemin);
   if (retour && retour[1] === projet) {
-    const ici = Object.entries(ECRANS_DE_L_ESPACE).find(([, e]) => e === retour[2])?.[0];
+    const ici = lEcranDeLEspace(retour[2]!);
     if (ici) return { faire: 'rediriger', chemin: `/manage/${ici}` };
   }
   return null;

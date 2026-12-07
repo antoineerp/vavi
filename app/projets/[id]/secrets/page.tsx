@@ -24,12 +24,37 @@ export const dynamic = 'force-dynamic';
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t } = await leProjet(id, 'secrets');
+  // Sert aussi l'espace du client (07/12), à qui a le droit `cles` : il y REMPLACE une clé posée, sans la relire, sans
+  // en créer ni en retirer (les noms que l'app lit sont l'affaire de qui la construit).
+  const { c, t } = await leProjet(id, 'secrets', { droit: 'cles' });
   const fr = c.langue === 'fr';
   // Les connecteurs (et les clients OAuth du propriétaire) ont leur écran : leurs secrets n'apparaissent pas ici.
   const tous = await c.projets.nomsDesSecrets(c.compte, id);
   const secrets = tous.lu ? { lu: true as const, valeur: tous.valeur.filter((n) => connecteurDuSecret(n) === null && !n.startsWith(PREFIXE_DU_CLIENT) && !n.startsWith(PREFIXE_DU_CALENDRIER) && n !== SECRET_DES_APPELS_ENTRANTS) } : tous;
   const message = q.fait === 'secret' && q.nom ? t.secretPose(q.nom) : q.fait === 'secret_remplace' && q.nom ? t.secretRemplace(q.nom) : q.fait === 'secret_retire' && q.nom ? t.secretRetire(q.nom) : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
+  if (c.espace) {
+    const aQuoi = (n: string) => LES_NOMS_LUS.find((g) => (g.noms as readonly string[]).includes(n));
+    return (
+      <main className="console">
+        <h1>{fr ? 'Clés' : 'Keys'}</h1>
+        <p className="attenue">{fr ? 'Les clés que le site emploie (son IA, ses e-mails, ses SMS…). Quand vous changez de clé chez le fournisseur, collez ici la nouvelle : elle remplace l’ancienne aussitôt. Une clé n’est jamais affichée, ni avant ni après.' : 'The keys the site uses (its AI, its emails, its text messages…). When you change a key at the provider, paste the new one here: it replaces the old one at once. A key is never shown, before or after.'}</p>
+        {message && <div className="carte" role="status">{message}</div>}
+        <div className="carte">
+          {!secrets.lu ? <p role="alert">{t.erreur} {secrets.pourquoi}</p> : secrets.valeur.length === 0 ? <p className="attenue">{fr ? 'Aucune clé posée pour l’instant.' : 'No key set yet.'}</p> : <ul className="liste">{secrets.valeur.map((n) => (
+            <li key={n} style={{ display: 'block' }}>
+              <strong>{aQuoi(n) ? (fr ? aQuoi(n)!.fr : aQuoi(n)!.en) : n}</strong> <code className="attenue">{n}</code>
+              <form action={poserUnSecret.bind(null, id)} autoComplete="off" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '0.4rem' }}>
+                <input type="hidden" name="nom" value={n} />
+                <input type="hidden" name="remplacer" value="oui" />
+                <label style={{ flex: '1 1 16rem' }}>{t.nouvelleValeur}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="valeur" type="password" required style={{ width: '100%' }} /></label>
+                <button type="submit">{t.remplacer}</button>
+              </form>
+            </li>
+          ))}</ul>}
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="console">
       <h1>{t.secrets}</h1>

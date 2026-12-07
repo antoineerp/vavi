@@ -77,8 +77,17 @@ describe('l’espace du client, à l’hôte du site', () => {
     expect(laDecision(site, '/manage/visites', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/visites` });
     expect(laDecision('www.boulangerie.test', '/manage/referencement', '', { ...o, domaines })).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/referencement` });
   });
+  // Antoine, 07/12 : le client gère lui-même les agents, valide leur travail, remplace ses clés — les MÊMES écrans.
+  it('agents, travail à valider, clés et connecteurs : les écrans de la console, un seul par fonction', () => {
+    expect(laDecision(site, '/manage/agents', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/agents` });
+    expect(laDecision(site, '/manage/valider', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/a-valider` });
+    expect(laDecision(site, '/manage/cles', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/secrets` });
+    expect(laDecision(site, '/manage/connecteurs', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/connecteurs` });
+    expect(laDecision(site, `/projets/${P}/a-valider`, '?fait=envoye', o)).toEqual({ faire: 'rediriger', adresse: '/manage/valider?fait=envoye' });
+    expect(laDecision(site, `/projets/${P}/secrets`, '?fait=secret_remplace', o)).toEqual({ faire: 'rediriger', adresse: '/manage/cles?fait=secret_remplace' });
+  });
   it('rien d’autre de la console : un écran non ouvert, un autre projet, restent à l’app', () => {
-    for (const c of ['/manage/donnees', '/manage/secrets', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/secrets`]) {
+    for (const c of ['/manage/donnees', '/manage/secrets', '/manage/a-valider', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/donnees`]) {
       expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });
     }
   });

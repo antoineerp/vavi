@@ -7,6 +7,7 @@
  * Ce qu'il remplace : le lien `mailto:` et le bouton « Je l'ai envoyé » qu'une app de prospection devait écrire elle-même.
  */
 import { leProjet, ERREURS } from '../le-projet';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { lesMessages } from '@/lib/demarchage/la-file-a-valider';
 import { lOppositionSurSupabase } from '@/lib/demarchage/l-envoi-garde';
 import { ajouterUneOpposition, ecarterLeMessage, envoyerLeMessage, retirerUneOpposition } from './gestes';
@@ -18,6 +19,7 @@ const MOTS = {
     titre: 'À valider',
     explication: 'Vos agents préparent les premiers contacts et les relances ; rien ne part sans vous. Relisez, corrigez si besoin, puis envoyez ou écartez. vavi ajoute à chaque message un lien « ne plus recevoir » et n’écrit jamais à une adresse qui l’a suivi.',
     aucun: 'Aucun message n’attend. Un agent en prépare avec ctx.courriel.preparer : demandez à Claude « chaque lundi, prépare un courriel pour les nouveaux prospects ».',
+    aucunIci: 'Aucun message n’attend. Quand un agent du site prépare un envoi (une lettre d’information, une relance…), il apparaît ici, et rien ne part sans vous.',
     par: (agent: string, d: string) => `préparé par « ${agent} » · ${d}`, a: 'À', sujet: 'Sujet', texte: 'Message',
     apres: (t: string, v: string) => `Quand il part : la ligne de « ${t} » passe à ${v}.`,
     envoyer: 'Envoyer', ecarter: 'Écarter', courriel: 'Courriel', sms: 'SMS',
@@ -35,6 +37,7 @@ const MOTS = {
     titre: 'To approve',
     explication: 'Your agents prepare first contacts and follow-ups; nothing leaves without you. Read, edit if needed, then send or set aside. vavi adds an “unsubscribe” link to each message and never writes to an address that used it.',
     aucun: 'No message is waiting. An agent prepares some with ctx.courriel.preparer: ask Claude “every Monday, prepare an email for the new prospects”.',
+    aucunIci: 'No message is waiting. When one of the site’s agents prepares a send (a newsletter, a follow-up…), it shows here, and nothing leaves without you.',
     par: (agent: string, d: string) => `prepared by “${agent}” · ${d}`, a: 'To', sujet: 'Subject', texte: 'Message',
     apres: (t: string, v: string) => `When it leaves: the row of “${t}” becomes ${v}.`,
     envoyer: 'Send', ecarter: 'Set aside', courriel: 'Email', sms: 'SMS',
@@ -53,8 +56,9 @@ const MOTS = {
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, date } = await leProjet(id, 'a-valider');
-  const m = MOTS[c.langue];
+  // Sert aussi l'espace du client (07/12), à qui en a le droit : ni vavi ni Claude dans ses mots.
+  const { c, t, date } = await leProjet(id, 'a-valider', { droit: 'a_valider' });
+  const m = c.espace ? { ...sansLaPlateforme(MOTS[c.langue], c.qui, c.langue), aucun: MOTS[c.langue].aucunIci } : MOTS[c.langue];
   const [attente, traites, opposees] = await Promise.all([
     lesMessages(c.base, id, 'a_valider', 100), lesMessages(c.base, id, 'traites', 30), lOppositionSurSupabase(c.base).lister(id, 200),
   ]);

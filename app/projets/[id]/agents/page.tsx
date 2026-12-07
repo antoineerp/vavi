@@ -16,6 +16,7 @@ import { lAdresseDuWebhook, SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-ap
 import { leSecretScelle } from '@/lib/projets/les-projets';
 import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,8 +89,9 @@ interface CourseLue {
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, date } = await leProjet(id, 'agents');
-  const m = MOTS[c.langue];
+  // Sert aussi l'espace du client (07/12), à qui en a le droit : ni vavi ni Claude dans ses mots.
+  const { c, t, date } = await leProjet(id, 'agents', { droit: 'agents' });
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
   const f = await c.projets.fichiers(c.compte, id);
   const man = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   if (!man?.lu) return <main className="console"><h1>{m.titre}</h1><p role="alert">{m.illisible}</p></main>;
@@ -103,7 +105,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   ]);
   const publies = new Set((reveils.data ?? []).map((x) => x.agent));
   // Les agents qu'un logiciel du propriétaire appelle (01/12) : leur adresse, et LA clé de l'app, lue ici seulement.
-  const appeles = agents.filter((a) => a.reveil.type === 'webhook');
+  // Dans l'espace du client : jamais (cette clé se lit en clair ; une clé ne s'y montre pas).
+  const appeles = c.espace ? [] : agents.filter((a) => a.reveil.type === 'webhook');
   const scellee = appeles.length ? await leSecretScelle(c.base, id, SECRET_DES_APPELS_ENTRANTS) : null;
   const cle = scellee?.lu && scellee.valeur ? ouvrirUnSecret(id, SECRET_DES_APPELS_ENTRANTS, scellee.valeur) : null;
   const agent = q.agent ?? '';

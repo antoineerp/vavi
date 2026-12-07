@@ -6,6 +6,7 @@ import { compteConnecte } from '@/lib/supabase/serveur';
 import { clientDeService } from '@/lib/supabase/service';
 import { projetsSurSupabase } from '@/lib/projets/les-projets';
 import { laLangue } from './la-langue';
+import type { DroitDUnInvite } from '@/lib/projets/les-invites';
 
 export async function laConsole(suite: string) {
   const c = await compteConnecte();
@@ -50,7 +51,7 @@ export async function lesDroitsDansLEspace(base: ReturnType<typeof clientDeServi
  * agit au nom du propriétaire pour les écrans qu'il lui a ouverts (`droit`). `null` : on n'est pas dans un espace (la
  * console, à son hôte). Sans session, ou sans ce droit : retour à l'entrée de l'espace.
  */
-export async function lAccesDeLEspace(id: string, droit: 'contenu' | 'visites' | 'referencement' | 'publier') {
+export async function lAccesDeLEspace(id: string, droit: DroitDUnInvite) {
   const e = await lEspaceIci();
   if (!e) return null;
   if (e.projet !== id) notFound();
@@ -77,7 +78,7 @@ export async function laMarqueDuProprietaire(base: ReturnType<typeof clientDeSer
  * gestes : les autres écrans et gestes gardent `laConsole`, où elle n'est propriétaire de rien. Ni l'un ni l'autre : la
  * liste des projets.
  */
-export async function laConsoleDuContenu(id: string, suite: string, droit: 'contenu' | 'visites' | 'referencement' | 'publier' = 'contenu') {
+export async function laConsoleDuContenu(id: string, suite: string, droit: DroitDUnInvite = 'contenu') {
   const e = await lAccesDeLEspace(id, droit);
   if (e) return e;
   const c = await laConsole(suite);
@@ -88,4 +89,17 @@ export async function laConsoleDuContenu(id: string, suite: string, droit: 'cont
   // À la console, l'invité n'a que le contenu (avant l'espace du client, 30/11) ; le reste s'ouvre dans l'espace.
   if (!i.lu || !i.valeur || droit !== 'contenu') redirect('/projets');
   return { ...c, compte: i.valeur, moi: c.compte, invite: true as const, espace: false as const, droits: ['contenu'] as const, qui: null };
+}
+
+/**
+ * La console d'un geste qu'un écran sert AUSSI dans l'espace du client (07/12 : agents, travail à valider, clés) : dans
+ * l'espace, la personne qui y a ce droit, au nom du propriétaire ; à la console, le propriétaire seul (`laConsole`). Le
+ * projet est relu à ce compte : ni l'un ni l'autre, la liste des projets.
+ */
+export async function laConsoleDuGeste(id: string, suite: string, droit: DroitDUnInvite) {
+  const e = await lAccesDeLEspace(id, droit);
+  const c = e ?? { ...(await laConsole(suite)), espace: false as const };
+  const p = await c.projets.lire(c.compte, id);
+  if (p.lu && !p.valeur) redirect('/projets');
+  return { c, p };
 }

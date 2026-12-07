@@ -34,7 +34,7 @@ export async function middleware(requete: NextRequest) {
     const u = requete.nextUrl.clone();
     u.pathname = d.chemin;
     // L'espace du client (`/manage` du site, 30/11) : des écrans de la console, à l'hôte du site ; jamais encadrés.
-    const ecran = /^\/(?:espace|projets)\/[0-9a-f-]{36}(?:\/([a-z]+))?/.exec(d.chemin);
+    const ecran = /^\/(?:espace|projets)\/[0-9a-f-]{36}(?:\/([a-z-]+))?/.exec(d.chemin);
     if (!ecran) return NextResponse.rewrite(u);
     const entetes = new Headers(requete.headers);
     entetes.set('x-vavi-ecran', ecran[1] ?? '');

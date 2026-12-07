@@ -14,7 +14,8 @@ import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { connecteurDuSecret, duSecret, secretDuConnecteur, type Connecteur } from '@/lib/connecteurs/les-connecteurs';
 import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
-import { brancherUnConnecteur, poserLeClient, relierUnCompte, retirerLeClient, retirerUnConnecteur } from '../gestes';
+import { brancherUnConnecteur, poserLeClient, relierUnCompte, remplacerLaCleDUnConnecteur, retirerLeClient, retirerUnConnecteur } from '../gestes';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { leProjet, ERREURS } from '../le-projet';
 
 export const dynamic = 'force-dynamic';
@@ -89,8 +90,10 @@ const MOTS = {
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t } = await leProjet(id, 'connecteurs');
-  const m = MOTS[c.langue];
+  // Sert aussi l'espace du client (07/12), à qui a le droit `cles` : la liste des branchés et « Remplacer la clé » seuls.
+  const { c, t } = await leProjet(id, 'connecteurs', { droit: 'cles' });
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
+  const fr = c.langue === 'fr';
   const noms = await c.projets.nomsDesSecrets(c.compte, id);
   const ouvrir = lesSecretsDuProjet(id);
   const branches = noms.lu ? await Promise.all(noms.valeur.map(connecteurDuSecret).filter((n): n is string => n !== null).map(async (nom) => {
@@ -101,7 +104,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const modeleOAuth = MODELES_OAUTH.find((x) => x.nomDansLApp === nom && (!connecteur || connecteur.oauth))?.id ?? null;
     return { nom, connecteur, modeleOAuth };
   })) : [];
-  const message = q.fait === 'client' ? m.faitClient : q.fait === 'client_retire' ? m.faitClientRetire : q.fait === 'relie' && q.nom ? `${m.faitRelie(q.nom)} ${m.demander(q.nom)}` : q.fait === 'connecteur' && q.nom ? `${m.fait(q.nom)} ${m.demander(q.nom)}` : q.fait === 'retire' && q.nom ? m.retire(q.nom)
+  const message = q.fait === 'cle_remplacee' && q.nom ? (fr ? `La clé de « ${q.nom} » est remplacée.` : `The key of “${q.nom}” is replaced.`) : q.fait === 'client' ? m.faitClient : q.fait === 'client_retire' ? m.faitClientRetire : q.fait === 'relie' && q.nom ? `${m.faitRelie(q.nom)} ${m.demander(q.nom)}` : q.fait === 'connecteur' && q.nom ? `${m.fait(q.nom)} ${m.demander(q.nom)}` : q.fait === 'retire' && q.nom ? m.retire(q.nom)
     : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}${q.detail ? ` ${q.detail}` : ''}` : null;
   // Le connecteur à clé que Claude a préparé (`lienDUnConnecteurACle`) : tout rempli, sauf la clé, que la personne colle ici.
   const pre = leConnecteurPrepare(q);
@@ -134,9 +137,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <span className="attenue">{!b.connecteur ? m.illisible : b.connecteur.oauth
                     ? `${new URL(b.connecteur.baseUrl).hostname} · ${b.connecteur.oauth.perdue ? m.aReconnecter : m.relie(b.connecteur.oauth.compte)}`
                     : `${new URL(b.connecteur.baseUrl).hostname} · ${b.connecteur.cle ? m.cle : m.sansCle}`}</span></span>
-                <span style={{ display: 'flex', gap: '0.5rem' }}>
-                  {b.modeleOAuth && <form action={relierUnCompte.bind(null, id, b.modeleOAuth)}><button type="submit">{m.reconnecter}</button></form>}
-                  <form action={retirerUnConnecteur.bind(null, id, b.nom)}><button type="submit">{m.retirer}</button></form>
+                <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  {/* Remplacer la clé (07/12) : l'adresse gardée, l'ancienne clé jamais relue. Un compte relié se reconnecte. */}
+                  {b.connecteur && !b.connecteur.oauth && (
+                    <details>
+                      <summary>{fr ? 'Remplacer la clé' : 'Replace the key'}</summary>
+                      <form action={remplacerLaCleDUnConnecteur.bind(null, id, b.nom)} autoComplete="off" style={{ marginTop: '0.4rem' }}>
+                        <label style={{ display: 'block', marginBottom: '0.5rem' }}>{t.nouvelleValeur}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="cle" type="password" required style={{ width: '100%' }} /></label>
+                        <button type="submit">{m.remplacer}</button>
+                      </form>
+                    </details>
+                  )}
+                  {!c.espace && b.modeleOAuth && <form action={relierUnCompte.bind(null, id, b.modeleOAuth)}><button type="submit">{m.reconnecter}</button></form>}
+                  {!c.espace && <form action={retirerUnConnecteur.bind(null, id, b.nom)}><button type="submit">{m.retirer}</button></form>}
                 </span>
               </li>
             ))}
@@ -144,6 +157,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
       </section>
 
+      {!c.espace && <>
       <section className="carte">
         <h2>{m.ajouter}</h2>
         <details id="autre" open style={{ padding: '0.6rem 0' }}>
@@ -228,6 +242,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </ol>
         </details>
       </section>
+      </>}
 
     </main>
   );

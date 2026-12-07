@@ -4,14 +4,16 @@ import { notFound } from 'next/navigation';
 import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
+import type { DroitDUnInvite } from '@/lib/projets/les-invites';
 
 export const ID_DE_PROJET = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** `contenu`, `droit` : l'écran sert aussi une personne invitée au projet (`laConsoleDuContenu`, l'espace du client). */
-export async function leProjet(id: string, ecran: string, o: { readonly contenu?: boolean; readonly droit?: 'visites' | 'referencement' } = {}) {
+export async function leProjet(id: string, ecran: string, o: { readonly contenu?: boolean; readonly droit?: Exclude<DroitDUnInvite, 'contenu' | 'publier'> } = {}) {
   if (!ID_DE_PROJET.test(id)) notFound();
   const suite = `/projets/${id}${ecran ? `/${ecran}` : ''}`;
-  // L'écran sert aussi l'espace du client (`/manage` du site, 30/11) : le contenu, les visites, le référencement.
+  // L'écran sert aussi l'espace du client (`/manage` du site, 30/11) : le contenu, les visites, le référencement ; les
+  // agents, le travail à valider, les clés (07/12).
   const c = o.contenu || o.droit ? await laConsoleDuContenu(id, suite, o.droit ?? 'contenu') : { ...(await laConsole(suite)), invite: false as const, espace: false as const, qui: null };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) notFound();
@@ -45,5 +47,6 @@ export const ERREURS: Record<string, { fr: string; en: string }> = {
   secret_des_appels_entrants: { fr: 'WEBHOOK_CLE est la clé des appels entrants : vavi la crée dans l’écran « Agents ».', en: 'WEBHOOK_CLE is the incoming key: vavi makes it in the “Agents” screen.' },
   secret_d_un_calendrier: { fr: 'un nom qui commence par CALENDRIER_ est celui d’un calendrier : branchez-le dans « Synchroniser les calendriers ».', en: 'a name starting with CALENDRIER_ belongs to a calendar: plug it in under “Calendar sync”.' },
   courriel_mal_forme: { fr: 'cette adresse de courriel ne se lit pas.', en: 'this e-mail address cannot be read.' },
+  secret_inconnu: { fr: 'ici, une clé se remplace seulement : celle-ci n’est pas posée.', en: 'here, a key can only be replaced: this one is not set.' },
   secret_mal_forme: { fr: 'le nom s’écrit en MAJUSCULES_ET_SOULIGNÉS, et la valeur ne peut pas être vide.', en: 'the name is UPPER_CASE_WITH_UNDERSCORES and the value cannot be empty.' },
 };

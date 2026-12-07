@@ -40,7 +40,8 @@ export default async function MiseEnPage({ children, params }: { children: React
   if (e) {
     if (e.projet !== id) notFound();
     if (!e.courriel) redirect(`/espace/${id}`);
-    const ici = ({ gerer: 'contenu', visites: 'visites', referencement: 'referencement' } as Record<string, string>)[(await import('next/headers').then((h) => h.headers())).get('x-vavi-ecran') ?? ''] ?? '';
+    const { lEcranDeLEspace } = await import('@/lib/projets/l-espace-du-client');
+    const ici = lEcranDeLEspace((await import('next/headers').then((h) => h.headers())).get('x-vavi-ecran') ?? '') ?? '';
     return <MiseEnPageDeLEspace projet={id} courriel={e.courriel} ici={ici}>{children}</MiseEnPageDeLEspace>;
   }
   const moi = await laConsole(`/projets/${id}`);

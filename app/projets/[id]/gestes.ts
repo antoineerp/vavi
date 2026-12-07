@@ -9,7 +9,8 @@ import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { leJetonGoogle } from '@/lib/seo/la-note';
 import { classerUnMessage, effacerUnMessage } from '@/lib/formulaires/sur-supabase';
 import { completerLeModele, MODELES_DE_CONNECTEURS } from '@/lib/connecteurs/l-acces';
-import { enSecret, FORME_DU_NOM, lireUnConnecteur, PREFIXE_DU_SECRET, secretDuConnecteur } from '@/lib/connecteurs/les-connecteurs';
+import { duSecret, enSecret, FORME_DU_NOM, lireUnConnecteur, PREFIXE_DU_SECRET, secretDuConnecteur } from '@/lib/connecteurs/les-connecteurs';
+import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
 import { redirect } from 'next/navigation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
@@ -150,7 +151,14 @@ export async function poserUnSecret(id: string, formulaire: FormData) {
   const refus = refusDuNomDeSecret(nom);
   if (refus) retour(id, { erreur: refus }, 'secrets');
   const remplace = formulaire.get('remplacer') === 'oui';
-  const c = await laConsole(`/projets/${id}`);
+  // Dans l'espace du client, qui a le droit `cles` (07/12) : REMPLACER une clé déjà posée, jamais en créer une.
+  const e = await lAccesDeLEspace(id, 'cles');
+  const c = e ?? await laConsole(`/projets/${id}`);
+  if (e) {
+    const noms = await c.projets.nomsDesSecrets(c.compte, id);
+    if (!noms.lu) return retour(id, { erreur: 'panne' }, 'secrets');
+    if (!remplace || !noms.valeur.includes(nom)) retour(id, { erreur: 'secret_inconnu' }, 'secrets');
+  }
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, valeur));
   retour(id, r.lu ? { fait: remplace ? 'secret_remplace' : 'secret', nom } : { erreur: 'panne' }, 'secrets');
 }
@@ -220,6 +228,28 @@ export async function relierUnCompte(id: string, modele: string) {
   if (!client) return retour(id, { erreur: 'liaison_indisponible' }, 'connecteurs');
   const verificateur = unVerificateur();
   redirect(adresseDAccord(m, client, laRedirection(client, adresseDeLaPlateforme()), ecrireUneLiaison({ projet: id, modele: m.id, compte: c.compte, verificateur }), verificateur));
+}
+
+/**
+ * Remplace la CLÉ d'un connecteur branché (07/12, Antoine : « il doit pouvoir changer sa clé API s'il change de clé »),
+ * son adresse et sa façon de l'envoyer gardées ; l'ancienne n'est jamais relue à l'écran. Le propriétaire, ou dans l'espace
+ * du client la personne qui a le droit `cles`. Un compte relié (OAuth) n'a pas de clé : il se reconnecte.
+ */
+export async function remplacerLaCleDUnConnecteur(id: string, nom: string, formulaire: FormData) {
+  if (!ID.test(id) || !FORME_DU_NOM.test(nom)) redirect('/projets');
+  const cle = String(formulaire.get('cle') ?? '').trim();
+  if (cle.length === 0 || cle.length > 4000) return retour(id, { erreur: 'secret_mal_forme' }, 'connecteurs');
+  const e = await lAccesDeLEspace(id, 'cles');
+  const c = e ?? await laConsole(`/projets/${id}/connecteurs`);
+  const p = await c.projets.lire(c.compte, id);
+  if (!p.lu) return retour(id, { erreur: 'panne' }, 'connecteurs');
+  if (!p.valeur) redirect('/projets');
+  const secret = secretDuConnecteur(nom);
+  const s = await lesSecretsDuProjet(id)(secret);
+  const lu = s.lu && s.valeur ? duSecret(s.valeur) : null;
+  if (!lu?.ok || lu.valeur.oauth) return retour(id, { erreur: 'connecteur_mal_forme', detail: nom }, 'connecteurs');
+  const r = await c.projets.poserUnSecret(c.compte, id, secret, scellerUnSecret(id, secret, enSecret({ ...lu.valeur, cle })));
+  retour(id, r.lu ? { fait: 'cle_remplacee', nom } : { erreur: 'panne' }, 'connecteurs');
 }
 
 export async function retirerUnConnecteur(id: string, nom: string) {
