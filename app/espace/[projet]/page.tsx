@@ -28,6 +28,8 @@ const MOTS = {
     erreurs: { adresse: 'Cette adresse ne se lit pas.', lien: 'Ce lien n’est plus valable : demandez-en un nouveau.', panne: 'Le lien n’a pas pu partir : réessayez plus tard.', autre: 'Cela n’a pas pu se faire : demandez à la personne qui gère le site.' } as Record<string, string>,
     bienvenue: 'Votre espace', que: 'Ce que vous pouvez faire ici :',
     ecrans: { contenu: ['Textes et photos', 'Cliquez sur un texte ou une photo du site pour le changer.'], visites: ['Visites', 'Combien de personnes viennent, d’où, et quelles pages elles lisent.'], referencement: ['Référencement', 'Le titre et la description de chaque page sur Google.'],
+      messages: ['Messages', 'Les messages laissés par les formulaires du site : les lire, y répondre, trier le spam.'], donnees: ['Données', 'Les fiches du site (produits, prix, réservations…) : ajouter, modifier, supprimer, avec une corbeille.'],
+      planning: ['Planning', 'Les réservations jour par jour.'], commandes: ['Commandes', 'Les commandes de la boutique : payées, à expédier, livrées ; expédier, livrer ou annuler.'], utilisateurs: ['Comptes', 'Les personnes inscrites sur le site : inviter, changer un rôle, déconnecter.'],
       valider: ['À valider', 'Ce que les agents du site ont préparé (lettre d’information, relance…) : relisez, corrigez, puis envoyez ou écartez.'], agents: ['Agents', 'Mettre un agent en pause, le lancer, suivre ce qu’il consomme et fixer un plafond.'],
       cles: ['Clés', 'Remplacer une clé du site quand vous en changez (IA, e-mails, SMS) : l’ancienne n’est jamais affichée.'], connecteurs: ['Connecteurs', 'Remplacer la clé d’un logiciel que le site appelle.'] } as Record<string, readonly [string, string]>,
     publier: 'Mettre en ligne', publierExplication: 'Vos changements se voient d’abord dans l’aperçu ; ce bouton les met sur le site.',
@@ -41,6 +43,8 @@ const MOTS = {
     erreurs: { adresse: 'This address cannot be read.', lien: 'This link is no longer valid: ask for a new one.', panne: 'The link could not be sent: try again later.', autre: 'This could not be done: ask the person who manages the site.' } as Record<string, string>,
     bienvenue: 'Your space', que: 'What you can do here:',
     ecrans: { contenu: ['Texts and photos', 'Click a text or a photo of the site to change it.'], visites: ['Visits', 'How many people come, from where, and which pages they read.'], referencement: ['Search (SEO)', 'Each page’s title and description on Google.'],
+      messages: ['Messages', 'Messages left through the site’s forms: read them, answer, sort the spam.'], donnees: ['Data', 'The site’s records (products, prices, bookings…): add, edit, delete, with a bin.'],
+      planning: ['Schedule', 'Bookings day by day.'], commandes: ['Orders', 'The shop’s orders: paid, to ship, delivered; ship, deliver or cancel.'], utilisateurs: ['Accounts', 'People registered on the site: invite, change a role, sign out.'],
       valider: ['To approve', 'What the site’s agents prepared (newsletter, follow-up…): read, edit, then send or set aside.'], agents: ['Agents', 'Pause an agent, run it, follow what it uses and set a cap.'],
       cles: ['Keys', 'Replace one of the site’s keys when you change it (AI, emails, text messages): the old one is never shown.'], connecteurs: ['Connectors', 'Replace the key of a software the site calls.'] } as Record<string, readonly [string, string]>,
     publier: 'Put online', publierExplication: 'Your changes show in the preview first; this button puts them on the site.',
@@ -78,7 +82,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const f = s ? await projetsSurSupabase(s.base).fichiers(s.proprietaire, projet) : null;
   // Les écrans de l'app elle-même (derrière un compte de l'app) : sa porte, à la même adresse.
   const ecransDeLApp = f?.lu ? desEcransDerriereUnCompte(f.valeur) : false;
-  const ouverts = lesEcransOuverts(droits);
+  const ouverts = lesEcransOuverts(droits, s?.sert ?? undefined);
   return (
     <MiseEnPageDeLEspace projet={projet} courriel={e.courriel} ici="">
       <main className="console" style={{ maxWidth: 900, margin: '0 auto' }}>

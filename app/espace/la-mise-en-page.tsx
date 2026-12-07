@@ -11,15 +11,33 @@ import { lesDroitsDansLEspace, laMarqueDuProprietaire } from '@/app/_partage/la-
 import { laLangue } from '@/app/_partage/la-langue';
 import { LAdressePropre } from './l-adresse-propre';
 import { ECRANS_DE_L_ESPACE, type EcranDeLEspace } from '@/lib/projets/l-espace-du-client';
+import { laBoutique } from '@/lib/vente/la-boutique';
+import type { Manifeste } from '@/lib/backend/app/manifeste';
 
 const MOTS = {
-  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', valider: 'À valider', agents: 'Agents', cles: 'Clés', connecteurs: 'Connecteurs', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
-  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', valider: 'To approve', agents: 'Agents', cles: 'Keys', connecteurs: 'Connectors', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
+  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', messages: 'Messages', donnees: 'Données', planning: 'Planning', commandes: 'Commandes', utilisateurs: 'Comptes', valider: 'À valider', agents: 'Agents', cles: 'Clés', connecteurs: 'Connecteurs', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
+  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', messages: 'Messages', donnees: 'Data', planning: 'Schedule', commandes: 'Orders', utilisateurs: 'Accounts', valider: 'To approve', agents: 'Agents', cles: 'Keys', connecteurs: 'Connectors', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
 } as const;
 
-/** PURE — les écrans de l'espace que ces droits ouvrent, dans l'ordre de `ECRANS_DE_L_ESPACE`. */
-export const lesEcransOuverts = (droits: readonly string[]): readonly EcranDeLEspace[] =>
-  (Object.keys(ECRANS_DE_L_ESPACE) as EcranDeLEspace[]).filter((e) => droits.includes(ECRANS_DE_L_ESPACE[e].droit));
+/**
+ * PURE — les écrans de l'espace que ces droits ouvrent, dans l'ordre de `ECRANS_DE_L_ESPACE`, et seulement ceux qui servent
+ * ce site (`sert` : ce qu'app.json déclare ; absent, tous) : pas de « Commandes » sans boutique, ni d'« Agents » sans agent.
+ */
+export const lesEcransOuverts = (droits: readonly string[], sert?: ReadonlySet<EcranDeLEspace>): readonly EcranDeLEspace[] =>
+  (Object.keys(ECRANS_DE_L_ESPACE) as EcranDeLEspace[]).filter((e) => droits.includes(ECRANS_DE_L_ESPACE[e].droit) && (!sert || sert.has(e)));
+
+/** Les écrans de l'espace qui servent ce site, d'après son app.json (`null` : illisible, tous). */
+export function lesEcransQuiServent(m: Manifeste | null): ReadonlySet<EcranDeLEspace> | null {
+  if (!m) return null;
+  const agents = m.agents.length > 0;
+  const tout = Object.keys(ECRANS_DE_L_ESPACE) as EcranDeLEspace[];
+  const non = new Set<EcranDeLEspace>([
+    ...(m.tables.length === 0 ? ['donnees' as const] : []), ...(m.tables.some((t) => t.periode) ? [] : ['planning' as const]),
+    ...(laBoutique(m) === null ? ['commandes' as const] : []), ...(m.roles.length === 0 ? ['utilisateurs' as const] : []),
+    ...(agents ? [] : ['agents' as const]), ...(agents || m.fonctions.courriel || m.fonctions.sms ? [] : ['valider' as const]),
+  ]);
+  return new Set(tout.filter((e) => !non.has(e)));
+}
 
 /** Ce que l'espace sait du site : son nom, son logo, l'agence qui le gère (avec l'offre Agence), les droits de la personne. */
 export async function leSiteDeLEspace(projet: string, courriel: string | null) {
@@ -29,13 +47,13 @@ export async function leSiteDeLEspace(projet: string, courriel: string | null) {
   const f = await projetsSurSupabase(base).fichiers(p.data.proprietaire, projet);
   const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   const [agence, droits] = await Promise.all([laMarqueDuProprietaire(base, p.data.proprietaire), courriel ? lesDroitsDansLEspace(base, projet, courriel) : null]);
-  return { base, proprietaire: p.data.proprietaire, nom: m?.lu ? m.manifeste.nom : p.data.nom, logo: m?.lu ? m.manifeste.direction.logo ?? null : null, agence, droits };
+  return { base, proprietaire: p.data.proprietaire, sert: lesEcransQuiServent(m?.lu ? m.manifeste : null), nom: m?.lu ? m.manifeste.nom : p.data.nom, logo: m?.lu ? m.manifeste.direction.logo ?? null : null, agence, droits };
 }
 
 export async function MiseEnPageDeLEspace({ projet, courriel, ici, children }: { readonly projet: string; readonly courriel: string | null; readonly ici: string; readonly children: ReactNode }) {
   const [s, langue] = await Promise.all([leSiteDeLEspace(projet, courriel), laLangue()]);
   const m = MOTS[langue];
-  const ecrans = s?.droits ? lesEcransOuverts(s.droits.droits) : [];
+  const ecrans = s?.droits ? lesEcransOuverts(s.droits.droits, s.sert ?? undefined) : [];
   return (
     <div className="espace" style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column' }}>
       <LAdressePropre />

@@ -14,7 +14,7 @@ import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
 import { redirect } from 'next/navigation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
-import { lAccesDeLEspace, laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { lAccesDeLEspace, laConsole, laConsoleDuContenu, laConsoleDuGeste } from '@/app/_partage/la-console';
 import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
@@ -106,8 +106,8 @@ export async function reglerLeCourriel(id: string, formulaire: FormData) {
 /** Un message reclassé (« ce n'est pas du spam », « c'est du spam ») ou effacé, dans un projet de la personne. */
 export async function rangerUnMessage(id: string, message: string, geste: 'recu' | 'spam' | 'effacer', vue: string) {
   if (!ID.test(id) || !ID.test(message) || !['recu', 'spam', 'effacer'].includes(geste)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/messages`);
-  const p = await c.projets.lire(c.compte, id);
+  // Aussi dans l'espace du client, à qui a le droit `messages` (07/12).
+  const { c, p } = await laConsoleDuGeste(id, `/projets/${id}/messages`, 'messages');
   if (!p.lu || !p.valeur) retour(id, { erreur: 'panne' }, 'messages');
   const r = geste === 'effacer' ? await effacerUnMessage(c.base, id, message) : await classerUnMessage(c.base, id, message, geste);
   retour(id, r.lu ? { fait: geste, vue: ['spam', 'tous'].includes(vue) ? vue : 'recus' } : { erreur: 'panne' }, 'messages');

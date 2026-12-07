@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, DELETE ON public.vavi_invites TO service_role;
  * `l-espace-du-client.ts`) : le contenu (textes et photos), les visites, le référencement, la mise en ligne. Avant : le
  * contenu seul, pour tous.
  */
-export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'agents', 'a_valider', 'cles'] as const;
+export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'utilisateurs', 'agents', 'a_valider', 'cles'] as const;
 export type DroitDUnInvite = (typeof DROITS_D_UN_INVITE)[number];
 
 /** PURE — les droits lus (une liste, un champ de formulaire), sans doublon, dans l'ordre de `DROITS_D_UN_INVITE`. */
@@ -62,8 +62,22 @@ export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_ELARGIS = 'supabase/migrations/20
 export const SQL_DES_DROITS_ELARGIS = String.raw`
 ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
 ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
+  CHECK (droits <@ ARRAY['contenu', 'visites', 'referencement', 'publier', 'agents', 'a_valider', 'cles']::TEXT[]);
+`;
+
+/** Les droits de la gestion (07/12) : la contrainte de la colonne suit `DROITS_D_UN_INVITE`. */
+export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_DE_GESTION = 'supabase/migrations/20261207150000_les_droits_de_gestion_des_invites.sql';
+export const SQL_DES_DROITS_DE_GESTION = String.raw`
+ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
+ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
   CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
 `;
+
+/** PURE — le texte de la migration des droits de gestion. */
+export function laMigrationDesDroitsDeGestion(): string {
+  return ['-- CE QUE CHAQUE INVITÉ PEUT GÉRER (07/12) : messages, données, commandes, utilisateurs — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/projets/les-invites.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DES_DROITS_DE_GESTION.trim(), ''].join('\n');
+}
 
 /** PURE — le texte de la migration des droits élargis. */
 export function laMigrationDesDroitsElargis(): string {

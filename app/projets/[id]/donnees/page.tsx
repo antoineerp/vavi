@@ -10,6 +10,7 @@ import { FONCTION_ABSENTE, type Ligne } from '@/lib/donnees/sur-supabase';
 import { leProjet } from './le-projet';
 import { enregistrer, importer, restaurer, supprimer } from './gestes';
 import { MOTS } from './textes';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { laFenetre, leLundi, lePlanning, plusJours } from '@/lib/donnees/le-planning';
 import { LePlanning } from './le-planning';
 import { laCellule, type Mots, type References } from './la-cellule';
@@ -23,7 +24,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const q = await searchParams;
   if (!ID.test(id)) notFound();
   const p = await leProjet(id);
-  const m = MOTS[p.langue];
+  // Dans l'espace du client (07/12) : ni vavi ni Claude dans les mots.
+  const m = p.qui ? sansLaPlateforme(MOTS[p.langue], p.qui, p.langue) : MOTS[p.langue];
   const haut = null;
   if (!p.ok) {
     if (p.pourquoi === 'inconnu') notFound();
