@@ -24,8 +24,8 @@ export const CONDITIONS: Readonly<Record<'fr' | 'en', Politique>> = {
         'Claude est un service d’Anthropic, distinct de vavi : son accès, son abonnement et ses conditions sont les vôtres auprès d’Anthropic. vavi ne génère aucun contenu à votre place et ne lit pas vos conversations avec Claude.',
       ] },
       { titre: '3. Essai gratuit et offres payantes', liste: [
-        'Sans offre, vous construisez vos projets et voyez leur aperçu, sans les publier pour le public.',
-        'Publier exige une offre payante. Les offres, ce qu’elles comprennent et leurs prix sont ceux affichés sur www.vavi.dev et sur la page de paiement au moment où vous souscrivez.',
+        'Sans offre, vous construisez vos projets et voyez leur aperçu. Une fois par compte, un premier projet peut être mis en ligne gratuitement sur l’adresse vavi pendant 30 jours à compter de sa publication ; au terme, il se met en pause, sans que rien ne soit effacé, jusqu’au choix d’une offre. Cet essai n’engage à rien et ne demande aucune carte bancaire.',
+        'Au-delà de cet essai, publier exige une offre payante. Les offres, ce qu’elles comprennent et leurs prix sont ceux affichés sur www.vavi.dev et sur la page de paiement au moment où vous souscrivez.',
         `Une offre engage pour ${MOIS_D_ENGAGEMENT} mois, payés chaque mois par carte via Stripe. Elle se renouvelle ensuite tacitement, et vous l’arrêtez quand vous voulez, à la fin du mois payé. Pendant l’engagement, une résiliation prend effet à son terme.`,
         `Si un paiement échoue, vos sites restent en ligne ${JOURS_DE_GRACE} jours ; ensuite ils se mettent en pause, sans que rien ne soit effacé, jusqu’au règlement.`,
         'Une facture est émise pour chaque paiement, dans « Mon compte ».',

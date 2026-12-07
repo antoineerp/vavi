@@ -44,3 +44,6 @@ export async function leSiteDuProprietaireEstServi(proprietaire: string): Promis
   SERVIS.set(proprietaire, { servi, le: Date.now() });
   return servi;
 }
+
+/** L'état servi d'un propriétaire vient de changer (l'essai en ligne ouvert) : relu au prochain passage, sans attendre la minute. */
+export function oublierLeServi(proprietaire: string): void { SERVIS.delete(proprietaire); }

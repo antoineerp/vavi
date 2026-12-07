@@ -25,13 +25,14 @@ export const dynamic = 'force-dynamic';
 
 const MOTS = {
   fr: { sousTitre: 'Votre offre, vos sites en ligne et vos factures.', essai: 'Essai gratuit',
-    etatEssai: 'Vous êtes sur l’essai gratuit : vos projets se voient en aperçu, aucun n’est en ligne. Pour mettre un site en ligne, choisissez une offre.',
+    etatEssai: 'Vous êtes sur l’essai gratuit : vos projets se voient en aperçu. « Publier » met un premier projet en ligne gratuitement 30 jours, une fois par compte ; ensuite, une offre le garde en ligne.',
+    etatEssaiEnLigne: (d: string) => `Essai gratuit en ligne : un projet en ligne jusqu’au ${d}. Ensuite il se met en pause, sans rien effacer, tant qu’aucune offre n’est choisie.`,
     etatActif: (o: string, n: number, k: string) => `Offre ${o} : ${n} site${n > 1 ? 's' : ''} en ligne sur ${k} place${k === '1' ? '' : 's'}.`,
     prochain: (d: string) => `Prochain paiement le ${d}.`, dernier: (x: string, d: string) => `Dernier paiement : ${x} le ${d}.`, offertJusqu: (d: string) => `Offerte jusqu’au ${d}.`,
     choisirUneOffre: 'Choisir une offre', regler: 'Régler le paiement', publierLe: (n: string) => `Publier ${n}`,
     cEstFait: (n: string) => `C’est fait : votre offre est active. Vous pouvez maintenant publier ${n}.`, cEstFaitSans: 'C’est fait : votre offre est active. Vous pouvez publier vos projets.',
     places: 'Vos places en ligne', placesExplication: 'Chaque place met un site ou une app en ligne. Un projet occupe une place quand vous cliquez « Publier » sur sa page.',
-    place: (i: number) => `Place ${i}`, libre: 'Libre : publiez un projet pour l’occuper.', mesProjets: 'Mes projets', aucunePlace: 'L’essai gratuit n’a aucune place : choisissez une offre ci-dessous.',
+    place: (i: number) => `Place ${i}`, libre: 'Libre : publiez un projet pour l’occuper.', mesProjets: 'Mes projets', aucunePlace: 'Aucun projet en ligne : « Publier » met le premier en ligne 30 jours gratuitement, une fois par compte ; ensuite, choisissez une offre ci-dessous.',
     horsOffre: (n: number, k: number) => `${n} sites en ligne pour ${k} places : ajoutez une place à votre offre, ou retirez un site de la publication.`, enTrop: 'en trop',
     voir: 'Voir le site', ouvrir: 'Ouvrir', factures: 'Vos factures', aucuneFacture: 'Aucune facture pour l’instant : la première arrive avec votre premier paiement.',
     facturesIllisibles: 'Les factures n’ont pas pu être lues chez Stripe ; réessayez dans un moment.', date: 'Date', montant: 'Montant', statut: 'État',
@@ -40,13 +41,14 @@ const MOTS = {
     offres: 'Les offres', actuelle: 'Votre offre', offert: 'offerte', pour: 'Pour', ajouterDesPlaces: 'Besoin de plus de places ?',
     pourQui: { site: '1 site vitrine en ligne', boutique: '1 boutique ou 1 app en ligne', pro: 'jusqu’à 5 sites, boutiques ou apps en ligne', agence: 'les freelances et agences : 10 sites ou apps de vos clients' } as Record<string, string> },
   en: { sousTitre: 'Your offer, your sites online and your invoices.', essai: 'Free trial',
-    etatEssai: 'You are on the free trial: your projects can be seen in preview, none is online. To put a site online, choose an offer.',
+    etatEssai: 'You are on the free trial: your projects can be seen in preview. “Publish” puts a first project online free for 30 days, once per account; after that, an offer keeps it online.',
+    etatEssaiEnLigne: (d: string) => `Free trial, online: one project online until ${d}. Then it pauses, nothing erased, until an offer is chosen.`,
     etatActif: (o: string, n: number, k: string) => `${o} offer: ${n} site${n > 1 ? 's' : ''} online out of ${k} place${k === '1' ? '' : 's'}.`,
     prochain: (d: string) => `Next payment on ${d}.`, dernier: (x: string, d: string) => `Last payment: ${x} on ${d}.`, offertJusqu: (d: string) => `Offered until ${d}.`,
     choisirUneOffre: 'Choose an offer', regler: 'Settle the payment', publierLe: (n: string) => `Publish ${n}`,
     cEstFait: (n: string) => `Done: your offer is active. You can now publish ${n}.`, cEstFaitSans: 'Done: your offer is active. You can publish your projects.',
     places: 'Your places online', placesExplication: 'Each place puts one site or app online. A project takes a place when you click “Publish” on its page.',
-    place: (i: number) => `Place ${i}`, libre: 'Free: publish a project to take it.', mesProjets: 'My projects', aucunePlace: 'The free trial has no place: choose an offer below.',
+    place: (i: number) => `Place ${i}`, libre: 'Free: publish a project to take it.', mesProjets: 'My projects', aucunePlace: 'No project online: “Publish” puts the first one online free for 30 days, once per account; then choose an offer below.',
     horsOffre: (n: number, k: number) => `${n} sites online for ${k} places: add a place to your offer, or unpublish a site.`, enTrop: 'extra',
     voir: 'View the site', ouvrir: 'Open', factures: 'Your invoices', aucuneFacture: 'No invoice yet: the first one comes with your first payment.',
     facturesIllisibles: 'The invoices could not be read at Stripe; try again in a moment.', date: 'Date', montant: 'Amount', statut: 'Status',
@@ -84,6 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const v = e.lu ? e.valeur : null;
   const offre = v && v.etat !== 'aucun' ? v.offre : null;
   const offert = v?.etat === 'actif' && v.offert === true;
+  const essai = v?.etat === 'actif' && v.essai === true;
   const enPlus = a.lu && a.valeur && a.valeur.offre === offre ? a.valeur.projetsEnPlus : 0;
   const compris = v && (v.etat === 'actif' || v.etat === 'grace') ? v.projets : 0;
   const enLigne = l.lu ? [...l.valeur].filter((p) => p.enLigneEmpreinte !== null).sort((x, y) => (x.enLigneLe ?? '').localeCompare(y.enLigneLe ?? '') || x.nom.localeCompare(y.nom)) : [];
@@ -93,16 +96,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const menu = l.lu ? [...l.valeur].sort((x, y) => y.modifieLe.localeCompare(x.modifieLe)).map((p) => ({ id: p.id, nom: p.nom, etat: lEtat(p), claude: claudeYTravaille(p, maintenant) })) : [];
 
   // 1. Où l'on en est, en une phrase, et un seul geste.
-  const phrase = !v ? null : v.etat === 'aucun' ? m.etatEssai
+  const phrase = !v ? null : v.etat === 'aucun' ? m.etatEssai : essai ? m.etatEssaiEnLigne(date(v.jusquAu))
     : v.etat === 'actif' ? (v.resilieALaFin ? t.resilieLe(OFFRES[v.offre].nom[c.langue], date(v.engageJusquAu ?? v.jusquAu)) : m.etatActif(OFFRES[v.offre].nom[c.langue], enLigne.length, lesProjetsDits(v.projets, c.langue)))
       : v.etat === 'grace' ? t.grace(date(v.pauseLe)) : t.suspendu;
   // Ce qui a vraiment été payé (une réduction comprise), lu sur la dernière facture payée, jamais le prix de la grille.
   const dernier = f.lu ? f.valeur.find((x) => x.statut === 'paid') ?? null : null;
-  const detail = v?.etat === 'actif' && !v.resilieALaFin
+  const detail = v?.etat === 'actif' && !v.resilieALaFin && !essai
     ? [dernier && !offert ? m.dernier(euros(dernier.centimes, dernier.devise), date(dernier.le)) : null,
       offert ? m.offertJusqu(date(v.jusquAu)) : v.jusquAu ? m.prochain(date(v.jusquAu)) : null, v.engageJusquAu ? t.engage(date(v.engageJusquAu)) : null].filter(Boolean).join(' ') : null;
   const geste = !v ? null
-    : v.etat === 'actif' ? (venu && venu.enLigneEmpreinte === null ? <Link className="bouton" href={`/projets/${venu.id}`}>{m.publierLe(venu.nom)}</Link> : null)
+    : v.etat === 'actif' && !essai ? (venu && venu.enLigneEmpreinte === null ? <Link className="bouton" href={`/projets/${venu.id}`}>{m.publierLe(venu.nom)}</Link> : null)
       : v.etat === 'grace' && a.lu && a.valeur?.client ? <form action={ouvrirLePortail}><button type="submit">{m.regler}</button></form>
         : <a className="bouton" href="#offres">{m.choisirUneOffre}</a>;
   // Sans limite : les sites en ligne et une place libre, jamais un million de cases.
@@ -119,7 +122,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
         <section className="panneau offre-du-compte">
           <div className="offre-tete">
-            <strong className="offre-nom">{offre ? OFFRES[offre].nom[c.langue] : m.essai}{offert && <span className="etat vert" style={{ marginLeft: '0.6rem', verticalAlign: 'middle' }}>{m.offert}</span>}</strong>
+            <strong className="offre-nom">{offre && !essai ? OFFRES[offre].nom[c.langue] : m.essai}{offert && !essai && <span className="etat vert" style={{ marginLeft: '0.6rem', verticalAlign: 'middle' }}>{m.offert}</span>}</strong>
             {!e.lu ? <p role="alert">{TEXTES[c.langue].erreur} {e.pourquoi}</p> : <p style={{ fontSize: '1.15rem', margin: 0 }}>{phrase}</p>}
             {detail && <p className="attenue" style={{ margin: 0 }}>{detail}</p>}
           </div>

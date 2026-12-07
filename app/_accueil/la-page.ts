@@ -247,7 +247,7 @@ body::before{background:var(--nuit)}
       <a class="bouton plein" href="__CONSOLE__/connexion?suite=%2Fcommencer">Créer mon compte gratuit</a>
       <a class="bouton" href="__LIEN_D_INSTALLATION__" target="_blank" rel="noopener">Ajouter vavi à Claude</a>
     </div>
-    <p style="margin-top:.8rem;color:var(--douce);font-size:.92rem">Essai sans carte bancaire : vos projets en aperçu, leur code et leurs données exportables.</p>
+    <p style="margin-top:.8rem;color:var(--douce);font-size:.92rem">Essai sans carte bancaire : un premier projet en ligne 30 jours, son code et ses données exportables.</p>
     <figure class="fenetre">
       <div class="barre" aria-hidden="true"><i></i><i></i><i></i><span>claude.ai</span></div>
       <video controls preload="metadata" playsinline width="1280" height="720" poster="__IMAGES__/demo-affiche.jpg" aria-label="Démonstration de vavi : brancher vavi à Claude, Claude construit l'app, puis la console vavi">
@@ -364,7 +364,7 @@ __SITES__
     <p class="chapeau">Construire est gratuit, dans votre abonnement Claude : aucun crédit d'IA à acheter. Vous payez vavi pour mettre en ligne.</p>
     __BANDEAU_PROMO__
     <div class="offres">
-      <div class="offre"><h3>Essai</h3><p class="prix">0 € <small>sans carte bancaire</small></p><ul><li>Vos projets en aperçu</li><li>Aperçu à montrer par un lien</li><li>Export du code, des données et des fichiers</li><li>Rien n'est mis en ligne</li></ul></div>
+      <div class="offre"><h3>Essai</h3><p class="prix">0 € <small>sans carte bancaire</small></p><ul><li>Vos projets en aperçu</li><li>Aperçu à montrer par un lien</li><li>Export du code, des données et des fichiers</li><li>1 projet en ligne 30 jours</li></ul></div>
       <div class="offre"><h3>Site</h3><p class="prix">__PRIX_SITE__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>1 site publié</li><li>Votre nom de domaine (bientôt)</li><li>Export du code et des données</li></ul></div>
       <div class="offre vedette"><h3>Boutique ou app</h3><p class="prix">__PRIX_BOUTIQUE__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>Paiement Stripe, TVA, factures</li><li>Comptes clients et rôles</li><li>Agents IA de votre app</li></ul></div>
       <div class="offre"><h3>Pro</h3><p class="prix">__PRIX_PRO__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>5 projets</li><li>Tout de Boutique ou app</li></ul></div>
