@@ -24,7 +24,7 @@ export const EXEMPLE_D_APP_JSON = {
     couleurs: { fond: '#f7f7f5', texte: '#1c1c1a', accent: '#1f5f8b', surface: '#ffffff', bordure: '#dcdcd6', second: '#c8794a', ancre: '#14232e' },
     polices: { titres: 'Fraunces', texte: 'Inter' },
     rayon: 'doux', travail: 'affirme', couleursDemandees: false,
-    registre: 'classique', mouvement: 'vivant', signatureVisuelle: 'photo', verre: true, degrade: true,
+    registre: 'classique', mouvement: 'vivant', signatureVisuelle: 'photo', echelle: 'affirmee', verre: true, degrade: true,
     intention: {
       signature: 'One sentence: the visual idea of THIS site.', premierEcran: 'What the first screen shows, and how.',
       composition: 'How the pages are laid out and where the rhythm breaks.', typographie: 'The character of headlines and text.',
@@ -80,7 +80,7 @@ export function laFormeDAppJson(): string {
   return [
     `Its shape, to follow exactly (a complete valid app.json): ${EXEMPLE_D_APP_JSON_TEXTE}`,
     `Allowed values. nature: ${v(Nature)}. Font (direction.polices.titres and .texte): ${POLICES_PROPOSEES.join(' | ')}.`,
-    `direction.registre: ${REGISTRES.join(' | ')}. direction.mouvement: ${MOUVEMENTS.join(' | ')}. direction.signatureVisuelle: ${SIGNATURES.join(' | ')}. Write \`direction\` as an art director for THIS request, after reading \`get_design_guide\` (callable without a project): its colours, fonts, register and \`intention\`.`,
+    `direction.registre: ${REGISTRES.join(' | ')}. direction.mouvement: ${MOUVEMENTS.join(' | ')}. direction.signatureVisuelle: ${SIGNATURES.join(' | ')}. direction.echelle: affirmee | calme. Write \`direction\` as an art director for THIS request, after reading \`get_design_guide\` (callable without a project): its colours, fonts, register and \`intention\`.`,
     `Field type: ${v(TypeDeChamp)}. Role obtenu: ${v(Obtention)}. organisations: ${v(Organisations)}.`,
     `\`acces\` of a table says who does each gesture (lire, creer, modifier, supprimer): \`tous\` (anyone, with or without an account: a menu everyone reads, a booking anyone sends), \`inscrits\` (every role of the app), \`visiteur\` (only people without an account), or role names. \`lignes\` says which rows one sees: ${LIGNES.join(' | ')} (who manages the organisation always sees all). A table with a \`parent\` follows its parent row.`,
     `Each of \`agents\` (work done with no one in front of the screen) is { nom, libelle, dit: what it does in one sentence (10 to 300 characters), reveil, ia_par_jour?: its daily cap of AI calls, internet?: the public hosts its code reads or calls with no key, through ctx.web.appeler ("api.open-meteo.com", "*.data.gouv.fr"; at most 20; shown to the owner in the console; a service that needs a key is a connector instead) }; its code is \`src/agents/<nom>.ts\`. reveil is one of: { "type": "horaire", "cadence": ${CADENCES.map((c) => `"${c}"`).join(' | ')}, "heure"?: 0 to 23 (Paris time), "jour"?: 0 to 6 for a weekly one, Sunday being 0 } | { "type": "evenement", "table": a declared table, on each new row } | { "type": "bouton", "par": [roles that start it from a page] } | { "type": "appel", "accueil": what vavi says when it picks up (10 to 400 characters), "conclusion"?: what it says before hanging up, "langue"?: "fr-FR" (default), "en-GB"… }: on each call to the owner's Twilio number, vavi picks up, transcribes the message and gives the agent ctx.declencheur { numero, transcription } (one such agent per app; vavi connects the number itself once published).`,

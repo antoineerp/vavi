@@ -273,6 +273,7 @@ const LaDirection = z.object({
   registre: z.enum(REGISTRES).optional().describe('the register of the public pages, chosen from what the request carries: classique (premium editorial), editorial (typography first), narratif (immersive, full-height, the scroll tells), catalogue (products photo first), brut (very large type, strong contrast), outil (the screen is the product)'),
   mouvement: z.enum(MOUVEMENTS).default('vivant').describe('how much the app moves: vivant (reveal on scroll, hover, depth), discret (short and sober), immobile (nothing moves)'),
   signatureVisuelle: z.enum(SIGNATURES).optional().describe('what one recognises from the first screen: photo (full-frame photo under a veil), bande-inversee (a full-width band in inverted contrast), maillage (two soft colour blurs behind the opening), typographie (a monumental headline)'),
+  echelle: z.enum(['affirmee', 'calme']).default('affirmee').describe('the type scale of the public pages: affirmee (very large headlines, strong contrast: a signature, an editorial or immersive subject); calme (headlines of a measured size, ample line spacing, white space doing the work: a service or a product that must feel simple, clear and reassuring)'),
   verre: z.boolean().default(true).describe('true: frosted glass is allowed for the header and floating cards (`verre`); false: opaque surfaces'),
   degrade: z.boolean().default(true).describe('true: one or two words of a headline may go from the accent to the second hue (`texte-degrade`); false: flat colours'),
   intention: Intention.optional(),

@@ -121,6 +121,19 @@ export function poserLesJetons(gabarit: string, direction: Manifeste['direction'
  * vaut du téléphone au grand écran, sans paliers. `voile-photo` : le voile d'un texte posé sur une photo, plus dense du côté
  * du texte, teinté de la bande sombre ; un voile uni de 40 % laissait un chapeau illisible sur une photo claire.
  */
+/**
+ * L'ÉCHELLE CALME (Antoine, 07/12 : « j'aime beaucoup » un site de service clair et rassurant) : des titres de taille
+ * mesurée (un rapport d'environ 2,2 entre l'ouverture et le texte, contre 6 pour l'échelle affirmée), un interligne
+ * ample, le blanc qui fait le travail. Choisie par la direction (`echelle: 'calme'`) ; ce qu'elle remplace : une seule
+ * échelle, monumentale, pour tous les sujets, même ceux qui doivent paraître simples.
+ */
+const TITRES_CALMES: readonly (readonly [string, string])[] = [
+  ['titre-ouverture', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2.25rem, 1.7rem + 2.4vw, 3.75rem); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance;'],
+  ['titre-section', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.625rem); line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance;'],
+  ['titre-bloc', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(1.1875rem, 1.1rem + .4vw, 1.4375rem); line-height: 1.3; text-wrap: balance;'],
+  ['chapeau', 'font-size: clamp(1.0625rem, 1rem + .25vw, 1.1875rem); line-height: 1.75; color: var(--sur-fond-attenue); max-inline-size: 36em; text-wrap: pretty;'],
+];
+
 export const LA_GRAMMAIRE: readonly (readonly [string, string])[] = [
   ['titre-ouverture', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2.75rem, 1.6rem + 5.4vw, 6.75rem); line-height: .95; letter-spacing: -0.035em; text-wrap: balance;'],
   ['titre-section', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2rem, 1.25rem + 2.9vw, 4rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance;'],
@@ -132,6 +145,13 @@ export const LA_GRAMMAIRE: readonly (readonly [string, string])[] = [
   ['section-ample', 'padding-block: clamp(6rem, 3.5rem + 8vw, 11rem);'],
   ['voile-photo', 'pointer-events: none; background: linear-gradient(to top, color-mix(in oklab, var(--ancre) 85%, transparent) 0%, color-mix(in oklab, var(--ancre) 45%, transparent) 45%, transparent 85%), linear-gradient(to right, color-mix(in oklab, var(--ancre) 35%, transparent), transparent 65%);'],
 ];
+
+/** La grammaire d'une direction : l'échelle affirmée, ou ses titres et son chapeau remplacés par l'échelle calme. PUR. */
+export function laGrammaire(echelle: Manifeste['direction']['echelle'] = 'affirmee'): readonly (readonly [string, string])[] {
+  if (echelle !== 'calme') return LA_GRAMMAIRE;
+  const calmes = new Map(TITRES_CALMES);
+  return LA_GRAMMAIRE.map(([nom, corps]) => [nom, calmes.get(nom) ?? corps] as const);
+}
 
 /** La fin du fondu de la bande sombre : l'ancre glissée vers l'accent, au plus loin où ses deux textes se lisent. PUR. */
 export function lAncreFondue(direction: Manifeste['direction']): string {
@@ -170,7 +190,7 @@ export function lesEffets(direction: Manifeste['direction']): string {
     u('fondu', degrade
       ? 'background-image: linear-gradient(180deg, var(--fond), color-mix(in oklab, var(--accent) 9%, var(--fond)) 28%, color-mix(in oklab, var(--seconde) 11%, var(--fond)) 72%, var(--fond));'
       : 'background-color: color-mix(in oklab, var(--accent) 5%, var(--fond));'),
-    ...LA_GRAMMAIRE.map(([nom, corps]) => u(nom, corps)),
+    ...laGrammaire(direction.echelle).map(([nom, corps]) => u(nom, corps)),
     u('maillage', 'position: relative; isolation: isolate; &::before { content: ""; position: absolute; inset: -10% -5%; z-index: -1; pointer-events: none; filter: blur(70px); opacity: .5;'
       + ' background: radial-gradient(40% 50% at 78% 22%, var(--accent), transparent 70%), radial-gradient(35% 45% at 12% 80%, var(--seconde), transparent 70%); }'),
     u('ombre-teintee', 'box-shadow: 0 1px 2px color-mix(in oklab, var(--sur-fond) 8%, transparent), 0 22px 44px -22px color-mix(in oklab, var(--accent) 45%, transparent);'),
