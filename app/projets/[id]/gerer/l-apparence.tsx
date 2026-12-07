@@ -7,6 +7,7 @@ import { POLICES_PROPOSEES } from '@/lib/backend/fige/polices';
 import { CHAMPS_DES_EFFETS, CHAMPS_DES_POLICES, COULEURS, RAYONS } from '@/lib/contenus/le-contenu';
 import { MOUVEMENTS } from '@/lib/backend/app/manifeste';
 import { deposerLeLogo, enregistrerLApparence, retirerLeLogo } from '../contenu/gestes';
+import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
 
 const MOTS = {
   fr: { apparence: 'Apparence', explication: 'Les couleurs, les polices, les arrondis et les effets de tout le site. L’aperçu est rebâti ; rien ne part en ligne avant « Publier ».',
@@ -40,7 +41,7 @@ export interface DirectionMontree {
   readonly degrade: boolean;
 }
 
-export function Apparence({ id, d, langue }: { readonly id: string; readonly d: DirectionMontree; readonly langue: 'fr' | 'en' }) {
+export function Apparence({ id, d, langue, message }: { readonly id: string; readonly d: DirectionMontree; readonly langue: 'fr' | 'en'; readonly message?: { readonly texte: string; readonly alerte: boolean } }) {
   const m = MOTS[langue];
   return (
     <section className="carte" id="apparence">
@@ -65,6 +66,7 @@ export function Apparence({ id, d, langue }: { readonly id: string; readonly d: 
       </form>
       <h3 id="logo" style={{ marginTop: '1.5rem' }}>{m.logo}</h3>
       <p className="attenue">{m.logoExplication}</p>
+      {message && <p role={message.alerte ? 'alert' : 'status'} style={{ fontWeight: 600 }}>{message.texte}</p>}
       {d.logo ? (
         <div className="ligne" style={{ alignItems: 'center' }}>
           <img src={d.logo} alt={m.logoActuel} style={{ height: 48, width: 'auto', maxWidth: 220, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 6 }} />
@@ -72,8 +74,8 @@ export function Apparence({ id, d, langue }: { readonly id: string; readonly d: 
         </div>
       ) : <p className="attenue">{m.sansLogo}</p>}
       <form action={deposerLeLogo.bind(null, id)} className="ligne" style={{ marginTop: '0.5rem' }}>
-        <input name="photo" type="file" accept="image/png,image/webp,image/jpeg" required aria-label={m.logo} />
-        <button type="submit" className="discret">{m.deposerLogo}</button>
+        <ChampPhoto id="logo-fichier" langue={langue} required label={m.logo} />
+        <BoutonPhoto langue={langue} className="discret">{m.deposerLogo}</BoutonPhoto>
       </form>
     </section>
   );
