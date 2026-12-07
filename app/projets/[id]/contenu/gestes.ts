@@ -36,8 +36,12 @@ async function lesDependances(id: string, images: boolean | 'referencement' = fa
   } };
 }
 
-const retour = (id: string, r: Changement, quoi: string, ecran = 'gerer'): never => redirect(`/projets/${id}/${ecran}?${new URLSearchParams(r.change
-  ? { fait: quoi, apercu: r.apercu } : { erreur: r.pourquoi, ...(r.detail ? { detail: r.detail.slice(0, 300) } : {}) })}`);
+/**
+ * Le retour d'un geste à son écran, dit. `cible` : l'endroit de l'écran où le geste a été fait (`photo-<nom>`, `logo`…) ;
+ * le message y est aussi montré et la page y revient, pour qu'il ne se perde pas en haut, hors de la vue (Antoine, 07/12).
+ */
+const retour = (id: string, r: Changement, quoi: string, ecran = 'gerer', cible?: string): never => redirect(`/projets/${id}/${ecran}?${new URLSearchParams({ ...(r.change
+  ? { fait: quoi, apercu: r.apercu } : { erreur: r.pourquoi, ...(r.detail ? { detail: r.detail.slice(0, 300) } : {}) }), ...(cible ? { cible } : {}) })}${cible ? `#${cible}` : ''}`);
 
 export async function enregistrerLApparence(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
@@ -95,10 +99,10 @@ export async function choisirUnePhoto(id: string, nom: string, f: FormData) {
   const banque = banqueDeLaPlateforme();
   const sujet = SUJET(f), source = String(f.get('source') ?? '');
   const trouvee = banque && sujet ? (await banque.chercher(sujet, 8, new Set()).catch(() => [])).find((x) => x.source === source) : undefined;
-  if (!banque || !trouvee) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'cette photo n’est plus proposée : relancez la recherche' }, 'photo', 'gerer');
+  if (!banque || !trouvee) retour(id, { change: false, pourquoi: 'mal_forme', detail: 'cette photo n’est plus proposée : relancez la recherche' }, 'photo', 'gerer', `photo-${nom}`);
   const r = await changerUneImage(await lesDependances(id, true), id, nom, trouvee!, String(f.get('alt') ?? ''));
   if (r.change) { await banque!.signaler(trouvee!); console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} (version ${r.version}, aperçu ${r.apercu})`); }
-  retour(id, r, 'photo', 'gerer');
+  retour(id, r, 'photo', 'gerer', `photo-${nom}`);
 }
 
 /**
@@ -108,10 +112,10 @@ export async function choisirUnePhoto(id: string, nom: string, f: FormData) {
  */
 export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
-  const g = await garderLaPhotoEnvoyee(id, f, 'gerer', true);
+  const g = await garderLaPhotoEnvoyee(id, f, 'gerer', true, `photo-${nom}`);
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
-  if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})`);
-  retour(id, r, 'photo', 'gerer');
+  console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} ${r.change ? `fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})` : `refusée : ${r.pourquoi}${r.detail ? ` (${r.detail})` : ''}`}`);
+  retour(id, r, 'photo', 'gerer', `photo-${nom}`);
 }
 
 /**
@@ -173,8 +177,11 @@ export async function enregistrerLesTraductions(id: string, fichier: string, f: 
  * La photo envoyée par la personne (champ `photo`), vérifiée (JPEG, PNG ou WebP, 8 Mo au plus), sans ses métadonnées,
  * gardée au magasin sous son empreinte et servie par vavi. Un échec revient à `ecran`, dit.
  */
-async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, images: boolean | 'referencement' = false) {
-  const echec = (detail: string): never => retour(id, { change: false, pourquoi: 'mal_forme', detail }, 'photo', ecran);
+async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, images: boolean | 'referencement' = false, cible?: string) {
+  const echec = (detail: string): never => {
+    console.log(`[contenu] ${id.slice(0, 8)} photo refusée : ${detail}`);
+    return retour(id, { change: false, pourquoi: 'mal_forme', detail }, 'photo', ecran, cible);
+  };
   const fichier = f.get('photo');
   if (!(fichier instanceof File) || fichier.size === 0) echec('choisissez une photo');
   const photo = fichier as File;
@@ -185,13 +192,13 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, imag
   const d = await lesDependances(id, images);
   // Le projet est au compte avant que rien ne soit gardé.
   const p = await d.projets.lire(d.compte, id);
-  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'photo', ecran);
+  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'photo', ecran, cible);
   const magasin = magasinS3();
-  if (!magasin.lu) retour(id, { change: false, pourquoi: 'panne', detail: 'le magasin des photos n’est pas configuré' }, 'photo', ecran);
+  if (!magasin.lu) retour(id, { change: false, pourquoi: 'panne', detail: 'le magasin des photos n’est pas configuré' }, 'photo', ecran, cible);
   const octets = sansLesMetadonnees(brute, format!);
   const nomDuFichier = leFichierDeLaPhoto(octets, format!);
   const garde = await (magasin as Extract<typeof magasin, { lu: true }>).magasin.poser(laCleDeLaPhoto(id, nomDuFichier), Buffer.from(octets), { type: format!.type, cache: 'public, max-age=31536000, immutable' }).then(() => true, () => false);
-  if (!garde) retour(id, { change: false, pourquoi: 'panne', detail: 'la photo n’a pas pu être gardée' }, 'photo', ecran);
+  if (!garde) retour(id, { change: false, pourquoi: 'panne', detail: 'la photo n’a pas pu être gardée' }, 'photo', ecran, cible);
   return { d, source: `${adresseDeLaPlateforme()}/photos/${id}/${nomDuFichier}`, largeur: format!.largeur, hauteur: format!.hauteur, ko: Math.round(octets.length / 1024) };
 }
 
@@ -202,21 +209,21 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, imag
  */
 export async function deposerLImageDePartage(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const g = await garderLaPhotoEnvoyee(id, f, 'referencement', 'referencement');
+  const g = await garderLaPhotoEnvoyee(id, f, 'referencement', 'referencement', 'photo-de-partage');
   const actuel = await g.d.projets.fichiers(g.d.compte, id);
   const ref = leReferencementStocke(actuel.lu ? actuel.valeur.get(CHEMIN_DU_REFERENCEMENT) : undefined);
   const r = await changerLeReferencement(g.d, id, ref.pages, { image: g.source, ia: ref.ia });
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} image de partage déposée, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})`);
-  retour(id, r, 'partage', 'referencement');
+  retour(id, r, 'partage', 'referencement', 'photo-de-partage');
 }
 
 /** « Gérer le contenu » : le logo déposé (gardé comme une photo fournie), montré par la marque et en icône d'onglet. */
 export async function deposerLeLogo(id: string, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const g = await garderLaPhotoEnvoyee(id, f, 'gerer');
+  const g = await garderLaPhotoEnvoyee(id, f, 'gerer', false, 'logo');
   const r = await changerLeLogo(g.d, id, g.source);
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} logo déposé, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})`);
-  retour(id, r, 'logo', 'gerer');
+  retour(id, r, 'logo', 'gerer', 'logo');
 }
 
 export async function retirerLeLogo(id: string) {
@@ -230,7 +237,7 @@ export async function rendreLaPhotoALaBanque(id: string, nom: string) {
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
   const r = await changerLaPhotoFournie(await lesDependances(id, true), id, nom, null);
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} rendue à la banque (version ${r.version}, aperçu ${r.apercu})`);
-  retour(id, r, 'photo', 'gerer');
+  retour(id, r, 'photo', 'gerer', `photo-${nom}`);
 }
 
 /** « Référencement » : le nom du site, ce qu'il fait, qui le publie (app.json) ; l'aperçu est rebâti. */
@@ -263,7 +270,7 @@ export async function enregistrerLePartage(id: string, f: FormData) {
   }
   const r = await changerLeReferencement(d, id, (await lesPagesPosees(d, id)), { image, ia: { assistants: f.get('assistants') === 'oui', entrainement: f.get('entrainement') === 'oui' } });
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} partage et robots d’IA (version ${r.version}, aperçu ${r.apercu})`);
-  retour(id, r, 'partage', 'referencement');
+  retour(id, r, 'partage', 'referencement', 'photo-de-partage');
 }
 
 /** Les titres et descriptions déjà posés, gardés tels quels quand seul le partage change. */

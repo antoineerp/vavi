@@ -10,6 +10,7 @@ import { fournirUnePhoto } from './contenu/gestes';
 import { lesLignesDuTexteClique } from './donnees/gestes';
 import type { LigneDuTexte } from '@/lib/donnees/les-donnees';
 import { laPhrasePourClaude, type Endroit } from '@/lib/contenus/la-phrase-pour-claude';
+import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
 
 export interface TextesDeLEditeur {
   readonly textes: string; readonly textesExplication: string; readonly textesActif: string; readonly textesChoisir: string; readonly textesPasIci: string;
@@ -154,11 +155,11 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
         <form action={fournirUnePhoto.bind(null, id, photo.nom)} style={{ marginTop: '0.75rem' }}>
           <strong>{mp.titre}</strong>
           <label htmlFor="photo-cliquee" className="attenue" style={{ display: 'block', fontSize: '0.85rem' }}>{mp.fichier}</label>
-          <input id="photo-cliquee" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
+          <ChampPhoto id="photo-cliquee" langue={langue} required />
           <label htmlFor="alt-cliquee" className="attenue" style={{ display: 'block', fontSize: '0.85rem' }}>{mp.alt}</label>
           <input id="alt-cliquee" name="alt" maxLength={300} defaultValue={photo.alt} style={{ width: '100%' }} />
           <div className="ligne">
-            <button type="submit">{mp.mettre}</button>
+            <BoutonPhoto langue={langue}>{mp.mettre}</BoutonPhoto>
             <a className="bouton discret" href={`#photo-${photo.nom}`}>{mp.banque}</a>
             <button type="button" className="discret" onClick={() => setPhoto(null)}>{t.annuler}</button>
           </div>

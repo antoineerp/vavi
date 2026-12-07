@@ -6,6 +6,7 @@
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { banqueDeLaPlateforme, CHEMIN_DES_IMAGES, lireLesImages, type ImageTrouvee } from '@/lib/images/la-banque';
 import { EditeurDeTextes } from '../editeur';
+import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { Apparence } from './l-apparence';
@@ -36,7 +37,7 @@ const MOTS = {
     choisir: 'Choisissez la nouvelle photo', alt: 'Ce que la photo montre (lu par les lecteurs d’écran et les moteurs)', utiliser: 'Utiliser cette photo',
     rien: 'La banque n’a rien trouvé : essayez un ou deux mots plus concrets.', panneBanque: 'La banque de photos n’a pas répondu ; réessayez.',
     fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.', video: 'Vidéo enregistrée.', video_retiree: 'Vidéo retirée : sa photo d’attente revient.', traductions: 'Textes enregistrés.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
-    votre: 'Votre photo', fournir: 'Ou mettez la vôtre (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)', mettre: 'Mettre ma photo',
+    votre: 'Votre photo', fournir: 'Ou mettez la vôtre (une photo trop lourde est réduite avant l’envoi ; le lieu de la prise de vue est retiré)', mettre: 'Mettre ma photo',
     altFournie: 'Ce que montre votre photo', revenir: 'Revenir à la photo de la banque',
     videos: 'Vidéos', videosExplication: `Les vidéos que vos pages montrent. Déposez le fichier de chacune (MP4 ou WebM, ${MO} Mo au plus) ; tant qu’il manque, sa photo d’attente se montre à sa place.`,
     traductions: 'Textes dans chaque langue', traductionsExplication: 'Votre site parle plusieurs langues : chaque texte et sa traduction, rangés par page. Corrigez ce que vous voulez, puis enregistrez ; l’aperçu est rebâti. Un texte vide reste comme il était : demandez à Claude d’ajouter une langue ou un texte.', manque: 'pas encore traduit : demandez à Claude', enregistrerTextes: 'Enregistrer les textes de cette page',
@@ -50,7 +51,7 @@ const MOTS = {
     choisir: 'Pick the new photo', alt: 'What the photo shows (read by screen readers and search engines)', utiliser: 'Use this photo',
     rien: 'The bank found nothing: try one or two more concrete words.', panneBanque: 'The photo bank did not answer; try again.',
     fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.', video: 'Video saved.', video_retiree: 'Video removed: its waiting photo is back.', traductions: 'Texts saved.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
-    votre: 'Your photo', fournir: 'Or use your own (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)', mettre: 'Use my photo',
+    votre: 'Your photo', fournir: 'Or use your own (a photo that is too heavy is reduced before sending; where it was taken is removed)', mettre: 'Use my photo',
     altFournie: 'What your photo shows', revenir: 'Back to the bank photo',
     videos: 'Videos', videosExplication: `The videos your pages show. Drop the file of each one (MP4 or WebM, ${MO} MB at most); until it is there, its waiting photo shows in its place.`,
     traductions: 'Texts in each language', traductionsExplication: 'Your site speaks several languages: each text and its translation, page by page. Fix what you want, then save; the preview is rebuilt. Ask Claude to add a language or a text.', manque: 'not translated yet: ask Claude', enregistrerTextes: 'Save the texts of this page',
@@ -141,12 +142,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <button type="submit" className="discret">{m.revenir}</button>
                 </form>
               )}
+              {message && q.cible === `photo-${nom}` && <p role={q.erreur ? 'alert' : 'status'} style={{ margin: '0.5rem 0 0', fontWeight: 600 }}>{message}</p>}
               <form action={fournirUnePhoto.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
                 <label htmlFor={`fichier-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.fournir}</label>
-                <input id={`fichier-${nom}`} name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
+                <ChampPhoto id={`fichier-${nom}`} langue={c.langue} required />
                 <label htmlFor={`alt-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.altFournie}</label>
                 <input id={`alt-${nom}`} name="alt" maxLength={300} defaultValue={i.fournie?.alt ?? i.alt} />
-                <button type="submit" className="discret">{m.mettre}</button>
+                <BoutonPhoto langue={c.langue} className="discret">{m.mettre}</BoutonPhoto>
               </form>
               {banque && (
                 <form action={chercherDesPhotos.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
@@ -210,7 +212,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       )}
 
       {lu?.lu && !c.invite && <Directions id={id} direction={lu.manifeste.direction} autres={lu.manifeste.autresDirections} langue={c.langue} />}
-      {lu?.lu && !c.invite && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} />}
+      {lu?.lu && !c.invite && <Apparence id={id} d={lu.manifeste.direction} langue={c.langue} message={message && q.cible === 'logo' ? { texte: message, alerte: Boolean(q.erreur) } : undefined} />}
 
       {/* INVITER SON CLIENT (30/11) : il entre par l'administration du site (`/manage`) et n'y voit que ce que le
           propriétaire coche ; le propriétaire seul voit cette carte. */}

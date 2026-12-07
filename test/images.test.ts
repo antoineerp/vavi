@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lireLesImages, poser, poserLesImages, type Banque, type ImageTrouvee } from '@/lib/images/la-banque';
 import { reprendreLesImages, type ImageReprise } from '@/lib/images/la-reprise';
+import { laPreparationDUnePhoto } from '@/lib/images/la-photo-preparee';
 import { FICHIER_D_UNE_PHOTO, avecLaPhotoFournie, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
 
 const une = (source: string, decrit: string): ImageTrouvee => ({ source: `https://images.unsplash.com/${source}`, largeur: 2400, hauteur: 1600, decrit,
@@ -166,5 +167,21 @@ describe('04/12 — les vidéos d’une app', () => {
     const d = avecLeFichierDeLaVideo(c.texte, 'ouverture', null);
     expect(d.ok && lireLesVideos(d.texte).ouverture).toEqual({ alt: 'Le vélo plié' });
     expect(avecLeFichierDeLaVideo(c.texte, 'autre', null).ok).toBe(false);
+  });
+});
+
+describe('07/12 — la photo préparée dans le navigateur avant l’envoi (réparer plutôt que refuser)', () => {
+  it('une photo JPEG, PNG ou WebP sous 8 Mo part telle quelle', () => {
+    expect(laPreparationDUnePhoto({ type: 'image/jpeg', taille: 170 * 1024, largeur: 1600, hauteur: 1067 })).toEqual({ preparer: false });
+    expect(laPreparationDUnePhoto({ type: 'image/webp', taille: 8 * 1024 * 1024, largeur: 6000, hauteur: 4000 })).toEqual({ preparer: false });
+  });
+  it('une photo trop lourde est redessinée à 2560 px au plus, en JPEG', () => {
+    expect(laPreparationDUnePhoto({ type: 'image/jpeg', taille: 12 * 1024 * 1024, largeur: 6000, hauteur: 4000 }))
+      .toEqual({ preparer: true, largeur: 2560, hauteur: 1707, type: 'image/jpeg', pourquoi: 'poids' });
+  });
+  it('un format que vavi ne garde pas (HEIC, AVIF, GIF, type inconnu) est converti, la transparence gardée en WebP', () => {
+    expect(laPreparationDUnePhoto({ type: 'image/heic', taille: 2e6, largeur: 3024, hauteur: 4032 })).toMatchObject({ preparer: true, type: 'image/jpeg', largeur: 1920, hauteur: 2560, pourquoi: 'format' });
+    expect(laPreparationDUnePhoto({ type: '', taille: 2e6, largeur: 800, hauteur: 600 })).toMatchObject({ preparer: true, type: 'image/jpeg', largeur: 800, hauteur: 600 });
+    expect(laPreparationDUnePhoto({ type: 'image/gif', taille: 1e5, largeur: 400, hauteur: 300 })).toMatchObject({ preparer: true, type: 'image/webp' });
   });
 });

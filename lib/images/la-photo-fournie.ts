@@ -10,7 +10,9 @@
 import { createHash } from 'node:crypto';
 import { lireLesImages, type ImagePosee } from './la-banque';
 
-export const TAILLE_MAX_D_UNE_PHOTO = 8 * 1024 * 1024;
+import { TAILLE_MAX_D_UNE_PHOTO } from './la-photo-preparee';
+
+export { TAILLE_MAX_D_UNE_PHOTO };
 export type FormatDUnePhoto = { readonly type: 'image/jpeg' | 'image/png' | 'image/webp'; readonly extension: 'jpg' | 'png' | 'webp'; readonly largeur: number; readonly hauteur: number };
 
 const u16be = (o: Uint8Array, i: number) => (o[i]! << 8) | o[i + 1]!;
@@ -124,3 +126,4 @@ export function avecLaPhotoFournie(avant: string | undefined, nom: string, fourn
   if (!alt) return { ok: false, detail: 'la photo a besoin d’une description' };
   return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: { ...sans, fournie: { ...fournie, alt } } }, null, 2)}\n` };
 }
+

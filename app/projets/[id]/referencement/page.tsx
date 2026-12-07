@@ -24,6 +24,7 @@ import { leDomaineDuProjet } from '@/lib/domaines/les-domaines';
 import { reglerGoogle } from '../gestes';
 import { deposerLImageDePartage, enregistrerLePartage, enregistrerLesRedirections, enregistrerLeReferencement, enregistrerLeSite } from '../contenu/gestes';
 import { ApercuGoogle } from './l-apercu-google';
+import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
 import { LAgentSeo } from './l-agent-seo';
 import { lAgentEstActif, lesPropositions, lesReleves } from '@/lib/veille-seo/sur-supabase';
 import { leSecretScelle } from '@/lib/projets/les-projets';
@@ -287,8 +288,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           )}
           <label htmlFor="photo-de-partage" style={{ marginTop: '0.8rem' }}>{m.deposer}</label>
-          <input id="photo-de-partage" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
-          <button type="submit" formAction={deposerLImageDePartage.bind(null, id)} className="discret petit" style={{ marginTop: "0.5rem" }}>{m.deposerBouton}</button>
+          {message && q.cible === 'photo-de-partage' && <p role={q.erreur ? 'alert' : 'status'} style={{ fontWeight: 600 }}>{message}</p>}
+          <ChampPhoto id="photo-de-partage" langue={c.langue} />
+          <BoutonPhoto langue={c.langue} formAction={deposerLImageDePartage.bind(null, id)} className="discret petit">{m.deposerBouton}</BoutonPhoto>
         </fieldset>
         <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginTop: '1rem' }}><input type="checkbox" name="assistants" value="oui" defaultChecked={ref.ia?.assistants !== false} /> {m.assistants}</label>
         <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}><input type="checkbox" name="entrainement" value="oui" defaultChecked={ref.ia?.entrainement !== false} /> {m.entrainement}</label>
