@@ -77,6 +77,15 @@ describe('la direction rédigée dans app.json', () => {
 
 describe('les effets de la peau', () => {
   const base = unManifeste({ nature: 'site' }).direction;
+  it('07/12 — la bande sombre est dessinée : bord déchiré, grain, lueurs ; sans dégradé, le bord et le grain restent', () => {
+    const bande = (css: string): string => /@utility bande-ancre \{([^\n]*)\}/.exec(css)?.[1] ?? '';
+    const avec = bande(lesEffets(base));
+    expect(avec).toMatch(/mask-image:[\s\S]*conic-gradient[\s\S]*feTurbulence|feTurbulence[\s\S]*mask-image/);
+    expect(avec).toMatch(/radial-gradient[\s\S]*var\(--accent\)[\s\S]*var\(--seconde\)/);
+    const sans = bande(lesEffets({ ...base, degrade: false }));
+    expect(sans).toMatch(/mask-image/);
+    expect(sans).not.toMatch(/radial-gradient|linear-gradient/);
+  });
   it('07/12 — l’échelle calme : la direction la choisit, les titres et le chapeau changent, le rythme des sections reste', () => {
     const titre = (css: string, nom: string): string => new RegExp(`@utility ${nom} \\{([^\\n]*)\\}`).exec(css)?.[1] ?? '';
     const affirmee = lesEffets(base);
