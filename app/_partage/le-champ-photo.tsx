@@ -6,7 +6,7 @@
  * l'envoi en cours. Ce qu'il remplace : un `<input type="file">` nu, dont le refus revenait en haut de la page, hors de
  * la vue de la personne (Antoine, 07/12 : « la page s'est rafraîchie mais la photo n'a pas changé »).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { laPreparationDUnePhoto, TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-preparee';
 
@@ -83,4 +83,13 @@ export function ChampPhoto({ id, langue, required = false, label }: { id: string
 export function BoutonPhoto({ langue, children, className, formAction }: { langue: 'fr' | 'en'; children: React.ReactNode; className?: string; formAction?: (f: FormData) => void }) {
   const { pending } = useFormStatus();
   return <button type="submit" className={className} disabled={pending} aria-busy={pending} formAction={formAction}>{pending ? MOTS[langue].envoi : children}</button>;
+}
+
+/**
+ * Après un envoi, la page revient avec `?cible=` : le geste du serveur redirige sans garder l'ancre (`#photo-…`), la page
+ * remontait en haut et le message posé dans la carte restait hors de vue. On y redescend.
+ */
+export function AllerALaCible({ cible }: { cible: string }) {
+  useEffect(() => { document.getElementById(cible)?.scrollIntoView({ block: 'center' }); }, [cible]);
+  return null;
 }

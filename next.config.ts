@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
   headers: async () => lesEntetes(),
   // Une photo (8 Mo au plus, `lib/images/la-photo-fournie.ts`) ou une vidéo (60 Mo au plus, `lib/images/la-video.ts`) fournie
   // dans « Gérer le contenu » passe par un geste du serveur.
-  experimental: { serverActions: { bodySizeLimit: '61mb' } },
+  // Le middleware reçoit une copie du corps, tronquée à 10 Mo par défaut : une vidéo plus lourde arrivait coupée.
+  experimental: { serverActions: { bodySizeLimit: '61mb' }, middlewareClientMaxBodySize: '61mb' },
 };
 
 export default nextConfig;
