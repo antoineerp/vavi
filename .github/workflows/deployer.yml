@@ -34,8 +34,20 @@ jobs:
           command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
           npx --yes tsx@4.19.2 scripts/appliquer-les-migrations.ts
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # La clé des gestes du serveur (les « Server Actions » de Next), la même à chaque build : sans elle, chaque déploiement
+      # renomme tous les gestes, et le bouton d'une page ouverte avant ne répond plus (Antoine, 07/12 : « Mettre ma photo »
+      # échouait à chaque mise à jour). Dérivée d'un secret qui ne change pas, jamais écrite au journal.
+      - name: La clé des gestes
+        env:
+          VAVI_BASE_URL: ${{ secrets.VAVI_BASE_URL }}
+        run: |
+          if [ -z "$VAVI_BASE_URL" ]; then echo "::warning::sans VAVI_BASE_URL, les gestes changent de nom à chaque build"; exit 0; fi
+          cle=$(printf 'vavi-gestes-du-serveur:%s' "$VAVI_BASE_URL" | openssl dgst -sha256 -binary | base64)
+          echo "::add-mask::$cle"
+          echo "CLE_DES_GESTES=$cle" >> "$GITHUB_ENV"
       - run: >
           flyctl deploy --remote-only
+          ${{ env.CLE_DES_GESTES && format('--build-secret cle_des_gestes={0}', env.CLE_DES_GESTES) || '' }}
           --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ vars.NEXT_PUBLIC_SUPABASE_URL }}"
           --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}"
           --build-arg NEXT_PUBLIC_APP_URL="${{ vars.NEXT_PUBLIC_APP_URL }}"

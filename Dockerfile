@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # L'image de vavi : le serveur Next (sortie autonome) et le gabarit des apps,
 # et npm pour l'atelier (qui installe et construit chaque app). Les NEXT_PUBLIC_* sont figés au build (Next les inscrit
 # dans le code) : ils arrivent en arguments de build, jamais un secret ; les secrets sont posés chez l'hébergeur.
@@ -12,7 +13,10 @@ ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_APP_URL
 ARG VAVI_VERSION=inconnue
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
-RUN pnpm build
+# La clé des gestes du serveur, la même à chaque build (`.github/workflows/deployer.yml`) : un bouton d'une page ouverte
+# avant un déploiement reste reconnu. Un secret de build, jamais une couche de l'image ; absente, Next en tire une au hasard.
+RUN --mount=type=secret,id=cle_des_gestes \
+  if [ -s /run/secrets/cle_des_gestes ]; then export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/cle_des_gestes)"; fi; pnpm build
 
 FROM node:22-bookworm-slim
 WORKDIR /app
