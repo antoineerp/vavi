@@ -6,7 +6,7 @@
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { banqueDeLaPlateforme, CHEMIN_DES_IMAGES, lireLesImages, type ImageTrouvee } from '@/lib/images/la-banque';
 import { EditeurDeTextes } from '../editeur';
-import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
+import { AllerALaCible, BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { Apparence } from './l-apparence';
@@ -84,6 +84,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="console">
       <h1>{m.titre}</h1>
       {message && <div className="carte" role={q.erreur ? 'alert' : 'status'}>{message}</div>}
+      {q.cible && <AllerALaCible cible={q.cible} />}
 
       <section className="carte">
         <h2>{t.textes}</h2>

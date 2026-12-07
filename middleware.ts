@@ -12,6 +12,11 @@ import { CHEMIN_DE_LA_PREUVE } from '@/lib/domaines/par-caddy';
  * l'origine de la console ; la session de la console ne se rafraîchit que pour la console.
  */
 export async function middleware(requete: NextRequest) {
+  // Un corps (une photo, une vidéo) se lit jusqu'au bout avant toute suite. En `runtime: 'nodejs'`, Next 15.5 clone le corps
+  // pour le middleware et le rend à la route sans attendre sa fin (`finalize()` non attendu, next-server.js) : si le middleware
+  // rend la main avant le dernier octet (session lue, envoi lent), la route reçoit un corps amputé et la photo arrive « sans
+  // fichier » (TERAVELO, 07/12). Lire la copie ici garantit que le corps est arrivé en entier quand la route le lit.
+  if (requete.method !== 'GET' && requete.method !== 'HEAD' && requete.body) await requete.arrayBuffer().catch(() => undefined);
   // La preuve d'un domaine à soi (`lib/domaines/par-caddy`) : à tout hôte, branché ou non, jamais réécrite vers le site.
   if (requete.nextUrl.pathname === CHEMIN_DE_LA_PREUVE) return NextResponse.next();
   const d = laDecision(requete.headers.get('host'), requete.nextUrl.pathname, requete.nextUrl.search,
