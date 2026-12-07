@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes' | 'commandes';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -29,6 +29,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   utilisateurs: { fr: 'Utilisateurs', en: 'Users', sert: 'the accounts of the app, their roles, invitations' },
   messages: { fr: 'Messages', en: 'Messages', sert: 'what the forms of the site received' },
   visites: { fr: 'Visites', en: 'Visits', sert: 'visits of the site online, without cookies' },
+  commandes: { fr: 'Commandes', en: 'Orders', sert: 'the orders of a shop (paid, to ship, delivered, cancelled): buyer, items, amount, invoice number; mark shipped (with a tracking note e-mailed to the buyer), delivered, or cancel' },
   paiements: { fr: 'Paiements', en: 'Payments', sert: 'the Stripe account of the owner, orders and invoices (an app that sells)' },
   domaine: { fr: 'Domaine', en: 'Domain', sert: 'the person’s own domain name' },
   fonctions: { fr: 'Fonctions', en: 'Functions', sert: 'what the app uses from vavi (AI, email, SMS…) and what is still missing; each agent, with the internet addresses it may reach' },

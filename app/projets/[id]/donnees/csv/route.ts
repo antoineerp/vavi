@@ -1,4 +1,4 @@
-/** L'export CSV d'une table de l'app (au plus 5 000 lignes, les plus récentes), pour le propriétaire du projet seul. */
+/** L'export CSV d'une table de l'app (au plus 5 000 lignes, les plus récentes), pour le propriétaire du projet, ou dans l'espace du client qui a le droit `donnees` (`leProjet`). */
 import { enCsv } from '@/lib/donnees/les-donnees';
 import { leProjet } from '../le-projet';
 

@@ -20,8 +20,8 @@ import { DROITS_D_UN_INVITE, INVITES_PAR_PROJET, lesInvites, type DroitDUnInvite
 
 /** Ce que le propriétaire ouvre à son client dans l'espace du site (`/manage`). */
 const DROITS: Record<'fr' | 'en', Record<DroitDUnInvite, string>> = {
-  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', publier: 'Mettre en ligne', agents: 'Piloter les agents', a_valider: 'Valider le travail des agents', cles: 'Remplacer les clés' },
-  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', publier: 'Put online', agents: 'Run the agents', a_valider: 'Approve the agents’ work', cles: 'Replace the keys' },
+  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', publier: 'Mettre en ligne', messages: 'Messages reçus', donnees: 'Données', commandes: 'Commandes', utilisateurs: 'Comptes de l’app', agents: 'Piloter les agents', a_valider: 'Valider le travail des agents', cles: 'Remplacer les clés' },
+  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', publier: 'Put online', messages: 'Messages received', donnees: 'Data', commandes: 'Orders', utilisateurs: 'App accounts', agents: 'Run the agents', a_valider: 'Approve the agents’ work', cles: 'Replace the keys' },
 };
 
 export const dynamic = 'force-dynamic';
