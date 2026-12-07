@@ -111,6 +111,8 @@ export async function choisirUnePhoto(id: string, nom: string, f: FormData) {
  * banque reste, pour y revenir.
  */
 export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
+  const envoyee = f.get('photo');
+  console.log(`[contenu] ${String(id).slice(0, 8)} photo ${String(nom).slice(0, 60)} reçue : ${envoyee instanceof File ? `${envoyee.type || 'type ?'}, ${Math.round(envoyee.size / 1024)} Ko` : 'aucun fichier'}`);
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
   const g = await garderLaPhotoEnvoyee(id, f, 'gerer', true, `photo-${nom}`);
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
@@ -192,12 +194,13 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, imag
   const d = await lesDependances(id, images);
   // Le projet est au compte avant que rien ne soit gardé.
   const p = await d.projets.lire(d.compte, id);
-  if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'photo', ecran, cible);
+  if (!p.lu || !p.valeur) { console.log(`[contenu] ${id.slice(0, 8)} photo : projet illisible`); retour(id, { change: false, pourquoi: 'panne' }, 'photo', ecran, cible); }
   const magasin = magasinS3();
-  if (!magasin.lu) retour(id, { change: false, pourquoi: 'panne', detail: 'le magasin des photos n’est pas configuré' }, 'photo', ecran, cible);
+  if (!magasin.lu) { console.log(`[contenu] ${id.slice(0, 8)} photo : magasin non configuré`); retour(id, { change: false, pourquoi: 'panne', detail: 'le magasin des photos n’est pas configuré' }, 'photo', ecran, cible); }
   const octets = sansLesMetadonnees(brute, format!);
   const nomDuFichier = leFichierDeLaPhoto(octets, format!);
-  const garde = await (magasin as Extract<typeof magasin, { lu: true }>).magasin.poser(laCleDeLaPhoto(id, nomDuFichier), Buffer.from(octets), { type: format!.type, cache: 'public, max-age=31536000, immutable' }).then(() => true, () => false);
+  const garde = await (magasin as Extract<typeof magasin, { lu: true }>).magasin.poser(laCleDeLaPhoto(id, nomDuFichier), Buffer.from(octets), { type: format!.type, cache: 'public, max-age=31536000, immutable' })
+    .then(() => true, (e: unknown) => { console.error(`[contenu] ${id.slice(0, 8)} photo non gardée au magasin : ${(e as Error)?.message ?? e}`); return false; });
   if (!garde) retour(id, { change: false, pourquoi: 'panne', detail: 'la photo n’a pas pu être gardée' }, 'photo', ecran, cible);
   return { d, source: `${adresseDeLaPlateforme()}/photos/${id}/${nomDuFichier}`, largeur: format!.largeur, hauteur: format!.hauteur, ko: Math.round(octets.length / 1024) };
 }

@@ -46,6 +46,10 @@ export async function middleware(requete: NextRequest) {
   }
   // L'hôte d'une app ne reçoit jamais la session de la console (elle n'y est pas posée) : rien à rafraîchir.
   if (leDomaineDesApps(process.env) && requete.headers.get('host')?.toLowerCase().split(':')[0]?.endsWith(`.${leDomaineDesApps(process.env)}`)) return NextResponse.next();
+  // Chaque geste du serveur demandé par un écran de la console laisse une ligne au journal, même s'il n'arrive pas à son
+  // code (bouton d'une page d'avant une mise à jour, corps refusé) : un échec ne reste jamais sans trace (Antoine, 07/12).
+  const geste = requete.method === 'POST' ? requete.headers.get('next-action') : null;
+  if (geste) console.log(`[geste] ${requete.nextUrl.pathname.slice(0, 120)} ${geste.slice(0, 10)} ${Math.round(Number(requete.headers.get('content-length') ?? 0) / 1024)} Ko`);
   // La console : jamais encadrée (`lib/les-entetes.ts`).
   return lesEntetesDeLaConsole(await rafraichirLaSession(requete), requete.nextUrl.pathname);
 }
