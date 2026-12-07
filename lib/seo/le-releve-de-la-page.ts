@@ -5,7 +5,8 @@
  * Repris de constructor-v13 `generateur/oracle/marqueurs-de-gabarit.ts` (af23e80bb, 24/09 et 02/10 : numéros géants,
  * chiffres nus, carrousel), élargi aux interdits de `lib/design/le-langage.ts` (`CE_QUI_TRAHIT`) qu'une page rendue
  * montre : la bande d'appel à la couleur de l'accent, les bandes alternées, le héros centré à badge et deux boutons,
- * l'icône en pastille répétée, l'emoji, le halo, le dégradé étendu, la même carte arrondie partout.
+ * l'icône en pastille répétée, l'emoji, le halo, le dégradé étendu, la même carte arrondie partout. Les bandes alternées,
+ * les chiffres nus et les numéros géants ne sont plus relevés : Antoine les autorise (07/12, « il faut autoriser cela »).
  *
  * Ce qui est mesuré : une largeur, une position, une couleur, un rayon, une ombre. AUCUN MOT n'est lu pour décider (la
  * règle 7, et les apps parlent plusieurs langues) : le texte ne sert qu'à l'exemple rendu à Claude, pour qu'il retrouve
@@ -17,7 +18,7 @@
  */
 
 export const FORMES_RELEVEES = [
-  'bande-d-appel', 'bandes-alternees', 'heros-centre', 'chiffres-nus', 'chiffres-geants', 'carrousel-d-ouverture',
+  'bande-d-appel', 'heros-centre', 'carrousel-d-ouverture',
   'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout', 'ligne-legale-absente',
   'cartes-a-texte-seul', 'aplat-de-couleur',
 ] as const;
@@ -93,18 +94,6 @@ export const RELEVER_LA_PAGE = `(() => {
     if (vive && f.el.getBoundingClientRect().width >= vw * 0.6 && t && centre(t) && g >= 1 && g <= 2 && !montreSaChose(s, 0.15) && texteDe(s).length < 500) noter('bande-d-appel', texteDe(t));
   }
 
-  // ── LES BANDES ALTERNÉES : quatre sections de suite dont le fond change à chaque fois, la plupart centrées.
-  { let suite = [], meilleure = [];
-    for (let i = 0; i < sections.length; i++) {
-      const c = leFondMontre(sections[i]);
-      const prec = i > 0 ? leFondMontre(sections[i - 1]) : null;
-      const change = prec && (c.degrade !== prec.degrade || !proche(c.couleur, prec.couleur, 10));
-      suite = change ? [...suite, sections[i]] : [sections[i]];
-      if (suite.length > meilleure.length) meilleure = suite;
-    }
-    const centrees = meilleure.filter((s) => centre(titreDe(s))).length;
-    if (meilleure.length >= 4 && centrees >= 3) garder('bandes-alternees', meilleure.length, texteDe(titreDe(meilleure[0]) || meilleure[0])); }
-
   // ── LE HÉROS CENTRÉ : un h1 centré, deux boutons centrés côte à côte, aucune image, et un badge en pilule au-dessus, un
   // titre entier en dégradé ou une rangée d'avatars ou de logos.
   { const h1 = [...document.querySelectorAll('h1')].find((h) => visible(h) && horsChrome(h));
@@ -126,24 +115,6 @@ export const RELEVER_LA_PAGE = `(() => {
         if (accessoires) garder('heros-centre', accessoires, texteDe(h1));
       }
     } }
-
-  // ── LES CHIFFRES NUS (constructor, 02/10) : trois grands nombres au moins à la même hauteur, sans ce qu'ils comptent.
-  const NOMBRE = /^[+−-]?\\d[\\d\\s\\u00a0\\u202f.,]*(\\s?%|\\+|\\s?[^\\s\\d]{1,4})?$/;
-  const grandsNombres = tous.filter((el) => { const p = propre(el); return p && NOMBRE.test(p) && px(getComputedStyle(el).fontSize) >= Math.max(corps * 2, 36); });
-  { const rangees = [];
-    for (const el of grandsNombres) { const haut = el.getBoundingClientRect().top + window.scrollY;
-      const r = rangees.find((x) => Math.abs(x.haut - haut) < 16); if (r) r.els.push(el); else rangees.push({ haut, els: [el] }); }
-    const commun = (els) => { let a = els[0].parentElement; while (a && !els.every((e) => a.contains(e))) a = a.parentElement; return a; };
-    for (const r of rangees) { if (r.els.length < 3) continue; const c = commun(r.els); if (c && montreSaChose(c, 0.2)) continue;
-      garder('chiffres-nus', r.els.length, r.els.map(texteDe).join(' · ')); } }
-
-  // ── LES NUMÉROS GÉANTS (constructor, 24/09) : une SUITE 1, 2, 3 (ou 01, 02, 03) en très grand.
-  { const grands = new Map();
-    for (const el of tous) { const p = propre(el); if (!/^0?\\d{1,2}[.)]?$/.test(p)) continue;
-      if (px(getComputedStyle(el).fontSize) >= Math.max(corps * 2, 36)) { const v = parseInt(p, 10); if (!grands.has(v)) grands.set(v, p); } }
-    let suite = 0, debut = 0;
-    for (const v of grands.keys()) { if (grands.has(v - 1)) continue; let k = v; while (grands.has(k + 1)) k += 1; if (k - v + 1 > suite) { suite = k - v + 1; debut = v; } }
-    if (suite >= 2) garder('chiffres-geants', suite, [...Array(suite).keys()].map((i) => grands.get(debut + i)).join(' · ')); }
 
   // ── LE CARROUSEL D'OUVERTURE : sur le premier écran, un défilement horizontal de diapositives (chacune plus de 40 % de large).
   for (const el of tous) {
@@ -205,10 +176,11 @@ export const RELEVER_LA_PAGE = `(() => {
     } }
 
   // ── L'APLAT DE COULEUR (04/12) : une section large peinte d'une couleur unie, autre que le fond où elle est posée, sans
-  // photo qui la couvre (le fond d'un carrousel n'est pas un pavé).
+  // photo qui la couvre (le fond d'un carrousel n'est pas un pavé). Une bande PÂLE (chaque canal ≥ 215 : une teinte légère de
+  // l'accent, un gris bleuté) n'en est pas un : Antoine l'autorise (07/12, bandes alternées).
   for (const s of sections) {
     const f = leFondMontre(s); const b = f.el.getBoundingClientRect();
-    if (f.degrade || b.width < vw * 0.6 || b.height < 160 || montreSaChose(s, 0.3)) continue;
+    if (f.degrade || (f.couleur && Math.min(f.couleur.r, f.couleur.g, f.couleur.b) >= 215) || b.width < vw * 0.6 || b.height < 160 || montreSaChose(s, 0.3)) continue;
     if (!proche(f.couleur, fondDe(s.parentElement || document.body), 12)) noter('aplat-de-couleur', texteDe(titreDe(s) || s));
   }
 

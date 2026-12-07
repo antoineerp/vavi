@@ -30,6 +30,7 @@ export const POLICES: ReadonlyMap<string, Police> = new Map([
   variable('instrument-sans', 'Instrument Sans', 'sans-serif'),
   variable('figtree', 'Figtree', 'sans-serif'),
   variable('nunito', 'Nunito', 'sans-serif'),
+  variable('quicksand', 'Quicksand', 'sans-serif'),
   variable('syne', 'Syne', 'sans-serif'),
   variable('jetbrains-mono', 'JetBrains Mono', 'monospace'),
 ]);
