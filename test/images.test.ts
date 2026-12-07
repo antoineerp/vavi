@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { lireLesImages, poser, poserLesImages, type Banque, type ImageTrouvee } from '@/lib/images/la-banque';
 import { reprendreLesImages, type ImageReprise } from '@/lib/images/la-reprise';
 import { laPreparationDUnePhoto } from '@/lib/images/la-photo-preparee';
-import { FICHIER_D_UNE_PHOTO, avecLaPhotoFournie, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
+import { FICHIER_D_UNE_PHOTO, avecLaDescriptionFournie, avecLaPhotoFournie, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
 
 const une = (source: string, decrit: string): ImageTrouvee => ({ source: `https://images.unsplash.com/${source}`, largeur: 2400, hauteur: 1600, decrit,
   auteur: 'Ada', profil: 'https://unsplash.com/@ada', banque: 'Unsplash', lienBanque: 'https://unsplash.com/' });
@@ -99,6 +99,16 @@ describe('la photo fournie par la personne (« Gérer le contenu »)', () => {
     expect(avecLaPhotoFournie(avant, 'absente', fournie)).toMatchObject({ ok: false });
     const o = lire('photo.jpg');
     expect(leFichierDeLaPhoto(o, leFormatDUnePhoto(o)!)).toMatch(FICHIER_D_UNE_PHOTO);
+  });
+  it('la description d’une photo envoyée se change après l’envoi ; une photo de la banque garde celle de Claude', () => {
+    const posee = poser({ source: 'https://images.unsplash.com/p', largeur: 2000, hauteur: 1400, decrit: 'd', auteur: 'A', profil: '', banque: 'Unsplash', lienBanque: '' }, 'La salle');
+    const fournie = { source: 'https://vavi.test/photos/p/x.jpg', largeur: 30, hauteur: 20, alt: 'La salle' };
+    const avec = JSON.stringify({ salle: { ...posee, fournie } });
+    const r = avecLaDescriptionFournie(avec, 'salle', '  Un adulte à vélo  ');
+    expect(r.ok && lireLesImages(r.texte).salle).toEqual({ ...posee, fournie: { ...fournie, alt: 'Un adulte à vélo' } });
+    expect(avecLaDescriptionFournie(avec, 'salle', '  ')).toMatchObject({ ok: false });
+    expect(avecLaDescriptionFournie(JSON.stringify({ salle: posee }), 'salle', 'x')).toMatchObject({ ok: false });
+    expect(avecLaDescriptionFournie(avec, 'absente', 'x')).toMatchObject({ ok: false });
   });
 });
 

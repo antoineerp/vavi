@@ -6,13 +6,13 @@
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { banqueDeLaPlateforme, CHEMIN_DES_IMAGES, lireLesImages, type ImageTrouvee } from '@/lib/images/la-banque';
 import { EditeurDeTextes } from '../editeur';
-import { AllerALaCible, BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
+import { AllerALaCible, ChampPhoto } from '@/app/_partage/le-champ-photo';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { Apparence } from './l-apparence';
 import { Directions } from './les-directions';
 import { leProjet } from '../le-projet';
-import { chercherDesPhotos, choisirUnePhoto, enregistrerLesTraductions, fournirUnePhoto, fournirUneVideo, rendreLaPhotoALaBanque, retirerUneVideo } from '../contenu/gestes';
+import { chercherDesPhotos, choisirUnePhoto, decrireLaPhotoFournie, enregistrerLesTraductions, fournirUnePhoto, fournirUneVideo, rendreLaPhotoALaBanque, retirerUneVideo } from '../contenu/gestes';
 import { lesTraductions } from '@/lib/contenus/les-traductions';
 import { CHEMIN_DES_VIDEOS, TAILLE_MAX_D_UNE_VIDEO, lireLesVideos } from '@/lib/images/la-video';
 import { inviterUnClient, retirerUnInvite } from './gestes';
@@ -36,8 +36,8 @@ const MOTS = {
     banque: 'Image de la banque', par: 'Photo :', remplacer: 'Remplacer…', sujet: 'Ce que la photo doit montrer (en anglais, c’est plus précis)',
     choisir: 'Choisissez la nouvelle photo', alt: 'Ce que la photo montre (lu par les lecteurs d’écran et les moteurs)', utiliser: 'Utiliser cette photo',
     rien: 'La banque n’a rien trouvé : essayez un ou deux mots plus concrets.', panneBanque: 'La banque de photos n’a pas répondu ; réessayez.',
-    fait: { photo: 'Photo remplacée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.', video: 'Vidéo enregistrée.', video_retiree: 'Vidéo retirée : sa photo d’attente revient.', traductions: 'Textes enregistrés.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
-    votre: 'Votre photo', fournir: 'Ou mettez la vôtre (une photo trop lourde est réduite avant l’envoi ; le lieu de la prise de vue est retiré)', mettre: 'Mettre ma photo',
+    fait: { photo: 'Photo remplacée : vérifiez ci-dessous ce qu’elle montre.', description: 'Description enregistrée.', apparence: 'Apparence enregistrée.', direction: 'Direction posée.', logo: 'Logo enregistré.', invite: 'Invitation envoyée par courriel.', invite_sans_courriel: 'Invitation enregistrée, mais le courriel n’a pas pu partir : envoyez-lui ce lien vous-même :', retire: 'Accès retiré.', video: 'Vidéo enregistrée.', video_retiree: 'Vidéo retirée : sa photo d’attente revient.', traductions: 'Textes enregistrés.' } as Record<string, string>, apercu: { a_jour: 'L’aperçu est à jour : publiez pour mettre en ligne.', build_rouge: 'L’aperçu n’a pas pu être rebâti : le changement est gardé, demandez à Claude de regarder.', rien_change: 'Rien n’a changé.' } as Record<string, string>,
+    votre: 'Votre photo', fournir: 'Ou mettez la vôtre : elle part dès que vous la choisissez (une photo trop lourde est réduite avant ; le lieu de la prise de vue est retiré)', decrire: 'Enregistrer la description',
     altFournie: 'Ce que montre votre photo', revenir: 'Revenir à la photo de la banque',
     videos: 'Vidéos', videosExplication: `Les vidéos que vos pages montrent. Déposez le fichier de chacune (MP4 ou WebM, ${MO} Mo au plus) ; tant qu’il manque, sa photo d’attente se montre à sa place.`,
     traductions: 'Textes dans chaque langue', traductionsExplication: 'Votre site parle plusieurs langues : chaque texte et sa traduction, rangés par page. Corrigez ce que vous voulez, puis enregistrez ; l’aperçu est rebâti. Un texte vide reste comme il était : demandez à Claude d’ajouter une langue ou un texte.', manque: 'pas encore traduit : demandez à Claude', enregistrerTextes: 'Enregistrer les textes de cette page',
@@ -50,8 +50,8 @@ const MOTS = {
     banque: 'Bank image', par: 'Photo:', remplacer: 'Replace…', sujet: 'What the photo should show',
     choisir: 'Pick the new photo', alt: 'What the photo shows (read by screen readers and search engines)', utiliser: 'Use this photo',
     rien: 'The bank found nothing: try one or two more concrete words.', panneBanque: 'The photo bank did not answer; try again.',
-    fait: { photo: 'Photo replaced.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.', video: 'Video saved.', video_retiree: 'Video removed: its waiting photo is back.', traductions: 'Texts saved.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
-    votre: 'Your photo', fournir: 'Or use your own (a photo that is too heavy is reduced before sending; where it was taken is removed)', mettre: 'Use my photo',
+    fait: { photo: 'Photo replaced: check below what it shows.', description: 'Description saved.', apparence: 'Appearance saved.', direction: 'Direction set.', logo: 'Logo saved.', invite: 'Invitation sent by e-mail.', invite_sans_courriel: 'Invitation saved, but the e-mail could not be sent: send them this link yourself:', retire: 'Access removed.', video: 'Video saved.', video_retiree: 'Video removed: its waiting photo is back.', traductions: 'Texts saved.' } as Record<string, string>, apercu: { a_jour: 'The preview is up to date: publish to put it online.', build_rouge: 'The preview could not be rebuilt: the change is kept, ask Claude to look.', rien_change: 'Nothing changed.' } as Record<string, string>,
+    votre: 'Your photo', fournir: 'Or use your own: it is sent as soon as you choose it (a photo that is too heavy is reduced first; where it was taken is removed)', decrire: 'Save the description',
     altFournie: 'What your photo shows', revenir: 'Back to the bank photo',
     videos: 'Videos', videosExplication: `The videos your pages show. Drop the file of each one (MP4 or WebM, ${MO} MB at most); until it is there, its waiting photo shows in its place.`,
     traductions: 'Texts in each language', traductionsExplication: 'Your site speaks several languages: each text and its translation, page by page. Fix what you want, then save; the preview is rebuilt. Ask Claude to add a language or a text.', manque: 'not translated yet: ask Claude', enregistrerTextes: 'Save the texts of this page',
@@ -138,18 +138,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <img src={i.fournie?.source ?? i.sources[0]![1]} alt={i.fournie?.alt ?? i.alt} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 8 }} />
               <p style={{ margin: '0.5rem 0 0.25rem' }}>{i.fournie?.alt ?? i.alt}</p>
               <p className="attenue" style={{ margin: 0, fontSize: '0.85rem' }}>{i.fournie ? m.votre : `${m.banque}${i.auteur ? ` · ${m.par} ${i.auteur}, ${i.banque}` : ''}`}</p>
-              {i.fournie && (
-                <form action={rendreLaPhotoALaBanque.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
-                  <button type="submit" className="discret">{m.revenir}</button>
-                </form>
-              )}
               {message && q.cible === `photo-${nom}` && <p role={q.erreur ? 'alert' : 'status'} style={{ margin: '0.5rem 0 0', fontWeight: 600 }}>{message}</p>}
+              {i.fournie && (
+                <>
+                  <form key={i.fournie.source} action={decrireLaPhotoFournie.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
+                    <label htmlFor={`alt-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.altFournie}</label>
+                    <input id={`alt-${nom}`} name="alt" maxLength={300} required defaultValue={i.fournie.alt} />
+                    <button type="submit" className="discret">{m.decrire}</button>
+                  </form>
+                  <form action={rendreLaPhotoALaBanque.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
+                    <button type="submit" className="discret">{m.revenir}</button>
+                  </form>
+                </>
+              )}
               <form action={fournirUnePhoto.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>
                 <label htmlFor={`fichier-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.fournir}</label>
-                <ChampPhoto id={`fichier-${nom}`} langue={c.langue} required />
-                <label htmlFor={`alt-${nom}`} className="attenue" style={{ fontSize: '0.85rem' }}>{m.altFournie}</label>
-                <input id={`alt-${nom}`} name="alt" maxLength={300} defaultValue={i.fournie?.alt ?? i.alt} />
-                <BoutonPhoto langue={c.langue} className="discret">{m.mettre}</BoutonPhoto>
+                <ChampPhoto id={`fichier-${nom}`} langue={c.langue} required auChoix />
               </form>
               {banque && (
                 <form action={chercherDesPhotos.bind(null, id, nom)} style={{ marginTop: '0.5rem' }}>

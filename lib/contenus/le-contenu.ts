@@ -13,7 +13,7 @@
 import { lireLeManifeste, MOUVEMENTS } from '@/lib/backend/app/manifeste';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
 import { CHEMIN_DES_IMAGES, lireLesImages, poser, type ImageTrouvee } from '@/lib/images/la-banque';
-import { avecLaPhotoFournie } from '@/lib/images/la-photo-fournie';
+import { avecLaDescriptionFournie, avecLaPhotoFournie } from '@/lib/images/la-photo-fournie';
 import { CHEMIN_DES_VIDEOS, avecLeFichierDeLaVideo } from '@/lib/images/la-video';
 import { reecrireLesTraductions, type TraductionReecrite } from './les-traductions';
 import { estFige } from '@/squelette/registre';
@@ -243,6 +243,10 @@ export const changerUneImage = (d: DependancesDeLaReecriture, id: string, nom: s
 /** La photo `nom` montre celle que la personne a fournie (déjà gardée au magasin), ou revient à celle de la banque (`null`). */
 export const changerLaPhotoFournie = (d: DependancesDeLaReecriture, id: string, nom: string, fournie: Parameters<typeof avecLaPhotoFournie>[2]): Promise<Changement> =>
   ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecLaPhotoFournie(avant, nom, fournie), fournie ? `photo ${nom} fournie dans la console` : `photo ${nom} rendue à la banque dans la console`);
+
+/** La description de la photo fournie `nom`, réécrite par la personne après l'envoi. */
+export const changerLaDescriptionFournie = (d: DependancesDeLaReecriture, id: string, nom: string, alt: string): Promise<Changement> =>
+  ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecLaDescriptionFournie(avant, nom, alt), `description de la photo ${nom} changée dans la console`);
 
 /** La vidéo `nom` montre le fichier que la personne a déposé (déjà gardé au magasin), ou n'en a plus (`null` : sa photo d'attente revient). */
 export const changerLeFichierDeLaVideo = (d: DependancesDeLaReecriture, id: string, nom: string, fichier: Parameters<typeof avecLeFichierDeLaVideo>[2]): Promise<Changement> =>

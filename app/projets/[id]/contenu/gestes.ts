@@ -11,7 +11,7 @@ import { changerDeDirection, changerLApparence, changerLeLogo, changerLeReferenc
 import { CHEMIN_DES_IMAGES, lireLesImages } from '@/lib/images/la-banque';
 import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
 import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
-import { changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLesTraductions } from '@/lib/contenus/le-contenu';
+import { changerLaDescriptionFournie, changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLesTraductions } from '@/lib/contenus/le-contenu';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo } from '@/lib/images/la-video';
 import { magasinS3 } from '@/lib/publication/le-magasin';
@@ -118,6 +118,14 @@ export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
   console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} ${r.change ? `fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})` : `refusée : ${r.pourquoi}${r.detail ? ` (${r.detail})` : ''}`}`);
   retour(id, r, 'photo', 'gerer', `photo-${nom}`);
+}
+
+/** La description de la photo que la personne a envoyée, changée après l'envoi (la photo part dès qu'elle est choisie). */
+export async function decrireLaPhotoFournie(id: string, nom: string, f: FormData) {
+  if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
+  const r = await changerLaDescriptionFournie(await lesDependances(id, true), id, nom, String(f.get('alt') ?? ''));
+  if (r.change) console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} décrite (version ${r.version}, aperçu ${r.apercu})`);
+  retour(id, r, 'description', 'gerer', `photo-${nom}`);
 }
 
 /**
