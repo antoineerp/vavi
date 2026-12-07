@@ -10,7 +10,7 @@ import { fournirUnePhoto } from './contenu/gestes';
 import { lesLignesDuTexteClique } from './donnees/gestes';
 import type { LigneDuTexte } from '@/lib/donnees/les-donnees';
 import { laPhrasePourClaude, type Endroit } from '@/lib/contenus/la-phrase-pour-claude';
-import { BoutonPhoto, ChampPhoto } from '@/app/_partage/le-champ-photo';
+import { ChampPhoto } from '@/app/_partage/le-champ-photo';
 
 export interface TextesDeLEditeur {
   readonly textes: string; readonly textesExplication: string; readonly textesActif: string; readonly textesChoisir: string; readonly textesPasIci: string;
@@ -30,10 +30,10 @@ type Choix = { readonly situation: string; readonly passages: string[] };
 
 /** Une photo cliquée dans l'aperçu : la sienne à la place, sur place (`fournirUnePhoto`), ou une autre de la banque plus bas. */
 const PHOTO = {
-  fr: { titre: 'Remplacer cette photo', fichier: 'Votre photo (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)', alt: 'Ce que montre la photo', mettre: 'Mettre ma photo',
+  fr: { titre: 'Remplacer cette photo', fichier: 'Votre photo (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)',
     banque: 'Ou choisir une autre photo de la banque', pasIci: 'Cette image ne se remplace pas ici (elle est écrite dans la page) : montrez-la à Claude.',
     donnee: 'Ce texte vient de vos données :', modifierLigne: (champ: string, table: string) => `Modifier « ${champ} » dans ${table}` },
-  en: { titre: 'Replace this photo', fichier: 'Your photo (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)', alt: 'What the photo shows', mettre: 'Use my photo',
+  en: { titre: 'Replace this photo', fichier: 'Your photo (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)',
     banque: 'Or pick another bank photo', pasIci: 'This image cannot be replaced here (it is written in the page): show it to Claude.',
     donnee: 'This text comes from your data:', modifierLigne: (champ: string, table: string) => `Edit “${champ}” in ${table}` },
 } as const;
@@ -155,11 +155,8 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
         <form action={fournirUnePhoto.bind(null, id, photo.nom)} style={{ marginTop: '0.75rem' }}>
           <strong>{mp.titre}</strong>
           <label htmlFor="photo-cliquee" className="attenue" style={{ display: 'block', fontSize: '0.85rem' }}>{mp.fichier}</label>
-          <ChampPhoto id="photo-cliquee" langue={langue} required />
-          <label htmlFor="alt-cliquee" className="attenue" style={{ display: 'block', fontSize: '0.85rem' }}>{mp.alt}</label>
-          <input id="alt-cliquee" name="alt" maxLength={300} defaultValue={photo.alt} style={{ width: '100%' }} />
+          <ChampPhoto id="photo-cliquee" langue={langue} required auChoix />
           <div className="ligne">
-            <BoutonPhoto langue={langue}>{mp.mettre}</BoutonPhoto>
             <a className="bouton discret" href={`#photo-${photo.nom}`}>{mp.banque}</a>
             <button type="button" className="discret" onClick={() => setPhoto(null)}>{t.annuler}</button>
           </div>

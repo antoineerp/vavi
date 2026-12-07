@@ -48,9 +48,15 @@ async function redessiner(f: File): Promise<{ fichier: File; largeur: number; ha
   return { fichier: new File([blob], nom, { type: p.type }), largeur: p.largeur, hauteur: p.hauteur };
 }
 
-export function ChampPhoto({ id, langue, required = false, label }: { id: string; langue: 'fr' | 'en'; required?: boolean; label?: string }) {
+/**
+ * `auChoix` : la photo part dès qu'elle est choisie (et préparée), sans bouton à cliquer ; la description se change ensuite
+ * (Antoine, 07/12 : « supprimer le bouton Mettre ma photo »). Ce qu'il remplace : `BoutonPhoto` sous le champ.
+ */
+export function ChampPhoto({ id, langue, required = false, label, auChoix = false }: { id: string; langue: 'fr' | 'en'; required?: boolean; label?: string; auChoix?: boolean }) {
   const m = MOTS[langue];
   const [dit, setDit] = useState<{ texte: string; alerte: boolean } | null>(null);
+  const { pending } = useFormStatus();
+  const envoyer = (champ: HTMLInputElement) => { if (auChoix && champ.files?.length) champ.form?.requestSubmit(); };
   return (
     <>
       <input id={id} name="photo" type="file" accept="image/*" required={required} aria-label={label}
@@ -63,7 +69,7 @@ export function ChampPhoto({ id, langue, required = false, label }: { id: string
           champ.setCustomValidity(m.preparation);
           const r = await redessiner(f);
           champ.setCustomValidity('');
-          if (r === null) return;
+          if (r === null) { envoyer(champ); return; }
           if (r === 'illisible' || r === 'trop_lourde') {
             champ.value = '';
             setDit({ texte: r === 'illisible' ? m.illisible : m.tropLourde, alerte: true });
@@ -73,8 +79,10 @@ export function ChampPhoto({ id, langue, required = false, label }: { id: string
           t.items.add(r.fichier);
           champ.files = t.files;
           setDit({ texte: m.preparee(poids(f.size), poids(r.fichier.size), r.largeur, r.hauteur), alerte: false });
+          envoyer(champ);
         }} />
-      {dit && <p role={dit.alerte ? 'alert' : 'status'} className={dit.alerte ? undefined : 'attenue'} style={{ fontSize: '0.85rem', margin: '0.25rem 0' }}>{dit.texte}</p>}
+      {auChoix && pending && <p role="status" aria-busy="true" style={{ fontSize: '0.85rem', margin: '0.25rem 0', fontWeight: 600 }}>{m.envoi}</p>}
+      {dit && !(auChoix && pending) && <p role={dit.alerte ? 'alert' : 'status'} className={dit.alerte ? undefined : 'attenue'} style={{ fontSize: '0.85rem', margin: '0.25rem 0' }}>{dit.texte}</p>}
     </>
   );
 }

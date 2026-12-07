@@ -127,3 +127,17 @@ export function avecLaPhotoFournie(avant: string | undefined, nom: string, fourn
   return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: { ...sans, fournie: { ...fournie, alt } } }, null, 2)}\n` };
 }
 
+
+/**
+ * `src/images.json` où la description de la photo que la personne a fournie devient `alt` : elle se change après l'envoi,
+ * la photo partant dès qu'elle est choisie (Antoine, 07/12). Une photo de la banque garde la description de Claude.
+ */
+export function avecLaDescriptionFournie(avant: string | undefined, nom: string, alt: string): Resultat {
+  const posees = lireLesImages(avant);
+  const p = posees[nom];
+  if (!p) return { ok: false, detail: `la photo ${nom} n’est pas dans l’app` };
+  if (!p.fournie) return { ok: false, detail: 'seule une photo que vous avez envoyée se décrit ici' };
+  const texte = alt.trim().slice(0, 300);
+  if (!texte) return { ok: false, detail: 'la photo a besoin d’une description' };
+  return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: { ...p, fournie: { ...p.fournie, alt: texte } } }, null, 2)}\n` };
+}
