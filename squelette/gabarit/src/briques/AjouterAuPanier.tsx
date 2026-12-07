@@ -4,6 +4,9 @@
  * de l'ajouter. Le prix n'est pas donné ici : la plateforme le lit en base au panier et au paiement, et refuse une
  * variante qui n'est pas proposée.
  *
+ * `photo` : l'image de l'article, montrée au panier à côté de sa ligne (INCIDENT 07/12, une boutique reprise : « le panier
+ * est fade », une ligne de texte seule).
+ *
  * Ce qu'il remplace : un article décliné s'ajoutait sans variante ; la plateforme refusait ensuite de le faire payer.
  */
 import { useState } from 'react';
@@ -14,12 +17,15 @@ import { useLecture, type NomDeTable } from '../lib/donnees';
 import { langueCourante } from '../lib/langue';
 import { libellesPour } from '../lib/libelles';
 import { Button } from '../ui/button';
+import type { NomDImage } from '../images';
 
 export interface AjouterAuPanierProps {
   readonly table: string;
   readonly id: string;
   readonly quantite?: number;
   readonly className?: string;
+  /** Le nom d'une image de l'app (celui de `<Photo nom>`) : le panier la montre à côté de l'article. */
+  readonly photo?: NomDImage;
 }
 
 /** Les variantes d'un article, comme la plateforme les lit : une liste JSON, ou un texte séparé par des virgules. PUR. */
@@ -43,7 +49,7 @@ function AvecSesVariantes({ champ, ...p }: AjouterAuPanierProps & { readonly cha
   return <Ajout {...p} variantes={lesVariantes(ligne?.[champ])} libelle={libelle} pret={lecture.forme !== 'attente'} />;
 }
 
-function Ajout({ table, id, quantite = 1, className, variantes, libelle = '', pret = true }: AjouterAuPanierProps & {
+function Ajout({ table, id, quantite = 1, className, photo, variantes, libelle = '', pret = true }: AjouterAuPanierProps & {
   readonly variantes: readonly string[]; readonly libelle?: string; readonly pret?: boolean;
 }) {
   const L = libellesPour(langueCourante());
@@ -51,7 +57,7 @@ function Ajout({ table, id, quantite = 1, className, variantes, libelle = '', pr
   const [dit, dire] = useState<'ajoute' | 'choisir' | null>(null);
   const ajouter = () => {
     if (variantes.length > 0 && !choisie) { dire('choisir'); return; }
-    panier.ajouter(table, id, quantite, choisie ?? undefined);
+    panier.ajouter(table, id, quantite, choisie ?? undefined, photo);
     dire('ajoute');
   };
   return (

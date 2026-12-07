@@ -9,8 +9,12 @@ import { pageCourante } from './mesure';
 import { cleDeLApp } from './env';
 import type { Resultat } from './resultat';
 
-/** `option` : la variante choisie, quand l'article se décline (`vente.options`) ; deux variantes font deux lignes. */
-export interface LigneDuPanier { readonly table: string; readonly id: string; readonly quantite: number; readonly option?: string }
+/**
+ * `option` : la variante choisie, quand l'article se décline (`vente.options`) ; deux variantes font deux lignes.
+ * `photo` : le nom d'une image de l'app (`src/images.json`) que la page qui vend donne à l'article ; le panier la montre à
+ * côté de sa ligne. Rien que de l'affichage : le libellé et le prix restent lus en base.
+ */
+export interface LigneDuPanier { readonly table: string; readonly id: string; readonly quantite: number; readonly option?: string; readonly photo?: string }
 
 const CLE = cleDeLApp('panier');
 const QUANTITE_MAX = 99;
@@ -21,7 +25,8 @@ function lire(): readonly LigneDuPanier[] {
   try {
     const brut = JSON.parse(localStorage.getItem(CLE) ?? '[]') as unknown;
     return Array.isArray(brut) ? brut.filter((l): l is LigneDuPanier => typeof l?.table === 'string' && typeof l?.id === 'string'
-      && Number.isInteger(l?.quantite) && l.quantite > 0 && (l.option === undefined || typeof l.option === 'string')) : [];
+      && Number.isInteger(l?.quantite) && l.quantite > 0 && (l.option === undefined || typeof l.option === 'string')
+      && (l.photo === undefined || typeof l.photo === 'string')) : [];
   } catch { return []; }
 }
 
@@ -34,9 +39,9 @@ function poser(suivantes: readonly LigneDuPanier[]): void {
 const meme = (l: LigneDuPanier, table: string, id: string, option?: string): boolean => l.table === table && l.id === id && l.option === option;
 
 export const panier = {
-  ajouter(table: string, id: string, quantite = 1, option?: string): void {
-    poser(lignes.some((l) => meme(l, table, id, option)) ? lignes.map((l) => (meme(l, table, id, option) ? { ...l, quantite: l.quantite + quantite } : l))
-      : [...lignes, { table, id, quantite, ...(option ? { option } : {}) }]);
+  ajouter(table: string, id: string, quantite = 1, option?: string, photo?: string): void {
+    poser(lignes.some((l) => meme(l, table, id, option)) ? lignes.map((l) => (meme(l, table, id, option) ? { ...l, quantite: l.quantite + quantite, ...(photo ? { photo } : {}) } : l))
+      : [...lignes, { table, id, quantite, ...(option ? { option } : {}), ...(photo ? { photo } : {}) }]);
   },
   changer(table: string, id: string, quantite: number, option?: string): void { poser(lignes.map((l) => (meme(l, table, id, option) ? { ...l, quantite } : l))); },
   retirer(table: string, id: string, option?: string): void { poser(lignes.filter((l) => !meme(l, table, id, option))); },

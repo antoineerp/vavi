@@ -2,8 +2,15 @@
  * La page du panier, servie par le cadre d'une app qui vend : chaque ligne au prix que la plateforme lit en base, la
  * livraison selon le pays choisi, le total qui sera payé, les coordonnées de qui achète (avec ou sans compte), puis le
  * paiement, ouvert par la plateforme. Au retour d'un paiement accepté, le panier se vide et le dit.
+ *
+ * Son allure (INCIDENT 07/12, une boutique reprise : « c'est fade », tout au même poids, blanc sur blanc) : les étapes de
+ * la commande en tête, chaque article en carte avec sa photo (`photo` donnée par `<AjouterAuPanier>`), la quantité en − / +
+ * et une corbeille, le formulaire en carte, le récapitulatif qui flotte (ombre teintée), le total en grand dans l'accent,
+ * le bouton de paiement sous le total, puis ce qui rassure : le paiement sécurisé et les `promesses` de l'app, mot pour mot.
+ * Ce qu'il remplace : une ligne de texte par article, un champ de quantité, « Retirer » souligné, le bouton sous le formulaire.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Check, ChevronRight, Lock, Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP } from '../../lib/app';
 import { langueCourante } from '../../lib/langue';
@@ -14,6 +21,8 @@ import type { Resultat } from '../../lib/resultat';
 import { Patience } from '../etats';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
+import { Photo } from '../Photo';
+import { IMAGES, type NomDImage } from '../../images';
 
 export const offerte = APP.fonctions.panier;
 
@@ -81,98 +90,140 @@ export default function Panier() {
     window.location.assign(r.donnee.url);
   };
 
+  const photoDe = (table: string, id: string, option?: string): NomDImage | null => {
+    const nom = lignes.find((x) => x.table === table && x.id === id && x.option === option)?.photo;
+    return nom && Object.hasOwn(IMAGES, nom) ? (nom as NomDImage) : null;
+  };
+  const champ = (libelle: string, champ: ReactNode) => (
+    <label className="block space-y-1.5"><span className="text-sm font-medium text-sur-fond-attenue">{libelle}</span>{champ}</label>
+  );
+  const pret = chiffre?.forme === 'donnee' && cgv && !(!retrait && chiffre.donnee.livraison.impossible);
+
   return (
-    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-12 lg:grid-cols-[1fr_22rem]">
-      <section className="space-y-6">
-        <h1 className="font-titre text-3xl">{L.panier}</h1>
-        {retire ? <p role="status" className="text-sm text-sur-fond-attenue">{L.articleRetire}</p> : null}
-        {chiffre === null ? <Patience quoi={L.panier} /> : chiffre.forme === 'refus' ? <p role="alert">{chiffre.raison} {chiffre.geste}</p> : (
-          <ul className="divide-y divide-bordure border-y border-bordure">
-            {chiffre.donnee.lignes.map((l) => (
-              <li key={`${l.table}/${l.id}/${l.option ?? ''}`} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                <span className="font-medium">{l.libelle}</span>
-                <span className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <span>{L.quantite}</span>
-                    <Input type="number" min={1} max={99} value={l.quantite} className="h-10 w-20"
-                      onChange={(e) => panier.changer(l.table, l.id, Math.max(1, Number(e.target.value) || 1), l.option)} />
-                  </label>
-                  <span className="tabular-nums">{enDevise(l.centimes * l.quantite, chiffre.donnee.devise, langue)}</span>
-                  <button type="button" onClick={() => panier.retirer(l.table, l.id, l.option)} className="text-sm underline underline-offset-4">{L.retirer}</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={(e) => void envoyer(e)} className="space-y-4">
-          <h2 className="font-titre text-xl">{L.vosCoordonnees}</h2>
-          <label className="block space-y-1 text-sm"><span>{L.nomComplet}</span><Input name="nom" required minLength={2} maxLength={120} autoComplete="name" /></label>
-          <label className="block space-y-1 text-sm"><span>{L.courriel}</span><Input name="courriel" type="email" required defaultValue={compte?.email ?? ''} autoComplete="email" /></label>
-          <label className="block space-y-1 text-sm"><span>{L.telephone} ({L.facultatif})</span><Input name="telephone" type="tel" maxLength={30} autoComplete="tel" /></label>
-          <details className="text-sm">
-            <summary className="cursor-pointer">{L.pourUneEntreprise} ({L.facultatif})</summary>
-            <div className="mt-3 space-y-3">
-              <label className="block space-y-1"><span>{L.raisonSociale}</span><Input name="societe" maxLength={200} autoComplete="organization" /></label>
-              <label className="block space-y-1"><span>{L.siren}</span><Input name="siren" inputMode="numeric" maxLength={20} /></label>
-              <label className="block space-y-1"><span>{L.tvaIntracom}</span><Input name="tva" maxLength={20} /></label>
+    <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+      <ol aria-label={L.etapesDeLaCommande} className="mb-8 flex flex-wrap items-center gap-1.5 text-xs font-medium sm:gap-2 sm:text-sm">
+        {[L.panier, L.etapeCoordonnees, L.etapePaiement].map((e, i) => (
+          <li key={e} className="flex items-center gap-2" aria-current={i === 0 ? 'step' : undefined}>
+            {i > 0 ? <ChevronRight aria-hidden className="size-4 text-sur-fond-attenue" strokeWidth={1.5} /> : null}
+            <span className={`inline-flex items-center gap-1.5 rounded-bouton px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5 ${i === 0 ? 'bg-primary text-primary-foreground' : 'border border-bordure text-sur-fond-attenue'}`}>
+              <span className="tabular-nums">{i + 1}</span>{e}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="grid items-start gap-10 lg:grid-cols-[1fr_24rem]">
+        <section className="space-y-10">
+          <h1 className="titre-section">{L.panier}</h1>
+          {retire ? <p role="status" className="text-sm text-sur-fond-attenue">{L.articleRetire}</p> : null}
+          {chiffre === null ? <Patience quoi={L.panier} /> : chiffre.forme === 'refus' ? <p role="alert">{chiffre.raison} {chiffre.geste}</p> : (
+            <ul className="space-y-4">
+              {chiffre.donnee.lignes.map((l) => {
+                const photo = photoDe(l.table, l.id, l.option);
+                return (
+                  <li key={`${l.table}/${l.id}/${l.option ?? ''}`} className="flex gap-4 rounded-lg border border-bordure bg-surface p-4 sm:gap-6">
+                    {photo ? <span className="relative size-20 shrink-0 overflow-hidden rounded-md bg-muted sm:size-28"><Photo nom={photo} tailles="112px" className="absolute inset-0 size-full object-cover" /></span> : null}
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                      <div className="flex items-start justify-between gap-4">
+                        <span className="font-semibold leading-snug">{l.libelle}</span>
+                        <button type="button" onClick={() => panier.retirer(l.table, l.id, l.option)} aria-label={`${L.retirer} : ${l.libelle}`}
+                          className="-m-2 shrink-0 rounded-md p-2 text-sur-fond-attenue transition-colors hover:bg-muted hover:text-destructive">
+                          <Trash2 aria-hidden className="size-5" strokeWidth={1.5} />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span role="group" aria-label={L.quantite} className="inline-flex items-center rounded-bouton border border-bordure">
+                          <button type="button" aria-label={L.unDeMoins} disabled={l.quantite <= 1} onClick={() => panier.changer(l.table, l.id, l.quantite - 1, l.option)}
+                            className="inline-flex size-10 items-center justify-center rounded-bouton transition-colors hover:bg-muted disabled:opacity-40"><Minus aria-hidden className="size-4" strokeWidth={1.75} /></button>
+                          <span className="min-w-8 text-center font-semibold tabular-nums" aria-live="polite">{l.quantite}</span>
+                          <button type="button" aria-label={L.unDePlus} disabled={l.quantite >= 99} onClick={() => panier.changer(l.table, l.id, l.quantite + 1, l.option)}
+                            className="inline-flex size-10 items-center justify-center rounded-bouton transition-colors hover:bg-muted disabled:opacity-40"><Plus aria-hidden className="size-4" strokeWidth={1.75} /></button>
+                        </span>
+                        <span className="text-lg font-semibold tabular-nums">{enDevise(l.centimes * l.quantite, chiffre.donnee.devise, langue)}</span>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form id="vavi-commande" onSubmit={(e) => void envoyer(e)} className="space-y-5 rounded-lg border border-bordure bg-surface p-5 sm:p-8">
+            <h2 className="titre-bloc">{L.vosCoordonnees}</h2>
+            {champ(L.nomComplet, <Input name="nom" required minLength={2} maxLength={120} autoComplete="name" />)}
+            <div className="grid gap-5 sm:grid-cols-2">
+              {champ(L.courriel, <Input name="courriel" type="email" required defaultValue={compte?.email ?? ''} autoComplete="email" />)}
+              {champ(`${L.telephone} (${L.facultatif})`, <Input name="telephone" type="tel" maxLength={30} autoComplete="tel" />)}
             </div>
-          </details>
-          {chiffre?.forme === 'donnee' && chiffre.donnee.livraison.adresse ? (
-            <fieldset className="space-y-4">
-              {chiffre.donnee.livraison.retrait ? (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={retrait} onChange={(e) => setRetrait(e.target.checked)} />
-                  <span>{L.retraitSurPlace} — {chiffre.donnee.livraison.retrait}</span>
-                </label>
-              ) : null}
-              {retrait ? null : (
-                <>
-                  <legend className="font-medium">{L.adresseDeLivraison}</legend>
-                  <label className="block space-y-1 text-sm"><span>{L.adresse}</span><Input name="line1" required maxLength={200} autoComplete="address-line1" /></label>
-                  <label className="block space-y-1 text-sm"><span>{L.adresseLigne2} ({L.facultatif})</span><Input name="line2" maxLength={200} autoComplete="address-line2" /></label>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-1 text-sm"><span>{L.codePostal}</span><Input name="postal_code" required maxLength={20} autoComplete="postal-code" /></label>
-                    <label className="block space-y-1 text-sm"><span>{L.ville}</span><Input name="city" required maxLength={120} autoComplete="address-level2" /></label>
-                  </div>
-                  <label className="block space-y-1 text-sm">
-                    <span>{L.pays}</span>
-                    <select value={pays} onChange={(e) => setPays(e.target.value)} className="h-12 w-full rounded-xl border border-input bg-card px-4">
-                      {chiffre.donnee.livraison.pays.map((p) => <option key={p} value={p}>{nomDuPays(p, langue)}</option>)}
-                    </select>
-                  </label>
-                </>
-              )}
-            </fieldset>
-          ) : null}
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" required checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-1" />
-            <span>{L.accepterLesCgv} <Link to="/conditions-de-vente" className="underline underline-offset-4">{L.lesCgv}</Link></span>
-          </label>
-          {envoi.refus ? <p role="alert" className="text-sm">{envoi.refus}</p> : null}
-          <Button type="submit" disabled={envoi.enCours || chiffre?.forme !== 'donnee' || !cgv || Boolean(!retrait && chiffre.donnee.livraison.impossible)}>{L.allerAuPaiement}</Button>
-          <p className="text-sm text-sur-fond-attenue">{L.paiementSecurise}</p>
-        </form>
-      </section>
-      {chiffre?.forme === 'donnee' ? (
-        <aside aria-label={L.recapitulatif} className="h-fit space-y-3 rounded-lg border border-bordure bg-surface p-5">
-          <h2 className="font-titre text-xl">{L.recapitulatif}</h2>
-          <dl className="space-y-2">
-            {chiffre.donnee.recapitulatif.map((r) => (
-              <div key={r.libelle} className={`flex justify-between gap-4 ${r.total ? 'border-t border-bordure pt-2 font-semibold' : 'text-sm'}`}>
-                <dt>{r.libelle}</dt>
-                <dd className="tabular-nums">{r.texte ?? (typeof r.centimes === 'number' ? enDevise(r.centimes, chiffre.donnee.devise, langue) : '—')}</dd>
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">{L.pourUneEntreprise} ({L.facultatif})</summary>
+              <div className="mt-4 space-y-4">
+                {champ(L.raisonSociale, <Input name="societe" maxLength={200} autoComplete="organization" />)}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {champ(L.siren, <Input name="siren" inputMode="numeric" maxLength={20} />)}
+                  {champ(L.tvaIntracom, <Input name="tva" maxLength={20} />)}
+                </div>
               </div>
-            ))}
-          </dl>
-          {APP.vente?.remise ? (
-            <form className="flex gap-2 border-t border-bordure pt-3"
-              onSubmit={(e) => { e.preventDefault(); setCode(String(new FormData(e.currentTarget).get('code') ?? '').trim()); }}>
-              <Input name="code" aria-label={L.codePromo} placeholder={L.codePromo} defaultValue={code} maxLength={60} className="h-10" />
-              <Button type="submit" variant="outline" className="h-10">{L.appliquer}</Button>
-            </form>
-          ) : null}
-        </aside>
-      ) : null}
+            </details>
+            {chiffre?.forme === 'donnee' && chiffre.donnee.livraison.adresse ? (
+              <div className="border-t border-bordure pt-5"><fieldset className="space-y-5">
+                {chiffre.donnee.livraison.retrait ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={retrait} onChange={(e) => setRetrait(e.target.checked)} className="size-4 accent-primary" />
+                    <span>{L.retraitSurPlace} — {chiffre.donnee.livraison.retrait}</span>
+                  </label>
+                ) : null}
+                {retrait ? null : (
+                  <>
+                    <legend className="titre-bloc">{L.adresseDeLivraison}</legend>
+                    {champ(L.adresse, <Input name="line1" required maxLength={200} autoComplete="address-line1" />)}
+                    {champ(`${L.adresseLigne2} (${L.facultatif})`, <Input name="line2" maxLength={200} autoComplete="address-line2" />)}
+                    <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
+                      {champ(L.codePostal, <Input name="postal_code" required maxLength={20} autoComplete="postal-code" />)}
+                      {champ(L.ville, <Input name="city" required maxLength={120} autoComplete="address-level2" />)}
+                    </div>
+                    {champ(L.pays, (
+                      <select value={pays} onChange={(e) => setPays(e.target.value)} className="h-11 w-full rounded-md border border-input bg-surface px-3">
+                        {chiffre.donnee.livraison.pays.map((p) => <option key={p} value={p}>{nomDuPays(p, langue)}</option>)}
+                      </select>
+                    ))}
+                  </>
+                )}
+              </fieldset></div>
+            ) : null}
+            <label className="flex items-start gap-3 border-t border-bordure pt-5 text-sm">
+              <input type="checkbox" required checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+              <span>{L.accepterLesCgv} <Link to="/conditions-de-vente" className="underline underline-offset-4">{L.lesCgv}</Link></span>
+            </label>
+          </form>
+        </section>
+        {chiffre?.forme === 'donnee' ? (
+          <aside aria-label={L.recapitulatif} className="space-y-5 rounded-lg border border-bordure bg-surface p-6 ombre-teintee lg:sticky lg:top-24">
+            <h2 className="titre-bloc">{L.recapitulatif}</h2>
+            <dl className="space-y-3">
+              {chiffre.donnee.recapitulatif.map((r) => (
+                <div key={r.libelle} className={`flex items-baseline justify-between gap-4 ${r.total ? 'border-t border-bordure pt-4' : 'text-sm'}`}>
+                  <dt className={r.total ? 'font-semibold' : 'text-sur-fond-attenue'}>{r.libelle}</dt>
+                  <dd className={`tabular-nums ${r.total ? 'font-titre text-3xl text-accent-texte' : 'font-medium'}`}>{r.texte ?? (typeof r.centimes === 'number' ? enDevise(r.centimes, chiffre.donnee.devise, langue) : '—')}</dd>
+                </div>
+              ))}
+            </dl>
+            {APP.vente?.remise ? (
+              <form className="flex gap-2"
+                onSubmit={(e) => { e.preventDefault(); setCode(String(new FormData(e.currentTarget).get('code') ?? '').trim()); }}>
+                <Input name="code" aria-label={L.codePromo} placeholder={L.codePromo} defaultValue={code} maxLength={60} className="h-10" />
+                <Button type="submit" variant="outline" className="h-10">{L.appliquer}</Button>
+              </form>
+            ) : null}
+            {envoi.refus ? <p role="alert" className="text-sm">{envoi.refus}</p> : null}
+            <Button type="submit" form="vavi-commande" size="lg" className="h-12 w-full text-base" disabled={envoi.enCours || !pret}>
+              <Lock aria-hidden className="size-4" strokeWidth={1.75} />{L.allerAuPaiement}
+            </Button>
+            <ul className="space-y-2 border-t border-bordure pt-4 text-sm text-sur-fond-attenue">
+              <li className="flex gap-2"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-texte" strokeWidth={1.5} />{L.paiementSecurise}</li>
+              {(APP.promesses ?? []).map((p) => <li key={p.texte} className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-texte" strokeWidth={1.75} />{p.texte}</li>)}
+            </ul>
+          </aside>
+        ) : null}
+      </div>
     </div>
   );
 }
