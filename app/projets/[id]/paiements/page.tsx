@@ -31,6 +31,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           : <><p>{stripe?.lu ? t.stripeEnCours(stripe.valeur.aFournir) : t.stripeIllisible}</p><a className="bouton" href={`/projets/${id}/stripe`}>{t.stripeContinuer}</a></>}
         <p className="attenue">{t.stripeCeQueStripeDemande}</p>
       </div>
+      {relie?.lu && relie.valeur ? (
+        <div className="carte">
+          <h2>{t.moyensDePaiement}</h2>
+          <p>{t.moyensDePaiementExplication}</p>
+          <a className="bouton" href="https://dashboard.stripe.com/settings/payment_methods" target="_blank" rel="noreferrer">{t.moyensDePaiementBouton}</a>
+        </div>
+      ) : null}
     </main>
   );
 }

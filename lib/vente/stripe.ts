@@ -2,7 +2,11 @@
 /**
  * STRIPE, SUR LE COMPTE DU PROPRIÉTAIRE DE L'APP — par la clé de vavi et l'en-tête `Stripe-Account` du compte que vavi
  * lui a relié (Stripe Connect, paiement direct : l'argent va chez lui). Deux gestes, sans SDK :
- *   · `ouvrirUneSessionStripe` — une session Checkout hébergée, aux articles que la plateforme a chiffrés en base ;
+ *   · `ouvrirUneSessionStripe` — une session Checkout aux articles que la plateforme a chiffrés en base : INTÉGRÉE à la page
+ *     du panier de la boutique (`ui_mode: embedded_page`, montée par Stripe.js dans le site ; Antoine, 07/12) quand la
+ *     clé publique de vavi est posée, sinon la page hébergée par Stripe (la redirection d'avant). Les moyens de paiement
+ *     ne sont jamais nommés ici : Stripe montre ceux que le marchand a activés dans SON tableau de bord (carte, Klarna,
+ *     Apple Pay…), selon le montant, la devise et le pays de l'acheteur ;
  *   · `verifierLaSignature` — le webhook n'est cru que signé : HMAC-SHA256 sur les OCTETS REÇUS, horodatage borné
  *     (le rejeu), toutes les signatures `v1` essayées (la rotation du secret), comparaison à temps constant.
  * Le SDK Stripe exigerait une instance par clé ; un HMAC suffit, et se lit en vingt lignes.
@@ -49,12 +53,25 @@ export interface SessionAOuvrir {
   readonly courriel: string | null;
   readonly metadonnees: Readonly<Record<string, string>>;
   readonly retourOk: string; readonly retourAnnule: string;
+  /** Intégrée au site : la session rend un secret que Stripe.js monte dans la page du panier, puis revient à `retourOk`. */
+  readonly integree?: boolean;
 }
 
-/** Ouvre une session Checkout : rend son adresse et son identifiant, ou pourquoi Stripe a refusé. */
-export async function ouvrirUneSessionStripe(appel: AppelStripe, cle: string, compte: string, s: SessionAOuvrir):
-  Promise<{ readonly ouverte: true; readonly url: string; readonly id: string } | { readonly ouverte: false; readonly pourquoi: string }> {
-  const corps = new URLSearchParams({ mode: 'payment', success_url: s.retourOk, cancel_url: s.retourAnnule });
+/**
+ * La version de l'API Stripe de la page intégrée, la même que le Stripe.js chargé par le gabarit
+ * (`https://js.stripe.com/dahlia/stripe.js`) : `embedded_page` et `createEmbeddedCheckoutPage` y sont nommés ainsi.
+ */
+export const VERSION_STRIPE_INTEGREE = '2026-03-25.dahlia';
+
+export type SessionOuverte =
+  | { readonly ouverte: true; readonly id: string; readonly url: string }
+  | { readonly ouverte: true; readonly id: string; readonly secret: string }
+  | { readonly ouverte: false; readonly pourquoi: string };
+
+/** Ouvre une session Checkout : son identifiant et son adresse (hébergée) ou son secret (intégrée), ou pourquoi Stripe a refusé. */
+export async function ouvrirUneSessionStripe(appel: AppelStripe, cle: string, compte: string, s: SessionAOuvrir): Promise<SessionOuverte> {
+  const corps = s.integree ? new URLSearchParams({ mode: 'payment', ui_mode: 'embedded_page', return_url: s.retourOk })
+    : new URLSearchParams({ mode: 'payment', success_url: s.retourOk, cancel_url: s.retourAnnule });
   if (s.courriel) corps.set('customer_email', s.courriel);
   s.articles.forEach((a, i) => {
     corps.set(`line_items[${i}][price_data][currency]`, s.devise.toLowerCase());
@@ -67,9 +84,12 @@ export async function ouvrirUneSessionStripe(appel: AppelStripe, cle: string, co
     corps.set(`payment_intent_data[metadata][${k}]`, v.slice(0, 500));
   }
   const r = await appel('https://api.stripe.com/v1/checkout/sessions', {
-    method: 'POST', headers: { authorization: `Bearer ${cle}`, 'stripe-account': compte, 'content-type': 'application/x-www-form-urlencoded' }, body: corps.toString(),
+    method: 'POST', body: corps.toString(), headers: { authorization: `Bearer ${cle}`, 'stripe-account': compte, 'content-type': 'application/x-www-form-urlencoded',
+      ...(s.integree ? { 'stripe-version': VERSION_STRIPE_INTEGREE } : {}) },
   });
-  const d = (await r.json().catch(() => ({}))) as { url?: unknown; id?: unknown; error?: { message?: unknown } };
-  if (!r.ok || typeof d.url !== 'string' || typeof d.id !== 'string') return { ouverte: false, pourquoi: String(d.error?.message ?? 'Stripe n’a rendu aucune session') };
-  return { ouverte: true, url: d.url, id: d.id };
+  const d = (await r.json().catch(() => ({}))) as { url?: unknown; id?: unknown; client_secret?: unknown; error?: { message?: unknown } };
+  const pourquoi = String(d.error?.message ?? 'Stripe n’a rendu aucune session');
+  if (!r.ok || typeof d.id !== 'string') return { ouverte: false, pourquoi };
+  if (s.integree) return typeof d.client_secret === 'string' ? { ouverte: true, id: d.id, secret: d.client_secret } : { ouverte: false, pourquoi };
+  return typeof d.url === 'string' ? { ouverte: true, id: d.id, url: d.url } : { ouverte: false, pourquoi };
 }

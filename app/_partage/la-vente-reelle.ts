@@ -9,7 +9,7 @@ import { ouvrirUnSecret } from '@/lib/mcp/les-jetons';
 import { clientDeService } from '@/lib/supabase/service';
 import { leProjetServi } from '@/lib/projets/les-projets';
 import { comptesSurSupabase } from '@/lib/stripe-connect/sur-supabase';
-import { CLE_DE_VAVI, SECRET_DU_WEBHOOK_DE_VAVI } from '@/lib/stripe-connect/le-compte';
+import { CLE_DE_VAVI, CLE_PUBLIQUE_DE_VAVI, SECRET_DU_WEBHOOK_DE_VAVI } from '@/lib/stripe-connect/le-compte';
 import type { DependancesDeLaVente } from '@/lib/vente/la-vente';
 import type { DependancesDesCommandes, LaPersonne } from '@/lib/vente/les-commandes';
 import { agirPourUnCompte } from '@/lib/relais/agir-pour-un-compte';
@@ -30,6 +30,7 @@ export function laVenteReelle(): DependancesDeLaVente {
     },
     secretDuWebhook: process.env[SECRET_DU_WEBHOOK_DE_VAVI]?.trim() || null,
     stripe: (url, init) => fetch(url, init),
+    clePublique: process.env[CLE_PUBLIQUE_DE_VAVI]?.trim() || null,
     journal: (ligne) => { console.error(ligne); },
     avantDePayer: (id, schema, proprietaire, lignes) => avantDePayer(base, id, ouvrirUnSecret, proprietaire, schema, lignes),
   };

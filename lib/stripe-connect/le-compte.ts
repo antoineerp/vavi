@@ -16,6 +16,8 @@ import type { AppelStripe } from '@/lib/vente/stripe';
 
 export const CLE_DE_VAVI = 'VAVI_STRIPE_SECRET_KEY';
 export const SECRET_DU_WEBHOOK_DE_VAVI = 'VAVI_STRIPE_WEBHOOK_SECRET';
+/** La clé publique du même compte (`pk_…`) : la page de paiement intégrée au site des boutiques (07/12). Absente : la page hébergée. */
+export const CLE_PUBLIQUE_DE_VAVI = 'VAVI_STRIPE_PUBLISHABLE_KEY';
 const API = 'https://api.stripe.com/v1';
 const COMPTE = /^acct_[A-Za-z0-9]{6,64}$/;
 

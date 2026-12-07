@@ -80,9 +80,15 @@ export interface Acheteur {
   readonly adresse?: { readonly line1: string; readonly line2?: string; readonly postal_code: string; readonly city: string; readonly country: string };
 }
 
-/** Ouvre le paiement : la plateforme crée la commande au prix de la base et rend l'adresse de la page de paiement ; `page` relie le paiement à la visite. */
-export const payer = (l: readonly LigneDuPanier[], acheteur: Acheteur, retour: string, code: string): Promise<Resultat<{ readonly url: string }>> =>
-  appelerLaPlateforme<{ readonly url: string }>('pay/<projet>/checkout', { lignes: l, acheteur, successUrl: retour, cancelUrl: retour, page: pageCourante(), ...(code ? { code } : {}) });
+/**
+ * Le paiement ouvert par la plateforme : INTÉGRÉ au panier (`secret`, `cle`, `compte` : ce que Stripe.js monte dans la page,
+ * `paiement-integre.ts`), ou l'adresse de la page hébergée par Stripe quand vavi n'a pas de clé publique.
+ */
+export type PaiementOuvert = { readonly url: string } | { readonly secret: string; readonly cle: string; readonly compte: string };
+
+/** Ouvre le paiement : la plateforme crée la commande au prix de la base ; `page` relie le paiement à la visite. */
+export const payer = (l: readonly LigneDuPanier[], acheteur: Acheteur, retour: string, code: string): Promise<Resultat<PaiementOuvert>> =>
+  appelerLaPlateforme<PaiementOuvert>('pay/<projet>/checkout', { lignes: l, acheteur, successUrl: retour, cancelUrl: retour, integree: true, page: pageCourante(), ...(code ? { code } : {}) });
 
 /** Un montant en centimes, dans la devise et la langue de l'app. */
 export function enDevise(centimes: number, devise: string, langue: string): string {
