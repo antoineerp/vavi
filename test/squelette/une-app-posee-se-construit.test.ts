@@ -45,6 +45,10 @@ export default function Chrome({ children }: ChromeProps) {
     const c = await construireLApp(ceQueLAppTire(arbre, m));
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
     expect(c.dist.get('index.html')!.toString()).toContain('<title>Essai boutique</title>');
+    // INCIDENT 07/12 (Antoine, le panier de OneBotBike : « c'est fade ») : le panier servi dit les étapes de la commande,
+    // montre la quantité en − / + et rassure sous le total.
+    const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
+    for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande']) expect(code.includes(t), t).toBe(true);
   }, 600_000);
 
   // 26/11 : un agent (Antoine, « Quatre briques, Claude écrit l'agent ») : son code est typé contre les tables d'app.json,
