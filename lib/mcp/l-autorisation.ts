@@ -7,17 +7,40 @@
  */
 import { ecrireUnCode, lireUnClient, type Issue } from './les-jetons';
 import { adresseDeLaPlateforme, adresseMcp } from './l-adresse';
+import { estUneAttache, lAttacheDeLAdresse, type Branchements } from './la-portee';
 
 export interface DependancesDeLAutorisation {
   /** Le compte de cette session vavi ; `null` : pas de session. */
   compteDeLaSession(jeton: string): Promise<string | null>;
+  /** Les branchements liés à un projet (06/12) ; absents, seul l'accès à tout le compte s'accorde. */
+  branchements?: Pick<Branchements, 'lire' | 'creer'>;
 }
 
 const pasLu = <T = never>(pourquoi: string): Issue<T> => ({ lu: false, pourquoi });
 
-/** PURE — la ressource demandée est-elle le serveur MCP de vavi ? (une barre finale près) */
+/** PURE — la ressource demandée est-elle le serveur MCP de vavi, ou l'adresse d'un de ses branchements liés ? (une barre finale près) */
 export const estLaRessource = (resource: unknown, base = adresseDeLaPlateforme()): boolean =>
-  typeof resource === 'string' && resource.replace(/\/+$/, '') === adresseMcp(base);
+  (typeof resource === 'string' && resource.replace(/\/+$/, '') === adresseMcp(base)) || lAttacheDeLAdresse(resource, base) !== null;
+
+/**
+ * Le branchement que porte l'accord : celui que nomme l'adresse du connecteur (il doit être à ce compte), sinon le choix
+ * fait sur la page (`portee` : `tous`, `nouveau`, ou l'id d'un projet du compte ; un branchement est alors créé).
+ */
+async function lAttache(o: Record<string, unknown>, compte: string, d: DependancesDeLAutorisation, base: string): Promise<Issue<string | null>> {
+  const parLAdresse = lAttacheDeLAdresse(o.resource, base);
+  if (parLAdresse) {
+    if (!d.branchements) return pasLu('ce branchement n’est pas disponible');
+    const b = await d.branchements.lire(parLAdresse);
+    if (!b.lu) return pasLu('vavi n’a pas pu lire ce branchement ; réessayez');
+    if (!b.valeur || b.valeur.compte !== compte) return pasLu('ce branchement n’existe plus ou n’est pas à ce compte : créez-en un depuis « Mes projets »');
+    return { lu: true, valeur: parLAdresse };
+  }
+  if (o.portee === undefined || o.portee === 'tous') return { lu: true, valeur: null };
+  if (o.portee !== 'nouveau' && !estUneAttache(o.portee)) return pasLu('choix du projet illisible');
+  if (!d.branchements) return pasLu('ce branchement n’est pas disponible');
+  const c = await d.branchements.creer(compte, o.portee === 'nouveau' ? null : o.portee);
+  return c.lu ? c : pasLu(c.pourquoi === 'projet inconnu' ? 'ce projet n’est pas à ce compte' : 'vavi n’a pas pu créer ce branchement ; réessayez');
+}
 
 export async function autoriser(corps: unknown, d: DependancesDeLAutorisation, maintenant = Date.now(), base = adresseDeLaPlateforme()): Promise<Issue<{ redirection: string; compte: string }>> {
   const o = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;
@@ -31,7 +54,9 @@ export async function autoriser(corps: unknown, d: DependancesDeLAutorisation, m
   if (o.resource !== undefined && !estLaRessource(o.resource, base)) return pasLu('la ressource demandée n’est pas le serveur MCP de vavi');
   const compte = typeof o.jeton === 'string' && o.jeton ? await d.compteDeLaSession(o.jeton) : null;
   if (!compte) return pasLu('connectez-vous avec votre compte vavi');
-  const code = ecrireUnCode({ client: String(o.client_id), redirection, compte, defi: o.code_challenge }, maintenant);
+  const attache = await lAttache(o, compte, d, base);
+  if (!attache.lu) return attache;
+  const code = ecrireUnCode({ client: String(o.client_id), redirection, compte, defi: o.code_challenge, ...(attache.valeur ? { attache: attache.valeur } : {}) }, maintenant);
   const u = new URL(redirection);
   u.searchParams.set('code', code);
   if (typeof o.state === 'string' && o.state) u.searchParams.set('state', o.state);

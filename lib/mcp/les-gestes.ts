@@ -59,6 +59,7 @@ import type { Course } from '@/lib/agents/le-moteur';
 import { LE_PAS_A_PAS_DE_N8N, SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
 import { CHEMIN_DES_PAQUETS, PAQUETS_MAX, lesPaquetsAjoutes, leFichierDesPaquets, verifierAuRegistre } from '@/lib/paquets/les-paquets';
 import { lIndex } from '@/squelette/l-index';
+import type { Branchements, Portee } from './la-portee';
 
 export interface Contexte {
   readonly compte: string;
@@ -106,6 +107,11 @@ export interface Contexte {
   readonly resolveur?: Resolveur;
   /** Le nom lisible du site (`lib/domaines/les-noms`), posé s'il manque, tiré du nom du projet ; absent ou en panne : `null`. */
   readonly nommerLeSite?: (projet: string, nomDuProjet: string) => Promise<string | null>;
+  /** Le seul projet que ce branchement ouvre (`la-portee.ts`, 06/12) ; absente, tous ceux du compte. `projets` est alors
+   * déjà vu à travers elle (`dansLaPortee`). */
+  readonly portee?: Portee;
+  /** Pour lier au branchement vide le projet que `create_project` crée. */
+  readonly branchements?: Pick<Branchements, 'lier'>;
 }
 
 export type Rendu = { readonly ok: true; readonly [champ: string]: unknown } | Refus;
@@ -129,6 +135,10 @@ const urlDuBrouillon = (c: Contexte, id: string, e: string): string => `${urlDeL
 type Etape<T> = { readonly ok: true; readonly valeur: T } | { readonly ok: false; readonly refus: Refus };
 const passe = <T>(valeur: T): Etape<T> => ({ ok: true, valeur });
 const bloque = <T = never>(refus: Refus): Etape<T> => ({ ok: false, refus });
+/** Un projet hors du branchement lié (`la-portee.ts`) : refusé sans rien dire de lui (ni s'il existe, ni à qui il est). */
+export const refuserHorsDuBranchement = (nomme: string): Refus =>
+  refuser('hors_du_branchement', `The project « ${nomme.slice(0, 64)} » is outside this connection: it opens one project only. Nothing was read or written.`);
+
 const panne = (pourquoi: string): Refus => refuser('base_illisible', `The project database did not answer (${pourquoi}).`);
 
 async function leProjet(c: Contexte, id: string): Promise<Etape<Projet>> {
@@ -247,18 +257,36 @@ export async function listerLesProjets(c: Contexte): Promise<Rendu> {
   return fait({ projects: l.valeur.map((p) => vueDuProjet(c, p)), ...(plan ? { plan } : {}) });
 }
 
+/** Les branchements liés qui créent leur projet en ce moment : deux `create_project` à la fois n'en créent qu'un. */
+const CREATIONS_EN_COURS = new Set<string>();
+
 export async function creerUnProjet(c: Contexte, a: { app_json: unknown; new_anyway?: boolean }): Promise<Rendu> {
   const recu = leManifesteEnvoye(a.app_json);
   if (!recu.ok) return recu.refus;
   const m = recu.valeur.manifeste;
+  // Un branchement lié (06/12) n'a qu'un projet : il le crée s'il est encore vide, jamais un deuxième.
+  if (c.portee && c.portee.projet !== null) {
+    return refuser('hors_du_branchement', `This connection is bound to the project ${c.portee.projet}: no other project can be created from it. Nothing was created.`);
+  }
+  if (c.portee && !c.branchements) return panne('the binding of this connection cannot be written');
+  if (c.portee && CREATIONS_EN_COURS.has(c.portee.attache)) return refuser('hors_du_branchement', 'This connection is already creating its project. Nothing was created.');
   // Un projet du même nom : l'outil le dit lui-même (Antoine, 26/11 : Claude parcourait les autres projets du compte pour
   // savoir s'il en existait un, puis s'en inspirait). Ce qu'il remplace : la consigne « regarde s'il existe déjà ».
-  if (!a.new_anyway) {
+  // Un branchement lié ne compare pas : il ne voit aucun autre projet, et le nom d'un autre client ne lui est jamais dit.
+  if (!a.new_anyway && !c.portee) {
     const l = await c.projets.lister(c.compte);
     const meme = l.lu ? l.valeur.find((p) => p.nom.trim().toLowerCase() === m.nom.trim().toLowerCase()) : undefined;
     if (meme) return refuser('projet_du_meme_nom', `A project named « ${meme.nom} » already exists (${meme.id}). Nothing was created.`);
   }
-  const p = await c.projets.creer(c.compte, m.nom, derive('app.json', m));
+  if (c.portee) CREATIONS_EN_COURS.add(c.portee.attache);
+  let p: Awaited<ReturnType<Projets['creer']>>;
+  try {
+    p = await c.projets.creer(c.compte, m.nom, derive('app.json', m));
+    if (p.lu && c.portee) {
+      const l = await c.branchements!.lier(c.portee.attache, p.valeur.id);
+      if (!l.lu || !l.valeur) return panne(`the project ${p.valeur.id} was created but could not be bound to this connection${l.lu ? '' : `: ${l.pourquoi}`}`);
+    }
+  } finally { if (c.portee) CREATIONS_EN_COURS.delete(c.portee.attache); }
   if (!p.lu) return panne(p.pourquoi);
   const pose = await poserLaBase(c.base, p.valeur.id, m, c.compte);
   if (pose.posee) await c.projets.marquerLaBase(c.compte, p.valeur.id, m.nom);
@@ -286,10 +314,29 @@ export function commentContinuer(dernierGesteLe: string, maintenant: number): st
  * Les notes durables du projet, telles que Claude les lit (Antoine, 26/11) : leur texte et leur empreinte, à rendre à
  * `write_notes`. Illisibles (migration pas posée, panne) : dit, jamais une note vide inventée.
  */
-async function lesNotesMontrees(c: Contexte, projet: string): Promise<{ readonly text: string | null; readonly fingerprint: string } | string> {
+async function lesNotesMontrees(c: Contexte, projet: string): Promise<{ readonly text: string | null; readonly fingerprint: string; readonly template?: string } | string> {
   const n = await c.projets.notes(c.compte, projet);
   if (!n.lu) return `could not be read: ${n.pourquoi}`;
-  return { text: n.valeur, fingerprint: n.valeur === null ? 'none' : empreinteDuFichier(n.valeur) };
+  return { text: n.valeur, fingerprint: n.valeur === null ? 'none' : empreinteDuFichier(n.valeur), ...(n.valeur === null ? { template: MODELE_DES_NOTES } : {}) };
+}
+
+/**
+ * LA MÉMOIRE DU PROJET (Antoine, 06/12 : « la mémoire dans les projets de la console est très succincte ») : les notes
+ * rangées par rubrique, et ce que la personne a demandé, version après version, tiré de l'historique du projet lui-même.
+ * Tout reste sur CE projet : rien ne se lit d'un autre, ni d'un compte, ni de la mémoire de Claude.
+ */
+export const MODELE_DES_NOTES = [
+  '## Client', '- who the site is for, their trade, audience, languages, contact person', '',
+  '## Brand', '- colours, fonts, logo, tone of voice, words to use or avoid', '',
+  '## Decisions', '- 2026-12-06: a lasting choice of the person, and why (also what they refused)', '',
+  '## Requests', '- 2026-12-06: what the person asked, in their words; done / still to do',
+].join('\n');
+
+/** Les dernières demandes de la personne : le « pourquoi » de chaque version, daté, la plus récente d'abord. */
+async function lesDernieresDemandes(c: Contexte, projet: string): Promise<readonly string[] | string> {
+  const v = await c.projets.versions(c.compte, projet, 15);
+  if (!v.lu) return `could not be read: ${v.pourquoi}`;
+  return v.valeur.map((x) => `${x.creeLe.slice(0, 10)} v${x.numero}: ${x.pourquoi}`);
 }
 
 /**
@@ -323,6 +370,7 @@ export const MODES_D_EMPLOI = {
   key_connector: 'plug in ANY software with a key (an API or an MCP server) that has no ready-made model: a link to the Connectors screen with everything filled in except the key',
   n8n: 'connect the owner\'s OWN automation tool (n8n, Make, Zapier) to the app, both ways: the tool wakes an agent (reveil `webhook`), the app calls the tool (connector n8n)',
   marketing_plan: 'be the marketing and sales director of the app: the interview, src/plan.json, the agents that do the work',
+  one_project_per_client: 'keep each client apart (a freelance, an agency): a vavi connector that opens one project only, and how to keep Claude\'s own memory apart on the Claude side',
 } as const;
 export type ModeDEmploi = keyof typeof MODES_D_EMPLOI;
 
@@ -338,6 +386,13 @@ function lePasAPas(c: Contexte, nom: ModeDEmploi, projet: string): readonly stri
     case 'marketing_plan': return LE_PLAN_PAS_A_PAS;
     // Brancher le n8n (Make, Zapier) du propriétaire, dans les deux sens (01/12) : vavi n'héberge aucun n8n.
     case 'n8n': return LE_PAS_A_PAS_DE_N8N;
+    // Un branchement par client (Antoine, 06/12) : vavi tient la séparation des projets ; la mémoire de Claude, il ne la tient pas.
+    case 'one_project_per_client': return [
+      `1. In the vavi console, « Mes projets » (${c.adresse}/projets), section « Un branchement par client »: the person picks the client's project, or « Un nouveau client » for a project you will create, then clicks « Créer le branchement », then « Ajouter à Claude »: Claude's window to add a connector opens, its name and address filled in. Each client gets its own connector address; that connector opens that one project only, and vavi's server refuses every other project (list, read, write, create).`,
+      '2. Then, on the Claude side, which vavi does NOT control (say so plainly, never promise more): one Claude Project per client (each Claude Project keeps its own memory); in each conversation, turn on only that client\'s vavi connector in the connectors menu and turn the others off.',
+      '3. For a full wall, in Claude\'s Settings › Capabilities the person may turn off memory and the search of past chats, or work in an incognito chat. The free Claude plan allows one custom connector only.',
+      '4. The memory of each vavi project stays on that project: `write_notes` (Client, Brand, Decisions, Requests), shown in its console.',
+    ];
     // N'importe quel logiciel à clé (03/12) : le lien pré-rempli, la clé collée par la personne dans l'écran.
     case 'key_connector': return [
       `1. Give the person this link, with your values (URL-encoded): ${lienDUnConnecteurACle(c.adresse, projet, { nom: 'NAME', libelle: 'LABEL', adresse: 'https://BASE', forme: 'bearer', entete: 'HEADER' })} (replace NAME: lowercase, LABEL, https://BASE, HEADER) — cle_forme is one of ${FORMES_D_ACCES.join(', ')} (bearer = Authorization: Bearer); cle_entete only for entete and entete-et-bearer. For an MCP server, cle_adresse is its MCP address (often ending in /mcp).`,
@@ -382,6 +437,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
     work_session: ch ? { id: ch.id, intention: ch.intention, opened_at: ch.ouvertLe, last_change_at: ch.dernierGesteLe, changes: ch.gestes, done: ch.fait, remaining: ch.reste,
       how_to_continue: commentContinuer(ch.dernierGesteLe, Date.now()) } : null,
     project_notes: await lesNotesMontrees(c, a.project),
+    recent_requests: await lesDernieresDemandes(c, a.project),
     acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null),
     database_laid_out_at: p.valeur.basePoseeLe,
     // L'INDEX (Antoine, 26/11) : les pages et, pour chaque fichier, ceux de Claude qui l'importent : ce qu'un changement touche.

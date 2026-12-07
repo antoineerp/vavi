@@ -246,10 +246,11 @@ export function laMigrationDesReglages(): string {
  * l'autre (les notes d'un chantier, `fait`/`reste`, partent avec lui). La plateforme les écrit par la clé de service.
  */
 export const CHEMIN_DE_LA_MIGRATION_DES_NOTES = 'supabase/migrations/20261126100000_les_notes_du_projet.sql';
-export const LONGUEUR_DES_NOTES = 4000;
+/** 12 000 depuis le 06/12 (la mémoire du projet : client, charte, décisions, demandes ; `lib/mcp/la-portee.ts` pose la borne en base). La migration d'origine garde 4 000. */
+export const LONGUEUR_DES_NOTES = 12000;
 
 export const SQL_DES_NOTES = `
-ALTER TABLE public.vavi_projets ADD COLUMN IF NOT EXISTS notes TEXT CHECK (notes IS NULL OR length(notes) <= ${LONGUEUR_DES_NOTES});
+ALTER TABLE public.vavi_projets ADD COLUMN IF NOT EXISTS notes TEXT CHECK (notes IS NULL OR length(notes) <= 4000);
 
 -- Écrire les notes si elles sont encore celles lues (une autre conversation, ou la personne, a pu les changer).
 CREATE OR REPLACE FUNCTION public.vavi_ecrire_les_notes(p_projet UUID, p_notes TEXT, p_avant TEXT)

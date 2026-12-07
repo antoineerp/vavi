@@ -31,6 +31,7 @@ export const CODES_DE_REFUS = {
   chemin_refuse: 'Use a relative path inside the project, such as src/pages/Home.tsx: no leading slash, no "..".',
   plateforme_en_panne: 'A part of vavi did not answer. Say so to the person; do not retry more than once.',
   texte_trop_long: 'Shorten each text named in `fait` to the limit given there, keeping its meaning, then call the tool again.',
+  hors_du_branchement: 'This vavi connection opens one project only (the person bound it to one client). Work on that project alone; never ask for another one. If the person wants another project or a new client, tell them to add the vavi connector of that project (vavi console, « Mes projets », « Un branchement par client ») and to use it in its own conversation.',
   confirmation_requise: 'Only the person can do this, in the vavi console. Give them the link in `fait` and wait.',
 } as const;
 

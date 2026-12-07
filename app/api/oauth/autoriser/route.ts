@@ -3,7 +3,7 @@
  * et la session vavi de la personne. La règle : `lib/mcp/l-autorisation.ts`.
  */
 import { autoriser } from '@/lib/mcp/l-autorisation';
-import { compteDeLaSession } from '@/lib/mcp/le-contexte-reel';
+import { compteDeLaSession, lesBranchementsReels } from '@/lib/mcp/le-contexte-reel';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lEmpreinteDeLaTentative } from '@/lib/administration/les-tentatives-du-connecteur';
 import { noterUneTentative } from '@/lib/administration/sur-supabase';
@@ -19,7 +19,7 @@ export async function POST(requete: Request) {
   const limite = FENETRE.passe(lAdresseDuClient(requete.headers));
   if (!limite.passe) return tropDAppels(limite.apres, { error: `réessayez dans ${limite.apres} s` });
   const corps = await requete.json().catch(() => ({}));
-  const r = await autoriser(corps, { compteDeLaSession });
+  const r = await autoriser(corps, { compteDeLaSession, branchements: lesBranchementsReels() });
   if (!r.lu) return Response.json({ error: r.pourquoi }, { status: 403 });
   console.log(`[MCP] Claude autorisé sur le compte ${r.valeur.compte.slice(0, 8)}`);
   const o = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;

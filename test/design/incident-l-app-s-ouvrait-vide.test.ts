@@ -62,7 +62,7 @@ describe('une app s’ouvre pleine', () => {
 
 describe('l’état du projet ne rend plus tous les pas à pas', () => {
   it('chaque mode d’emploi a sa ligne, et chaque réglage de la console un mode d’emploi', () => {
-    expect(Object.keys(MODES_D_EMPLOI).sort()).toEqual(['google_client', 'google_verification', 'key_connector', 'linkedin_client', 'marketing_plan', 'meta_client', 'n8n']);
+    expect(Object.keys(MODES_D_EMPLOI).sort()).toEqual(['google_client', 'google_verification', 'key_connector', 'linkedin_client', 'marketing_plan', 'meta_client', 'n8n', 'one_project_per_client']);
     for (const r of Object.keys(REGLAGES)) expect(Object.keys(MODES_D_EMPLOI)).toContain(r.replace('client_', '') + '_client');
   });
 });
