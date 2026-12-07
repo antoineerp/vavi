@@ -633,3 +633,10 @@ aside.colonne .icone { color: var(--gris); }
 .barre-haute .colonne-pied { margin-top: 0; }
 @media (min-width: 861px) { .coquille:has(> aside.colonne) { background: linear-gradient(90deg, var(--surface) 263px, var(--bord) 263px, var(--bord) 264px, var(--fond) 264px); } }
 @media (max-width: 560px) { .compteurs { grid-template-columns: 1fr; } }
+
+/* Une tuile du tableau de bord de /admin s'ouvre sur son détail (/admin/<chiffre>, 07/12). */
+a.chiffre-qui-s-ouvre { color: inherit; text-decoration: none; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+a.chiffre-qui-s-ouvre:hover, a.chiffre-qui-s-ouvre:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.onglets-du-detail { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 1rem; }
+.onglets-du-detail a { padding: 0.3rem 0.7rem; border: 1px solid var(--bord); border-radius: 999px; font-size: 0.85rem; color: inherit; text-decoration: none; background: var(--surface); }
+.onglets-du-detail a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }

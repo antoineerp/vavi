@@ -3,21 +3,25 @@
  * ligne, visites, revenu ; une courbe par chiffre sur la période, deux grandes courbes, les outils les plus appelés et le
  * passage des comptes à l'usage. Les comptes administrateurs n'y comptent pas (`lActivite`).
  */
+import Link from 'next/link';
 import { Aire, Courbe } from '@/app/_partage/les-graphiques';
 import type { LActivite, Mesure } from '@/lib/administration/l-activite';
+import type { Indicateur } from '@/lib/administration/le-detail';
 import type { LesTentatives } from '@/lib/administration/les-tentatives-du-connecteur';
 
 const nombre = (n: number) => n.toLocaleString('fr-FR');
 const part = (n: number, sur: number) => (sur ? `${Math.round((n / sur) * 100)} %` : '—');
 
-function Tuile({ titre, chiffre, detail, serie, jours }: { readonly titre: string; readonly chiffre: string; readonly detail: string; readonly serie?: readonly number[]; readonly jours: readonly string[] }) {
+function Tuile({ titre, chiffre, detail, serie, jours, vers }: { readonly titre: string; readonly chiffre: string; readonly detail: string; readonly serie?: readonly number[]; readonly jours: readonly string[];
+  /** Le détail de ce chiffre (`/admin/<vers>`, `le-detail.ts`). */
+  readonly vers: Indicateur }) {
   return (
-    <div className="chiffre-du-compte">
+    <Link href={`/admin/${vers}`} className="chiffre-du-compte chiffre-qui-s-ouvre" title={`Voir le détail : ${titre}`}>
       <span className="attenue">{titre}</span>
       <strong>{chiffre}</strong>
       <span className="attenue">{detail}</span>
       {serie && <Courbe serie={serie.map((visites, i) => ({ jour: jours[i]!, visites }))} largeur={180} hauteur={34} />}
-    </div>
+    </Link>
   );
 }
 
@@ -39,15 +43,15 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
       <h2 id="tableau-de-bord">Tableau de bord <span className="attenue">· {jours} derniers jours</span></h2>
       {migration && <p className="carte" role="alert">L’usage de vavi dans Claude ne se lit pas encore ({migration}) : colle la migration 20261127130000_l_activite.sql dans Supabase.</p>}
       <div className="chiffres-du-compte">
-        <Tuile titre="Inscrits" chiffre={nombre(a.inscrits.total)} detail={`+${a.inscrits.periode} en ${jours} j · +${a.inscrits.semaine} cette semaine`} serie={a.inscrits.serie} jours={j} />
-        <Tuile titre="Utilisent vavi dans Claude" chiffre={a.actifs ? nombre(a.actifs.semaine) : '—'} detail={a.actifs ? `comptes cette semaine · ${a.actifs.periode} en ${jours} j` : 'mesure à poser'} serie={a.actifs?.serie} jours={j} />
-        <Tuile titre="Appels à vavi depuis Claude" chiffre={a.appels ? nombre(a.appels.periode) : '—'} detail={a.appels ? `${nombre(a.appels.semaine)} cette semaine${tauxDeRefus}` : 'mesure à poser'} serie={a.appels?.serie} jours={j} />
-        <Tuile titre="Projets créés" chiffre={nombre(a.projets.periode)} detail={`${a.projets.semaine} cette semaine · ${a.projets.total} en tout`} serie={a.projets.serie} jours={j} />
-        <Tuile titre="Builds réussis" chiffre={a.builds ? nombre(a.builds.verts.periode) : '—'} detail={a.builds ? `${a.builds.rouges} en échec · ${part(a.builds.verts.periode, a.builds.verts.periode + a.builds.rouges)} de réussite` : 'mesure à poser'} serie={a.builds?.verts.serie} jours={j} />
-        <Tuile titre="Sites en ligne" chiffre={nombre(a.misesEnLigne.enLigne)} detail={`+${a.misesEnLigne.periode} publiés en ${jours} j`} serie={a.misesEnLigne.serie} jours={j} />
-        <Tuile titre="Visites de www.vavi.dev" chiffre={a.accueil ? nombre(a.accueil.periode) : '—'} detail={a.accueil ? `${nombre(a.accueil.semaine)} cette semaine, sans cookie` : 'à poser : migration 20261127180000'} serie={a.accueil?.serie} jours={j} />
-        <Tuile titre="Visites des sites" chiffre={a.visites ? nombre(a.visites.periode) : '—'} detail={a.visites ? `${nombre(a.visites.semaine)} cette semaine, sans cookie` : 'mesure à poser'} serie={a.visites?.serie} jours={j} />
-        <Tuile titre="Revenu mensuel TTC" chiffre={revenu} detail={`${abonnes} abonné(s) payant(s) · ${essais} à l’essai`} jours={j} />
+        <Tuile vers="inscrits" titre="Inscrits" chiffre={nombre(a.inscrits.total)} detail={`+${a.inscrits.periode} en ${jours} j · +${a.inscrits.semaine} cette semaine`} serie={a.inscrits.serie} jours={j} />
+        <Tuile vers="actifs" titre="Utilisent vavi dans Claude" chiffre={a.actifs ? nombre(a.actifs.semaine) : '—'} detail={a.actifs ? `comptes cette semaine · ${a.actifs.periode} en ${jours} j` : 'mesure à poser'} serie={a.actifs?.serie} jours={j} />
+        <Tuile vers="appels" titre="Appels à vavi depuis Claude" chiffre={a.appels ? nombre(a.appels.periode) : '—'} detail={a.appels ? `${nombre(a.appels.semaine)} cette semaine${tauxDeRefus}` : 'mesure à poser'} serie={a.appels?.serie} jours={j} />
+        <Tuile vers="projets" titre="Projets créés" chiffre={nombre(a.projets.periode)} detail={`${a.projets.semaine} cette semaine · ${a.projets.total} en tout`} serie={a.projets.serie} jours={j} />
+        <Tuile vers="builds" titre="Builds réussis" chiffre={a.builds ? nombre(a.builds.verts.periode) : '—'} detail={a.builds ? `${a.builds.rouges} en échec · ${part(a.builds.verts.periode, a.builds.verts.periode + a.builds.rouges)} de réussite` : 'mesure à poser'} serie={a.builds?.verts.serie} jours={j} />
+        <Tuile vers="sites" titre="Sites en ligne" chiffre={nombre(a.misesEnLigne.enLigne)} detail={`+${a.misesEnLigne.periode} publiés en ${jours} j`} serie={a.misesEnLigne.serie} jours={j} />
+        <Tuile vers="accueil" titre="Visites de www.vavi.dev" chiffre={a.accueil ? nombre(a.accueil.periode) : '—'} detail={a.accueil ? `${nombre(a.accueil.semaine)} cette semaine, sans cookie` : 'à poser : migration 20261127180000'} serie={a.accueil?.serie} jours={j} />
+        <Tuile vers="visites" titre="Visites des sites" chiffre={a.visites ? nombre(a.visites.periode) : '—'} detail={a.visites ? `${nombre(a.visites.semaine)} cette semaine, sans cookie` : 'mesure à poser'} serie={a.visites?.serie} jours={j} />
+        <Tuile vers="revenu" titre="Revenu mensuel TTC" chiffre={revenu} detail={`${abonnes} abonné(s) payant(s) · ${essais} à l’essai`} jours={j} />
       </div>
 
       <div className="grille-deux">
