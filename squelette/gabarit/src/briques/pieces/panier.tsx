@@ -8,15 +8,20 @@
  * et une corbeille, le formulaire en carte, le récapitulatif qui flotte (ombre teintée), le total en grand dans l'accent,
  * le bouton de paiement sous le total, puis ce qui rassure : le paiement sécurisé et les `promesses` de l'app, mot pour mot.
  * Ce qu'il remplace : une ligne de texte par article, un champ de quantité, « Retirer » souligné, le bouton sous le formulaire.
+ *
+ * L'étape « Paiement » se fait DANS cette page (Antoine, 07/12) : la session Stripe du compte du propriétaire y est montée
+ * (`paiement-integre.ts`), avec les moyens que le marchand a activés chez Stripe (carte, Klarna…). Ce qu'elle remplace : la
+ * redirection vers la page de Stripe, gardée quand la plateforme n'ouvre pas de page intégrée (`url`).
  */
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, ChevronRight, Lock, Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowLeft, Check, ChevronRight, Lock, Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP } from '../../lib/app';
 import { langueCourante } from '../../lib/langue';
 import { libellesPour } from '../../lib/libelles';
 import { useSession } from '../../lib/session';
-import { chiffrer, enDevise, panier, payer, usePanier, type Acheteur, type PanierChiffre } from '../../lib/panier';
+import { chiffrer, enDevise, panier, payer, usePanier, type Acheteur, type PaiementOuvert, type PanierChiffre } from '../../lib/panier';
+import { monterLePaiement } from '../../lib/paiement-integre';
 import type { Resultat } from '../../lib/resultat';
 import { Patience } from '../etats';
 import { Button } from '../../ui/button';
@@ -39,6 +44,7 @@ export default function Panier() {
   const [cgv, setCgv] = useState(false);
   const [code, setCode] = useState('');
   const [retire, setRetire] = useState(false);
+  const [integre, setIntegre] = useState<Exclude<PaiementOuvert, { url: string }> | null>(null);
 
   useEffect(() => { if (paye) panier.vider(); }, [paye]);
   useEffect(() => {
@@ -87,8 +93,12 @@ export default function Panier() {
     setEnvoi({ enCours: true, refus: null });
     const r = await payer(lignes, acheteur, `${window.location.origin}${window.location.pathname}`, code);
     if (r.forme === 'refus') { setEnvoi({ enCours: false, refus: `${r.raison} ${r.geste}` }); return; }
-    window.location.assign(r.donnee.url);
+    if ('url' in r.donnee) { window.location.assign(r.donnee.url); return; }
+    setEnvoi({ enCours: false, refus: null });
+    setIntegre(r.donnee);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const etape = integre ? 2 : 0;
 
   const photoDe = (table: string, id: string, option?: string): NomDImage | null => {
     const nom = lignes.find((x) => x.table === table && x.id === id && x.option === option)?.photo;
@@ -103,16 +113,25 @@ export default function Panier() {
     <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
       <ol aria-label={L.etapesDeLaCommande} className="mb-8 flex flex-wrap items-center gap-1.5 text-xs font-medium sm:gap-2 sm:text-sm">
         {[L.panier, L.etapeCoordonnees, L.etapePaiement].map((e, i) => (
-          <li key={e} className="flex items-center gap-2" aria-current={i === 0 ? 'step' : undefined}>
+          <li key={e} className="flex items-center gap-2" aria-current={i === etape ? 'step' : undefined}>
             {i > 0 ? <ChevronRight aria-hidden className="size-4 text-sur-fond-attenue" strokeWidth={1.5} /> : null}
-            <span className={`inline-flex items-center gap-1.5 rounded-bouton px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5 ${i === 0 ? 'bg-primary text-primary-foreground' : 'border border-bordure text-sur-fond-attenue'}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-bouton px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5 ${i === etape ? 'bg-primary text-primary-foreground' : i < etape ? 'border border-primary text-primary' : 'border border-bordure text-sur-fond-attenue'}`}>
               <span className="tabular-nums">{i + 1}</span>{e}
             </span>
           </li>
         ))}
       </ol>
       <div className="grid items-start gap-10 lg:grid-cols-[1fr_24rem]">
-        <section className="space-y-10">
+        {integre ? (
+          <section className="space-y-6">
+            <h1 className="titre-section">{L.etapePaiement}</h1>
+            <button type="button" onClick={() => setIntegre(null)} className="inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4">
+              <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />{L.modifierMesCoordonnees}
+            </button>
+            <PaiementIntegre p={integre} enEchec={() => { setIntegre(null); setEnvoi({ enCours: false, refus: L.paiementIndisponible }); }} />
+          </section>
+        ) : null}
+        <section className="space-y-10" hidden={integre !== null}>
           <h1 className="titre-section">{L.panier}</h1>
           {retire ? <p role="status" className="text-sm text-sur-fond-attenue">{L.articleRetire}</p> : null}
           {chiffre === null ? <Patience quoi={L.panier} /> : chiffre.forme === 'refus' ? <p role="alert">{chiffre.raison} {chiffre.geste}</p> : (
@@ -206,7 +225,7 @@ export default function Panier() {
                 </div>
               ))}
             </dl>
-            {APP.vente?.remise ? (
+            {APP.vente?.remise && !integre ? (
               <form className="flex gap-2"
                 onSubmit={(e) => { e.preventDefault(); setCode(String(new FormData(e.currentTarget).get('code') ?? '').trim()); }}>
                 <Input name="code" aria-label={L.codePromo} placeholder={L.codePromo} defaultValue={code} maxLength={60} className="h-10" />
@@ -214,9 +233,11 @@ export default function Panier() {
               </form>
             ) : null}
             {envoi.refus ? <p role="alert" className="text-sm">{envoi.refus}</p> : null}
-            <Button type="submit" form="vavi-commande" size="lg" className="h-12 w-full text-base" disabled={envoi.enCours || !pret}>
-              <Lock aria-hidden className="size-4" strokeWidth={1.75} />{L.allerAuPaiement}
-            </Button>
+            {integre ? null : (
+              <Button type="submit" form="vavi-commande" size="lg" className="h-12 w-full text-base" disabled={envoi.enCours || !pret}>
+                <Lock aria-hidden className="size-4" strokeWidth={1.75} />{L.allerAuPaiement}
+              </Button>
+            )}
             <ul className="space-y-2 border-t border-bordure pt-4 text-sm text-sur-fond-attenue">
               <li className="flex gap-2"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-texte" strokeWidth={1.5} />{L.paiementSecurise}</li>
               {(APP.promesses ?? []).map((p) => <li key={p.texte} className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-texte" strokeWidth={1.75} />{p.texte}</li>)}
@@ -226,6 +247,18 @@ export default function Panier() {
       </div>
     </div>
   );
+}
+
+/** La page de paiement de Stripe, montée dans le panier ; retirée en le quittant. `enEchec` : Stripe.js ne s'est pas chargé. */
+function PaiementIntegre({ p, enEchec }: { readonly p: Exclude<PaiementOuvert, { url: string }>; readonly enEchec: () => void }) {
+  const ici = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let actif = true;
+    let retirer: (() => void) | null = null;
+    if (ici.current) void monterLePaiement(ici.current, p).then((r) => { if (actif) retirer = r; else r(); }, () => { if (actif) enEchec(); });
+    return () => { actif = false; retirer?.(); };
+  }, [p]);
+  return <div ref={ici} className="min-h-[32rem] overflow-hidden rounded-lg border border-bordure bg-surface" />;
 }
 
 /** Le nom d'un pays dans la langue de l'app ; son code quand le navigateur ne le connaît pas. */

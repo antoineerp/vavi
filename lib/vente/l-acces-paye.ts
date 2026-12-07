@@ -120,7 +120,7 @@ export async function ouvrirLAcces(d: DependancesDeLaVente, id: string, corps: R
     metadonnees: { vavi_projet: id, vavi_acces: o.role, vavi_compte: personne.compte, vavi_montant: String(o.centimes), vavi_devise: o.devise },
     retourOk: retour(corps.successUrl, true), retourAnnule: retour(corps.cancelUrl, false),
   });
-  if (!s.ouverte) { d.journal(`[accès] ${id.slice(0, 8)} — Stripe a refusé la session : ${s.pourquoi}`); return { statut: 502, corps: { error: 'payment could not open; try again' } }; }
+  if (!s.ouverte || !('url' in s)) { d.journal(`[accès] ${id.slice(0, 8)} — Stripe a refusé la session : ${s.ouverte ? 'aucune adresse' : s.pourquoi}`); return { statut: 502, corps: { error: 'payment could not open; try again' } }; }
   return { statut: 200, corps: { url: s.url, id: s.id } };
 }
 

@@ -125,6 +125,7 @@ export const LES_SERVICES: readonly { readonly service: string; readonly secrets
   // « A|B » : l'un ou l'autre ; le second est le nom que Fly pose en attachant un stockage Tigris.
   { service: 'Stockage des sites (S3)', secrets: ['S3_ENDPOINT|AWS_ENDPOINT_URL_S3', 'S3_BUCKET|BUCKET_NAME', 'S3_ACCESS_KEY|AWS_ACCESS_KEY_ID', 'S3_SECRET_KEY|AWS_SECRET_ACCESS_KEY'] },
   { service: 'Stripe (ventes des apps)', secrets: ['VAVI_STRIPE_SECRET_KEY', 'VAVI_STRIPE_WEBHOOK_SECRET'] },
+  { service: 'Stripe (paiement intégré au site des boutiques)', secrets: ['VAVI_STRIPE_PUBLISHABLE_KEY'] },
   { service: 'Stripe (abonnements à vavi)', secrets: ['VAVI_STRIPE_SECRET_KEY', 'VAVI_STRIPE_WEBHOOK_ABONNEMENTS'] },
   { service: 'Courriel (Resend)', secrets: ['RESEND_API_KEY', 'VAVI_EXPEDITEUR'] },
   { service: 'Connecteur Claude (jetons)', secrets: ['VAVI_CLE_DES_JETONS'] },
@@ -174,6 +175,7 @@ export const lEtatDesServices = (env: Readonly<Record<string, string | undefined
  */
 const FORMES: Readonly<Record<string, { readonly forme: RegExp; readonly attendu: string }>> = {
   VAVI_STRIPE_SECRET_KEY: { forme: /^(sk|rk)_(test|live)_/, attendu: 'la clé secrète de Stripe, sk_test_… ou sk_live_…, pas la publiable pk_…' },
+  VAVI_STRIPE_PUBLISHABLE_KEY: { forme: /^pk_(test|live)_/, attendu: 'la clé publiable de Stripe, pk_test_… ou pk_live_…, du même mode que la clé secrète' },
   VAVI_STRIPE_WEBHOOK_SECRET: { forme: /^whsec_/, attendu: 'le secret de signature du webhook, whsec_…' },
   VAVI_STRIPE_WEBHOOK_ABONNEMENTS: { forme: /^whsec_/, attendu: 'le secret de signature du webhook, whsec_…' },
   RESEND_API_KEY: { forme: /^re_/, attendu: 'une clé Resend, re_…' },

@@ -37,6 +37,11 @@ export interface DependancesDeLaVente {
   /** Le secret du webhook Connect de vavi ; `null` : pas posé chez l'hébergeur. */
   readonly secretDuWebhook: string | null;
   readonly stripe: AppelStripe;
+  /**
+   * La clé PUBLIQUE de vavi (`pk_…`, de même mode que sa clé secrète) : avec elle, le paiement s'ouvre DANS la page du panier
+   * (Stripe.js monte la session du compte relié). Absente : la page hébergée par Stripe, comme avant.
+   */
+  readonly clePublique?: string | null;
   /** Ce que la vente dit au journal : l'étape et la cause, jamais une donnée de l'acheteur. */
   journal(ligne: string): void;
   /**
@@ -120,8 +125,20 @@ export function leRetour(brut: unknown, adresse: string, id: string, paye: boole
 }
 
 /**
- * POST /api/pay/<projet>/checkout — `{ lignes, acheteur, successUrl, cancelUrl, code }`. `compte` : l'acheteur connecté ;
- * `null` : un achat sans compte, rangé au propriétaire, qui le traite.
+ * La page de paiement INTÉGRÉE au site est-elle possible ? Le panier la demande (`integree: true`) et la clé publique de
+ * vavi est du même mode que sa clé secrète (test avec test, live avec live) ; sinon la page hébergée. PURE.
+ */
+export function laClePubliqueQuiVa(demandee: unknown, clePublique: string | null | undefined, cleSecrete: string): string | null {
+  const mode = (c: string) => /^(?:pk|sk|rk)_(live|test)_/.exec(c)?.[1] ?? null;
+  const pk = clePublique?.trim() ?? '';
+  return demandee === true && pk.startsWith('pk_') && mode(pk) !== null && mode(pk) === mode(cleSecrete) ? pk : null;
+}
+
+/**
+ * POST /api/pay/<projet>/checkout — `{ lignes, acheteur, successUrl, cancelUrl, code, integree }`. `compte` : l'acheteur
+ * connecté ; `null` : un achat sans compte, rangé au propriétaire, qui le traite (aucun compte n'est créé ici).
+ * Rend `{ url }` (la page hébergée par Stripe) ou, intégrée, `{ secret, cle, compte }` : ce que Stripe.js monte dans le
+ * panier. Dans les deux cas, seul le webhook signé fait la commande payée.
  */
 export async function ouvrirLaVente(d: DependancesDeLaVente, id: string, corps: Record<string, unknown>, compte: string | null, adresse: string, domaine: string | null = null, nom: string | null = null): Promise<Reponse> {
   const o = await laBoutiqueDuProjet(d, id);
@@ -158,13 +175,15 @@ export async function ouvrirLaVente(d: DependancesDeLaVente, id: string, corps: 
     d.journal(`[vente] ${o.schema} — commande non ouverte : ${r.error?.message ?? 'aucun identifiant rendu'}`);
     return non(refus(503, fr ? 'La commande n’a pas pu être enregistrée ; rien n’a été encaissé, réessayez.' : 'The order could not be saved; nothing was charged, try again.'));
   }
+  const integree = laClePubliqueQuiVa(corps.integree, d.clePublique, encaisse.cle);
+  if (corps.integree === true && !integree && d.clePublique) d.journal(`[vente] ${o.schema} — clé publique de Stripe d'un autre mode que la clé secrète : page hébergée`);
   const s = await ouvrirUneSessionStripe(d.stripe, encaisse.cle, encaisse.compte, {
-    devise: o.boutique.devise, articles: a.items, courriel: acheteur.courriel,
+    devise: o.boutique.devise, articles: a.items, courriel: acheteur.courriel, integree: integree !== null,
     metadonnees: { vavi_projet: id, vavi_commande: r.data, vavi_montant: String(a.montant), vavi_devise: o.boutique.devise },
     retourOk: leRetour(corps.successUrl, adresse, id, true, domaine, nom), retourAnnule: leRetour(corps.cancelUrl, adresse, id, false, domaine, nom),
   });
   if (!s.ouverte) { d.journal(`[vente] ${o.schema} — Stripe a refusé la session : ${s.pourquoi}`); return non(refus(502, fr ? 'Le paiement n’a pas pu s’ouvrir ; réessayez.' : 'Payment could not open; try again.')); }
-  return { statut: 200, corps: { url: s.url } };
+  return { statut: 200, corps: 'secret' in s ? { secret: s.secret, cle: integree, compte: encaisse.compte } : { url: s.url } };
 }
 
 /**
