@@ -13,8 +13,9 @@ export type LeProjet =
   | { readonly ok: true; readonly compte: string; readonly langue: 'fr' | 'en'; readonly nom: string; readonly schema: string; readonly tables: readonly TableDeLaConsole[]; readonly donnees: LesDonnees }
   | { readonly ok: false; readonly langue: 'fr' | 'en'; readonly pourquoi: 'inconnu' | 'panne' | 'sans_base' | 'sans_app_json'; readonly detail?: string };
 
-export async function leProjet(id: string): Promise<LeProjet> {
-  const c = await laConsole(`/projets/${id}/donnees`);
+/** `deja` : la console déjà vérifiée par l'appelant (l'espace du client, au nom du propriétaire, 07/12). */
+export async function leProjet(id: string, deja?: Pick<Awaited<ReturnType<typeof laConsole>>, 'compte' | 'langue' | 'base' | 'projets'>): Promise<LeProjet> {
+  const c = deja ?? await laConsole(`/projets/${id}/donnees`);
   const schema = schemaDuProjet(id);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) return { ok: false, langue: c.langue, pourquoi: 'panne', detail: p.pourquoi };

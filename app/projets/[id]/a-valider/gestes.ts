@@ -2,10 +2,10 @@
 /**
  * Les gestes de l'écran « À valider » (`lib/demarchage`) : envoyer un message qu'un agent a préparé (corrigé ou non), l'écarter ;
  * ajouter une adresse à la liste « ne plus écrire », l'en retirer. Chacun vérifie le compte connecté et que le projet est
- * à lui. Un message part par l'envoi gardé : son lien « ne plus recevoir » au pied, jamais à une adresse de la liste.
+ * à lui, ou, dans l'espace du client, que la personne a le droit `a_valider` (07/12). Un message part par l'envoi gardé : son lien « ne plus recevoir » au pied, jamais à une adresse de la liste.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsoleDuGeste } from '@/app/_partage/la-console';
 import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { leFournisseur, lireLEnvoi } from '@/lib/capacites/le-courriel';
@@ -19,18 +19,17 @@ import { leProjet as lesDonneesDuProjet } from '../donnees/le-projet';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/a-valider?${new URLSearchParams(q)}`);
 
+/** Le propriétaire, ou dans l'espace du client la personne qui a le droit `a_valider` (07/12), au nom du propriétaire. */
 async function laConsoleDuProjet(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/a-valider`);
-  const p = await c.projets.lire(c.compte, id);
-  if (!p.lu) return retour(id, { erreur: 'panne' });
-  if (!p.valeur) redirect('/projets');
+  const { c, p } = await laConsoleDuGeste(id, `/projets/${id}/a-valider`, 'a_valider');
+  if (!p.lu || !p.valeur) return retour(id, { erreur: 'panne' });
   return { c, nom: p.valeur.nom };
 }
 
 /** La ligne de l'app à changer après l'envoi, écrite comme une saisie du propriétaire. `null` : faite. */
-async function appliquer(id: string, a: Apres): Promise<string | null> {
-  const p = await lesDonneesDuProjet(id);
+async function appliquer(id: string, a: Apres, c: Parameters<typeof lesDonneesDuProjet>[1]): Promise<string | null> {
+  const p = await lesDonneesDuProjet(id, c);
   if (!p.ok) return `la ligne n’a pas changé (${p.pourquoi})`;
   const t = p.tables.find((x) => x.nom === a.table);
   if (!t) return `la ligne n’a pas changé : app.json ne déclare pas la table « ${a.table} »`;
@@ -92,7 +91,7 @@ export async function envoyerLeMessage(id: string, message: string, formulaire: 
     await marquer(c.base, id, message, 'a_valider', echec.slice(0, 500), { sujet, texte });
     return retour(id, { erreur: 'envoi', detail: echec.slice(0, 300) });
   }
-  const apres = x.apres ? await appliquer(id, x.apres) : null;
+  const apres = x.apres ? await appliquer(id, x.apres, c) : null;
   await marquer(c.base, id, message, 'envoye', apres, { sujet, texte });
   console.log(`[a-valider] ${id.slice(0, 8)} ${x.canal} envoyé${apres ? ` (${apres})` : ''}`);
   return retour(id, { fait: apres ? 'envoye_sans_ligne' : 'envoye', ...(apres ? { detail: apres } : {}) });

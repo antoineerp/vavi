@@ -2,10 +2,10 @@
 /**
  * Les gestes de l'écran « Agents » (`lib/agents/la-conso.ts`) : mettre un agent en pause ou le reprendre, poser le plafond
  * de jetons du mois pour toute l'app, lancer maintenant un agent à heure fixe, créer la clé des appels entrants. Chacun vérifie le compte connecté et que le
- * projet est à lui.
+ * projet est à lui ; les trois premiers servent aussi l'espace du client, à qui en a le droit (07/12).
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuGeste } from '@/app/_partage/la-console';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lirePlafond, TOUTE_L_APP } from '@/lib/agents/la-conso';
 import { SECRET_DES_APPELS_ENTRANTS, uneCleNeuve } from '@/lib/agents/l-appel-entrant';
@@ -15,7 +15,15 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOM = /^[a-z][a-z0-9_]{0,62}$/;
 const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/agents?${new URLSearchParams(q)}`);
 
+/** Le propriétaire, ou dans l'espace du client la personne qui a le droit `agents` (07/12). */
 async function laConsoleDuProjet(id: string) {
+  const { c, p } = await laConsoleDuGeste(id, `/projets/${id}/agents`, 'agents');
+  if (!p.lu) return retour(id, { erreur: 'panne' });
+  return c;
+}
+
+/** Le propriétaire seul (la clé des appels entrants se lit en clair : jamais dans l'espace du client). */
+async function laConsoleDuProprietaire(id: string) {
   const c = await laConsole(`/projets/${id}/agents`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) return retour(id, { erreur: 'panne' });
@@ -60,7 +68,7 @@ export async function lancerMaintenant(id: string, agent: string) {
  */
 export async function creerLaCleDesAppels(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsoleDuProjet(id);
+  const c = await laConsoleDuProprietaire(id);
   const r = await c.projets.poserUnSecret(c.compte, id, SECRET_DES_APPELS_ENTRANTS, scellerUnSecret(id, SECRET_DES_APPELS_ENTRANTS, uneCleNeuve()));
   if (!r.lu) return retour(id, { erreur: 'panne' });
   retour(id, { fait: 'cle' });

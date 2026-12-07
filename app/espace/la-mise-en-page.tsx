@@ -10,11 +10,16 @@ import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lesDroitsDansLEspace, laMarqueDuProprietaire } from '@/app/_partage/la-console';
 import { laLangue } from '@/app/_partage/la-langue';
 import { LAdressePropre } from './l-adresse-propre';
+import { ECRANS_DE_L_ESPACE, type EcranDeLEspace } from '@/lib/projets/l-espace-du-client';
 
 const MOTS = {
-  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
-  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
+  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', valider: 'À valider', agents: 'Agents', cles: 'Clés', connecteurs: 'Connecteurs', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
+  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', valider: 'To approve', agents: 'Agents', cles: 'Keys', connecteurs: 'Connectors', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
 } as const;
+
+/** PURE — les écrans de l'espace que ces droits ouvrent, dans l'ordre de `ECRANS_DE_L_ESPACE`. */
+export const lesEcransOuverts = (droits: readonly string[]): readonly EcranDeLEspace[] =>
+  (Object.keys(ECRANS_DE_L_ESPACE) as EcranDeLEspace[]).filter((e) => droits.includes(ECRANS_DE_L_ESPACE[e].droit));
 
 /** Ce que l'espace sait du site : son nom, son logo, l'agence qui le gère (avec l'offre Agence), les droits de la personne. */
 export async function leSiteDeLEspace(projet: string, courriel: string | null) {
@@ -30,7 +35,7 @@ export async function leSiteDeLEspace(projet: string, courriel: string | null) {
 export async function MiseEnPageDeLEspace({ projet, courriel, ici, children }: { readonly projet: string; readonly courriel: string | null; readonly ici: string; readonly children: ReactNode }) {
   const [s, langue] = await Promise.all([leSiteDeLEspace(projet, courriel), laLangue()]);
   const m = MOTS[langue];
-  const ecrans = s?.droits ? (['contenu', 'visites', 'referencement'] as const).filter((d) => (s.droits!.droits as readonly string[]).includes(d)) : [];
+  const ecrans = s?.droits ? lesEcransOuverts(s.droits.droits) : [];
   return (
     <div className="espace" style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column' }}>
       <LAdressePropre />

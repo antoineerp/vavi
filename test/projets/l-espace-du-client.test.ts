@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { desEcransDerriereUnCompte, laCleDeLEspace, leJeton, leJetonLu, leProjetDeLHote, sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
-import { lesDroitsLus } from '@/lib/projets/les-invites';
+import { desEcransDerriereUnCompte, ECRANS_DE_L_ESPACE, lEcranDeLEspace, laCleDeLEspace, leJeton, leJetonLu, leProjetDeLHote, sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
+import { DROITS_D_UN_INVITE, lesDroitsLus } from '@/lib/projets/les-invites';
 import { lExpediteurNomme } from '@/lib/formulaires/sur-supabase';
 
 const P = '11111111-2222-4333-8444-555555555555';
@@ -57,6 +57,14 @@ describe('les droits d’un invité', () => {
     expect(lesDroitsLus(['publier', 'contenu', 'contenu', 'tout'])).toEqual(['contenu', 'publier']);
     expect(lesDroitsLus('visites')).toEqual(['visites']);
     expect(lesDroitsLus(null)).toEqual([]);
+  });
+  // Antoine, 07/12 : gérer les agents, valider leur travail, changer ses clés — chacun un droit coché par invité.
+  it('agents, travail à valider et clés sont des droits ; chaque écran de l’espace en demande un', () => {
+    expect(lesDroitsLus(['cles', 'agents', 'a_valider'])).toEqual(['agents', 'a_valider', 'cles']);
+    for (const e of Object.values(ECRANS_DE_L_ESPACE)) expect(DROITS_D_UN_INVITE).toContain(e.droit);
+    expect(lEcranDeLEspace('a-valider')).toBe('valider');
+    expect(lEcranDeLEspace('secrets')).toBe('cles');
+    expect(lEcranDeLEspace('donnees')).toBeNull();
   });
 });
 

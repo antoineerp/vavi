@@ -12,7 +12,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { lAppDeLHote, type DomainesActifs } from '@/lib/publication/les-adresses-des-apps';
 
-export { ECRANS_DE_L_ESPACE, leCheminDeLEspace } from '@/lib/publication/les-adresses-des-apps';
+export { ECRANS_DE_L_ESPACE, lEcranDeLEspace, leCheminDeLEspace, type EcranDeLEspace } from '@/lib/publication/les-adresses-des-apps';
 
 /** L'adresse de l'espace, à l'hôte du site. */
 export const ADRESSE_DE_L_ESPACE = '/manage';
