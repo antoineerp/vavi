@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { c } = await leProjet(id, 'planning');
+  const { c } = await leProjet(id, 'planning', { droit: 'donnees' });
   const f = await c.projets.fichiers(c.compte, id);
   const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   const t = m?.lu ? m.manifeste.tables.find((x) => x.periode) : undefined;

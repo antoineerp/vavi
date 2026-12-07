@@ -6,6 +6,7 @@ import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { lesComptesAvecLeursRoles, lesComptesSurSupabase } from '@/lib/donnees/les-comptes-de-l-app';
 import { leProjet, ERREURS } from '../le-projet';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import { lesFichesDuCompte, lesTablesDeFiches } from '@/lib/donnees/les-fiches';
 import { donneesSurSupabase, type Ligne } from '@/lib/donnees/sur-supabase';
 import { changerLInvitation, changerLeRole, deconnecter, relierLaFiche } from './gestes';
@@ -42,8 +43,9 @@ const MOTS = {
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, date } = await leProjet(id, 'utilisateurs');
-  const m = MOTS[c.langue];
+  // Sert aussi l'espace du client (07/12), à qui a le droit `utilisateurs`.
+  const { c, t, date } = await leProjet(id, 'utilisateurs', { droit: 'utilisateurs' });
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
   const schema = schemaDuProjet(id)!;
   const [lus, f] = await Promise.all([lesComptesSurSupabase(c.base, schema, Date.now()), c.projets.fichiers(c.compte, id)]);
   const manifeste = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;

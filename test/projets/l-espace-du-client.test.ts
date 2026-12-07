@@ -64,7 +64,8 @@ describe('les droits d’un invité', () => {
     for (const e of Object.values(ECRANS_DE_L_ESPACE)) expect(DROITS_D_UN_INVITE).toContain(e.droit);
     expect(lEcranDeLEspace('a-valider')).toBe('valider');
     expect(lEcranDeLEspace('secrets')).toBe('cles');
-    expect(lEcranDeLEspace('donnees')).toBeNull();
+    expect(lEcranDeLEspace('versions')).toBeNull();
+    expect(lesDroitsLus(['utilisateurs', 'messages', 'commandes', 'donnees'])).toEqual(['messages', 'donnees', 'commandes', 'utilisateurs']);
   });
 });
 

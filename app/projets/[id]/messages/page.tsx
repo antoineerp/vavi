@@ -11,6 +11,7 @@ import { laRaisonDuSpam, laReponseA, laVueDemandee, lesMessagesDeLaVue, leResume
 import type { EtatDuCourriel } from '@/lib/formulaires/les-messages';
 import { rangerUnMessage, reglerLeCourriel } from '../gestes';
 import { leProjet, ERREURS } from '../le-projet';
+import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,9 +43,10 @@ const MOTS = {
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { c, t, date } = await leProjet(id, 'messages');
+  // Sert aussi l'espace du client (07/12), à qui a le droit `messages` : l'adresse qui les reçoit reste au propriétaire.
+  const { c, t, date } = await leProjet(id, 'messages', { droit: 'messages' });
   const fr = c.langue === 'fr';
-  const m = MOTS[c.langue];
+  const m = c.espace ? sansLaPlateforme(MOTS[c.langue], c.qui, c.langue) : MOTS[c.langue];
   const [messages, reglages] = await Promise.all([boiteSurSupabase(c.base).lister(id, 1000), c.projets.reglages(c.compte, id)]);
   const tous = messages.lu ? messages.valeur : [];
   const resume = leResumeDesFormulaires(tous);
@@ -130,7 +132,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>
       )}
 
-      <form action={reglerLeCourriel.bind(null, id)} className="carte" autoComplete="off">
+      {!c.espace && <form action={reglerLeCourriel.bind(null, id)} className="carte" autoComplete="off">
         <h2>{fr ? 'Recevoir les messages par courriel' : 'Receive messages by e-mail'}</h2>
         <p className="attenue">{courrier ? m.envoiBranche : t.messagesSansCourriel}</p>
         <label htmlFor="courriel">{fr ? 'Adresse qui reçoit les messages des formulaires' : 'Address that receives form messages'}</label>
@@ -141,7 +143,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <button type="submit">{fr ? 'Enregistrer' : 'Save'}</button>
           </>
         ) : <p className="attenue">{fr ? `Les messages arrivent à l’adresse de votre compte (${c.courriel}). Le choix d’une autre adresse arrive avec la prochaine mise à jour de la base.` : `Messages go to your account address (${c.courriel}). Choosing another address comes with the next database update.`}</p>}
-      </form>
+      </form>}
       <div className="carte"><h2>{fr ? 'Le tri du spam' : 'Spam sorting'}</h2><p className="attenue">{m.commentJuge}</p></div>
     </main>
   );

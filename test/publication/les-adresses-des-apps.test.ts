@@ -86,8 +86,17 @@ describe('l’espace du client, à l’hôte du site', () => {
     expect(laDecision(site, `/projets/${P}/a-valider`, '?fait=envoye', o)).toEqual({ faire: 'rediriger', adresse: '/manage/valider?fait=envoye' });
     expect(laDecision(site, `/projets/${P}/secrets`, '?fait=secret_remplace', o)).toEqual({ faire: 'rediriger', adresse: '/manage/cles?fait=secret_remplace' });
   });
+  // Antoine, 07/12 : messages, données, commandes, comptes de l'app — et leur export CSV, à l'adresse de l'espace.
+  it('messages, données, planning, commandes, utilisateurs ; l’export garde son adresse dans l’espace', () => {
+    for (const [ici, ecran] of [['messages', 'messages'], ['donnees', 'donnees'], ['planning', 'planning'], ['commandes', 'commandes'], ['utilisateurs', 'utilisateurs']]) {
+      expect(laDecision(site, `/manage/${ici}`, '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/${ecran}` });
+    }
+    expect(laDecision(site, '/manage/donnees/csv', '?table=produits', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/donnees/csv` });
+    expect(laDecision(site, `/projets/${P}/messages/csv`, '?vue=spam', o)).toEqual({ faire: 'rediriger', adresse: '/manage/messages/csv?vue=spam' });
+    for (const c of ['/manage/csv', '/manage/entrer/csv', '/manage/secrets/csv']) expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });
+  });
   it('rien d’autre de la console : un écran non ouvert, un autre projet, restent à l’app', () => {
-    for (const c of ['/manage/donnees', '/manage/secrets', '/manage/a-valider', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/donnees`]) {
+    for (const c of ['/manage/versions', '/manage/secrets', '/manage/a-valider', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/versions`]) {
       expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });
     }
   });

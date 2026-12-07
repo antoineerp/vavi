@@ -1,7 +1,7 @@
 'use server';
-/** Les gestes de la console sur les comptes de l'app : déconnecter un compte partout, donner ou retirer un rôle déclaré. Le projet est vérifié au compte connecté. */
+/** Les gestes de la console sur les comptes de l'app : déconnecter un compte partout, donner ou retirer un rôle déclaré. Le projet est vérifié au compte connecté ; dans l'espace du client, à qui a le droit `utilisateurs` (07/12). */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsoleDuGeste } from '@/app/_partage/la-console';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { changerUnRole, deconnecterPartout, inviterAvecUnRole, unRoleDeclare } from '@/lib/donnees/les-comptes-de-l-app';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
@@ -13,7 +13,7 @@ const retour = (id: string, q: Record<string, string>): never => redirect(`/proj
 
 export async function deconnecter(id: string, compte: string) {
   if (!ID.test(id) || !ID.test(compte)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/utilisateurs`);
+  const { c } = await laConsoleDuGeste(id, `/projets/${id}/utilisateurs`, 'utilisateurs');
   const p = await c.projets.lire(c.compte, id);
   const schema = schemaDuProjet(id);
   if (!p.lu || !p.valeur || !schema) retour(id, { erreur: 'panne' });
@@ -25,7 +25,7 @@ export async function deconnecter(id: string, compte: string) {
 /** Donner (formulaire : `role`) ou retirer un rôle d'app.json à un compte de l'app. */
 export async function changerLeRole(id: string, compte: string, donner: boolean, roleRetire: string | null, f: FormData) {
   if (!ID.test(id) || !ID.test(compte)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/utilisateurs`);
+  const { c } = await laConsoleDuGeste(id, `/projets/${id}/utilisateurs`, 'utilisateurs');
   const [p, fichiers] = await Promise.all([c.projets.lire(c.compte, id), c.projets.fichiers(c.compte, id)]);
   const schema = schemaDuProjet(id);
   if (!p.lu || !p.valeur || !schema || !fichiers.lu) retour(id, { erreur: 'panne' });
@@ -41,7 +41,7 @@ export async function changerLeRole(id: string, compte: string, donner: boolean,
 /** Inviter une adresse avec un rôle d'app.json (formulaire : `email`, `role`), ou retirer une invitation. */
 export async function changerLInvitation(id: string, inviter: boolean, retiree: { readonly email: string; readonly role: string } | null, f: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/utilisateurs`);
+  const { c } = await laConsoleDuGeste(id, `/projets/${id}/utilisateurs`, 'utilisateurs');
   const [p, fichiers] = await Promise.all([c.projets.lire(c.compte, id), c.projets.fichiers(c.compte, id)]);
   const schema = schemaDuProjet(id);
   if (!p.lu || !p.valeur || !schema || !fichiers.lu) retour(id, { erreur: 'panne' });
@@ -59,7 +59,7 @@ export async function changerLInvitation(id: string, inviter: boolean, retiree: 
 /** Relier une fiche (formulaire : `ligne` ; vide : délier) d'une table de fiches d'app.json au compte. */
 export async function relierLaFiche(id: string, compte: string, table: string, f: FormData) {
   if (!ID.test(id) || !ID.test(compte) || !/^[a-z_][a-z0-9_]{0,62}$/.test(table)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/utilisateurs`);
+  const { c } = await laConsoleDuGeste(id, `/projets/${id}/utilisateurs`, 'utilisateurs');
   const [p, fichiers] = await Promise.all([c.projets.lire(c.compte, id), c.projets.fichiers(c.compte, id)]);
   const schema = schemaDuProjet(id);
   const m = fichiers.lu ? leManifesteStocke(fichiers.valeur.get('app.json')) : null;
