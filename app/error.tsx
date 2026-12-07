@@ -7,9 +7,10 @@
  */
 import { useEffect } from 'react';
 import { unstable_isUnrecognizedActionError as estUnGesteInconnu } from 'next/navigation';
+import { signalerAuServeur } from './_partage/le-temoin-des-erreurs';
 
 export default function Erreur({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => { console.error(error); signalerAuServeur('ecran', error); }, [error]);
   const fr = typeof document === 'undefined' || document.documentElement.lang !== 'en';
   const misAJour = estUnGesteInconnu(error);
   return (
