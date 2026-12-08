@@ -14,6 +14,9 @@ import { libellesPour } from '../lib/libelles';
 import { langueCourante } from '../lib/langue';
 import { APP } from '../lib/app';
 import { lesVisiteursOntUnCompte } from '../lib/le-menu';
+import { enApercu } from '../lib/env';
+import { projetServi } from '../lib/plateforme';
+import { entreeDuProprietaire } from '../lib/l-entree-du-proprietaire';
 import { Patience, RolesIllisibles } from './etats';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -68,10 +71,17 @@ export function Porte() {
   // Sans comptes de visiteurs, seule une personne invitée crée le sien ici (son rôle l'attend sur ce courriel) : la porte
   // le lui dit, au lieu d'offrir l'inscription à tous (30/11 : une app privée proposait « Créer un compte »).
   const inscription = visiteurs || APP.roles.some((r) => r.obtenu === 'invitation' || r.obtenu === 'habilitation');
+  const proprietaire = entreeDuProprietaire({ apercu: enApercu(), console: typeof window === 'undefined' ? undefined : window.__VAVI_CONSOLE__, projet: projetServi() });
 
   return (
     <div data-cadre="porte" className="mx-auto grid w-full max-w-md gap-8 px-6 py-16">
       <h1 className="text-3xl font-semibold">{`${L.entrerDans} ${APP.nom}`}</h1>
+      {proprietaire ? (
+        <p data-cadre="entree-du-proprietaire" className="rounded-xl border border-border bg-card p-4 text-sm">
+          {L.votreApp}{' '}
+          <a href={proprietaire} target="_top" className="font-semibold underline underline-offset-4">{L.entrerDepuisVavi}</a>
+        </p>
+      ) : null}
       <form onSubmit={envoyer} className="space-y-4 rounded-xl border border-border bg-card p-6" aria-label={action}>
         <div>
           <label htmlFor="porte-courriel" className="block text-sm">{L.courriel}</label>
