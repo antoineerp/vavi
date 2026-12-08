@@ -11,7 +11,10 @@ import { leProjet } from './le-projet';
 import { enregistrer, importer, restaurer, supprimer } from './gestes';
 import { MOTS } from './textes';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
-import { laFenetre, leLundi, lePlanning, plusJours } from '@/lib/donnees/le-planning';
+import { laFenetre, leLundi, lePlanning, lePremierDuMois, lesJoursDuMois, plusJours, plusMois, type Fermeture } from '@/lib/donnees/le-planning';
+import { clientDeService } from '@/lib/supabase/service';
+import { leProjetServi } from '@/lib/projets/les-projets';
+import { lesDisponibilitesTenues } from '@/lib/calendriers/les-disponibilites';
 import { LePlanning } from './le-planning';
 import { laCellule, type Mots, type References } from './la-cellule';
 
@@ -44,13 +47,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     p.donnees.corbeille(p.schema, t.nom).then((c) => (c.lu ? c.valeur : [])),
   ]);
   // Le planning d'une table à période : la semaine demandée, à l'heure de Paris (`lib/donnees/le-planning`).
-  const vuePlanning = Boolean(t.periode) && q.vue === 'planning';
+  // Le mois (08/12, Antoine : « hebdomadaire ou mensuel ») : la même grille, une case par jour du mois.
+  const vueMois = Boolean(t.periode) && q.vue === 'mois';
+  const vuePlanning = Boolean(t.periode) && (q.vue === 'planning' || vueMois);
   const lundi = leLundi(q.semaine);
-  const fenetre = laFenetre(lundi);
-  const duPlanning = vuePlanning && t.periode ? await p.donnees.periode(p.schema, t.nom, t.periode.debut, t.periode.fin, fenetre.du, fenetre.au) : null;
+  const premier = vueMois ? lePremierDuMois(q.mois) : lundi;
+  const nombre = vueMois ? lesJoursDuMois(premier) : 7;
+  const fenetre = laFenetre(premier, nombre);
+  const [duPlanning, fermetures] = await Promise.all([
+    vuePlanning && t.periode ? p.donnees.periode(p.schema, t.nom, t.periode.debut, t.periode.fin, fenetre.du, fenetre.au) : null,
+    vuePlanning && t.periode?.exclusive ? lesFermetures(id, p.schema, t.nom) : [],
+  ]);
   const colonneRessource = t.periode?.ressource ? t.colonnes.find((c) => c.nom === t.periode!.ressource) : undefined;
   const ordre = colonneRessource?.type === 'reference' ? (references.get(colonneRessource.table ?? '') ?? []).map((x) => x.id) : colonneRessource?.valeurs ?? [];
-  const planning = duPlanning?.lu ? lePlanning(t, duPlanning.valeur, lundi, ordre) : null;
+  const planning = duPlanning?.lu ? lePlanning(t, duPlanning.valeur, premier, ordre, nombre, fermetures) : null;
   const enCours = q.ligne && ID.test(q.ligne)
     ? (lues.lu ? lues.valeur.lignes.find((l) => l.id === q.ligne) : undefined) ?? (duPlanning?.lu ? duPlanning.valeur.find((l) => l.id === q.ligne) : undefined) ?? null : null;
   const formulaire = q.nouvelle === '1' ? 'nouvelle' : enCours ? 'modifier' : null;
@@ -67,7 +77,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : q.pourquoi === FONCTION_ABSENTE ? (m.erreurs.miseAJour ?? null)
     : q.erreur ? `${m.erreurs[q.erreur] ?? q.erreur}${q.champ ? ` ${q.champ} (${q.pourquoi})` : q.pourquoi ? ` ${q.pourquoi}` : ''}` : null;
   const panne = (pourquoi: string): string => (pourquoi === FONCTION_ABSENTE ? (m.erreurs.miseAJour ?? "") : `${m.erreurs.panne} (${pourquoi})`);
-  const lien = (o: Record<string, string>) => `/projets/${id}/donnees?${new URLSearchParams({ table: t.nom, ...(cherche ? { q: cherche } : {}), ...(vuePlanning ? { vue: 'planning', semaine: lundi } : {}), ...o })}`;
+  const lien = (o: Record<string, string>) => `/projets/${id}/donnees?${new URLSearchParams({ table: t.nom, ...(cherche ? { q: cherche } : {}), ...(vueMois ? { vue: 'mois', mois: premier } : vuePlanning ? { vue: 'planning', semaine: lundi } : {}), ...o })}`;
 
   return (
     <main className="console">
@@ -114,12 +124,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {t.periode && (
           <nav className="ligne" aria-label={m.vues}>
             {vuePlanning ? <Link href={`/projets/${id}/donnees?table=${t.nom}`}>{m.liste}</Link> : <strong>{m.liste}</strong>}
-            {vuePlanning ? <strong>{m.planning}</strong> : <Link href={`/projets/${id}/donnees?table=${t.nom}&vue=planning`}>{m.planning}</Link>}
+            {vuePlanning && !vueMois ? <strong>{m.planning}</strong> : <Link href={`/projets/${id}/donnees?table=${t.nom}&vue=planning`}>{m.planning}</Link>}
+            {vueMois ? <strong>{m.mois}</strong> : <Link href={`/projets/${id}/donnees?table=${t.nom}&vue=mois`}>{m.mois}</Link>}
+            {t.periode.exclusive && !p.qui && <Link href={`/projets/${id}/disponibilites?table=${t.nom}`}>{m.disponibilites}</Link>}
           </nav>
         )}
-        {formulaire && <LeFormulaire id={id} t={t} ligne={enCours} defauts={enCours ? {} : defauts} depuis={vuePlanning ? { vue: 'planning', semaine: lundi } : {}} references={references} m={m} langue={p.langue} annuler={lien({})} />}
+        {formulaire && <LeFormulaire id={id} t={t} ligne={enCours} defauts={enCours ? {} : defauts} depuis={vueMois ? { vue: 'mois', mois: premier } : vuePlanning ? { vue: 'planning', semaine: lundi } : {}} references={references} m={m} langue={p.langue} annuler={lien({})} />}
         {vuePlanning ? (duPlanning && !duPlanning.lu ? <p role="alert">{panne(duPlanning.pourquoi)}</p>
-          : planning && <LePlanning planning={planning} t={t} m={m} langue={p.langue} references={references} lien={lien} semaine={(n) => `/projets/${id}/donnees?table=${t.nom}&vue=planning&semaine=${plusJours(lundi, 7 * n)}`} aujourdhui={`/projets/${id}/donnees?table=${t.nom}&vue=planning`} />)
+          : planning && <LePlanning planning={planning} t={t} m={m} langue={p.langue} references={references} lien={lien} mois={vueMois} semaine={(n) => (vueMois ? `/projets/${id}/donnees?table=${t.nom}&vue=mois&mois=${plusMois(premier, n)}` : `/projets/${id}/donnees?table=${t.nom}&vue=planning&semaine=${plusJours(lundi, 7 * n)}`)} aujourdhui={`/projets/${id}/donnees?table=${t.nom}&vue=${vueMois ? 'mois' : 'planning'}`} />)
         : !lues.lu ? <p role="alert">{panne(lues.pourquoi)}</p> : lues.valeur.lignes.length === 0 ? <p className="attenue">{m.aucune}</p> : (
           <>
             <div className="ligne" style={{ justifyContent: 'space-between' }}>
@@ -190,7 +202,7 @@ async function lesReferences(p: Extract<Awaited<ReturnType<typeof leProjet>>, { 
 }
 
 
-function LeFormulaire({ id, t, ligne, defauts = {}, depuis, references, m, langue, annuler }: { id: string; t: TableDeLaConsole; ligne: Ligne | null; defauts?: Readonly<Record<string, string>>; depuis: { vue?: string; semaine?: string }; references: References; m: Mots; langue: 'fr' | 'en'; annuler: string }) {
+function LeFormulaire({ id, t, ligne, defauts = {}, depuis, references, m, langue, annuler }: { id: string; t: TableDeLaConsole; ligne: Ligne | null; defauts?: Readonly<Record<string, string>>; depuis: { vue?: string; semaine?: string; mois?: string }; references: References; m: Mots; langue: 'fr' | 'en'; annuler: string }) {
   const valeur = (c: Colonne): string => {
     const v = ligne?.[c.nom];
     if (v === null || v === undefined) return defauts[c.nom] ?? '';
@@ -225,3 +237,11 @@ function LeFormulaire({ id, t, ligne, defauts = {}, depuis, references, m, langu
   );
 }
 
+/** Les fermetures posées dans « Disponibilités » ; aucune quand la base ne les a pas encore (posée avant le 08/12). */
+async function lesFermetures(id: string, schema: string, table: string): Promise<Fermeture[]> {
+  const base = clientDeService();
+  const servi = await leProjetServi(base, id);
+  if (!servi.lu || !servi.valeur) return [];
+  const d = await lesDisponibilitesTenues({ base, proprietaire: servi.valeur.proprietaire, schema, table });
+  return d.lu ? d.valeur.fermetures.map((f) => ({ ressource: f.ressource, debut: f.debut, fin: f.fin })) : [];
+}

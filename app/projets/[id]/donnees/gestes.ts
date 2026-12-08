@@ -13,11 +13,12 @@ import { leProjet } from './le-projet';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/donnees?${new URLSearchParams(q)}`);
 
-/** Où revenir après un geste : le planning de la semaine d'où il part, sinon la liste. */
-const laVue = (v: { vue?: string; semaine?: string }): Record<string, string> =>
-  (v.vue === 'planning' ? { vue: 'planning', ...(v.semaine && /^\d{4}-\d{2}-\d{2}$/.test(v.semaine) ? { semaine: v.semaine } : {}) } : {});
+/** Où revenir après un geste : le planning de la semaine ou du mois d'où il part, sinon la liste. */
+const laVue = (v: { vue?: string; semaine?: string; mois?: string }): Record<string, string> =>
+  (v.vue === 'planning' ? { vue: 'planning', ...(v.semaine && /^\d{4}-\d{2}-\d{2}$/.test(v.semaine) ? { semaine: v.semaine } : {}) }
+    : v.vue === 'mois' ? { vue: 'mois', ...(v.mois && /^\d{4}-\d{2}-\d{2}$/.test(v.mois) ? { mois: v.mois } : {}) } : {});
 
-export async function enregistrer(id: string, table: string, ligne: string | null, depuis: { vue?: string; semaine?: string }, formulaire: FormData) {
+export async function enregistrer(id: string, table: string, ligne: string | null, depuis: { vue?: string; semaine?: string; mois?: string }, formulaire: FormData) {
   if (!ID.test(id) || (ligne !== null && !ID.test(ligne))) redirect('/projets');
   const p = await leProjet(id);
   if (!p.ok) retour(id, { erreur: p.pourquoi });

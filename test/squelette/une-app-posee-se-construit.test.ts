@@ -38,6 +38,24 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
     expect(code.includes('visuel:"gauche",espacement:"ample"'), 'le réglage de chambres').toBe(true);
   }, 600_000);
 
+  // 08/12 (Antoine, « une vraie gestion de planning ») : le sélecteur de créneaux du visiteur et le calendrier semaine/mois
+  // se construisent dans une app qui réserve.
+  it('<Disponibilites> et <Calendrier vue="semaine"> se construisent', async () => {
+    const m = unManifeste({ nature: 'site', nom: 'Essai planning',
+      roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
+      tables: [{ nom: 'rdv', libelle: 'Rendez-vous', appartenance: 'personnelle', lecture: ['gerant'], ecriture: ['gerant', 'visiteur'],
+        champs: [{ nom: 'nom', libelle: 'Nom', type: 'texte', obligatoire: true }, { nom: 'debut', libelle: 'Début', type: 'date_heure', obligatoire: true },
+          { nom: 'fin', libelle: 'Fin', type: 'date_heure', obligatoire: true }],
+        periode: { debut: 'debut', fin: 'fin', libelle: 'nom', exclusive: true, disponibilites: { horaires: { lun: [['09:00', '18:00']] }, creneau: 30 } } }] });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', "import { PUBLIC } from '@/lib/acces';\nimport { Disponibilites } from '@/briques/Disponibilites';\nimport { Calendrier } from '@/briques/Calendrier';\nexport const acces = PUBLIC;\nexport default function Accueil() {\n  return <section><h1>Réserver</h1><Disponibilites table=\"rdv\" onChoisir={(p) => console.log(p.debut, p.fin)} /><Disponibilites table=\"rdv\" vue=\"jours\" nuits onChoisir={() => undefined} /><Calendrier table=\"rdv\" lignes={[]} date=\"debut\" fin=\"fin\" vue=\"semaine\" /></section>;\n}\n");
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+    const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
+    for (const t of ['data-disponibilites', 'Semaine précédente']) expect(code.includes(t), t).toBe(true);
+  }, 600_000);
+
   // INCIDENT 04/12 (Antoine, OneBotBike repris dans vavi : « une vieille icône de panier », « on ne voit pas le bouton de
   // connexion ») : le chrome d'une boutique dessine son panier et son compte à l'allure du site (`icone`, `forme`), et une
   // boutique au seul rôle du propriétaire montre « Se connecter » à ses acheteurs.

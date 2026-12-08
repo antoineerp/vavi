@@ -1,7 +1,7 @@
 -- LES OCCUPATIONS — écrit par scripts/ecrire-la-migration-du-socle.ts depuis lib/relais/la-plateforme-pour-un-compte.ts.
 -- Ne pas modifier à la main : modifier la source, puis relancer le script.
 -- ============================================================================
--- LA PLATEFORME POUR UN COMPTE — les fonctions d'une app que SEULE la plateforme appelle (coffre, quotas, propositions de l'IA, pièces jointes, imports, occupations d'une période, calendriers lus ailleurs)
+-- LA PLATEFORME POUR UN COMPTE — les fonctions d'une app que SEULE la plateforme appelle (coffre, quotas, propositions de l'IA, pièces jointes, imports, occupations d’une période, calendriers lus ailleurs, disponibilités et fermetures)
 -- ============================================================================
 GRANT authenticated TO service_role;
 
@@ -24,7 +24,7 @@ BEGIN
   IF p_schema IS NULL OR p_schema !~ '^app_[a-z0-9_]{1,59}$' THEN
     RAISE EXCEPTION 'plateforme : schéma refusé (%)', p_schema USING ERRCODE = '22023';
   END IF;
-  IF p_fonction IS NULL OR p_fonction !~ '^(coffre_preparer|coffre_poser_le_dossier|coffre_enregistrer|coffre_le_fichier|coffre_retirer|coffre_vider|quotas_consommer|quotas_peut_consommer|piece_joindre|piece_de_la_ligne|[a-z][a-z0-9_]{0,40}_proposer|[a-z][a-z0-9_]{0,40}_importer|[a-z][a-z0-9_]{0,40}_occupations|[a-z][a-z0-9_]{0,40}_externes|[a-z][a-z0-9_]{0,40}_ailleurs)$' THEN
+  IF p_fonction IS NULL OR p_fonction !~ '^(coffre_preparer|coffre_poser_le_dossier|coffre_enregistrer|coffre_le_fichier|coffre_retirer|coffre_vider|quotas_consommer|quotas_peut_consommer|piece_joindre|piece_de_la_ligne|[a-z][a-z0-9_]{0,40}_proposer|[a-z][a-z0-9_]{0,40}_importer|[a-z][a-z0-9_]{0,40}_occupations|[a-z][a-z0-9_]{0,40}_externes|[a-z][a-z0-9_]{0,40}_ailleurs|[a-z][a-z0-9_]{0,40}_disponibilites|[a-z][a-z0-9_]{0,40}_horaires|[a-z][a-z0-9_]{0,40}_fermer|[a-z][a-z0-9_]{0,40}_rouvrir)$' THEN
     RAISE EXCEPTION 'plateforme : fonction non offerte (%)', coalesce(p_fonction, 'vide') USING ERRCODE = '42501';
   END IF;
   IF p_arguments IS NOT NULL AND jsonb_typeof(p_arguments) <> 'object' THEN

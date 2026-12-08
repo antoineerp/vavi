@@ -18,6 +18,7 @@ import { lesLiensRepares } from './les-liens';
 import { lesCyclesRepares, lireLesCycles } from './les-cycles';
 import { lireLaLigneVendueUneFois } from './la-ligne-vendue-une-fois';
 import { avecSesEtatsOuverts, Bornes, lireLIntegrite } from './l-integrite';
+import { Disponibilites, horairesLus } from './les-disponibilites';
 import { lireLesRegles, Plafond, Regle, Reserve, Unique } from './les-regles';
 import { CHIFFRES, Indicateur, lireLesIndicateurs } from './les-indicateurs';
 import { Cumul, lireUnCumul } from './les-cumuls';
@@ -161,6 +162,7 @@ export const Table = z.object({
     libre: z.array(Identifiant).default([]).describe('avec `exclusive` et un cycle : les états où la ligne ne tient plus sa place (annulée, refusée)'),
     nuits: z.boolean().default(false).describe('sur deux champs date : la ligne se compte en nuits (un séjour à l’hôtel, une location saisonnière, un camping) : elle occupe de son début à la veille de sa fin, le jour de la fin se libère pour l’arrivée suivante, et la fin vient après le début ; absente, une date occupe sa journée entière (une location du 10 au 12 prend le 12)'),
     capacite: z.union([z.number().int().min(1).max(100000), Identifiant]).optional().describe('avec `exclusive` : combien de lignes tiennent en même temps sur une ressource (les places d’un cours, les tables d’un restaurant) : un nombre, ou le champ entier de la table de la `ressource` qui le dit (salles.places) ; absente : une seule'),
+    disponibilites: Disponibilites.optional().describe('avec `exclusive` : quand on peut réserver. La base refuse une ligne hors des horaires, trop tôt ou trop loin (sauf le propriétaire dans la console) ; le propriétaire change les horaires et ferme des jours dans la console (« Disponibilités »), et `<Disponibilites>` du gabarit montre aux visiteurs les créneaux libres'),
   }).optional().describe('chaque ligne occupe une période, de son début à sa fin (la base refuse une fin avant le début) : elle se montre aussi sur une frise'),
   personnes: Identifiant.optional()
     .describe('le rôle dont chaque compte a SA ligne dans cette table, sa fiche (un technicien, un salarié, un client suivi) : la base pose la colonne `compte_id`, que le propriétaire relie à un compte dans la console (Utilisateurs) ; la page lit la fiche du compte connecté par `useMaFiche`, jamais en comparant une adresse recopiée dans un champ'),
@@ -239,7 +241,7 @@ export const Boutique = z.object({
 }).describe('ce que la vente de l’app sait de son vendeur : pays, devise, TVA, livraison, codes de remise');
 
 /** Les tables que la plateforme pose elle-même : aucune table d'app.json ne prend leur nom. */
-export const TABLES_DE_LA_PLATEFORME = ['membres', 'membres_invitations', 'membres_espaces', 'membres_choix', 'commande', 'coffre_documents', 'coffre_dossiers', 'occupations_externes'] as const;
+export const TABLES_DE_LA_PLATEFORME = ['membres', 'membres_invitations', 'membres_espaces', 'membres_choix', 'commande', 'coffre_documents', 'coffre_dossiers', 'occupations_externes', 'disponibilites'] as const;
 
 const Couleur = z.string().regex(/^#[0-9a-f]{6}$/i);
 /**
@@ -411,6 +413,10 @@ export const Manifeste = z.object({
         else if (cible.champs.find((c) => c.nom === cap)?.type !== 'entier') ctx.addIssue({ code: 'custom', message: `${t.nom}.periode.capacite : ${cible.nom}.${cap} n’est pas un champ entier` });
       }
       for (const e of t.periode.libre.filter((x) => !t.cycle?.etats.includes(x))) ctx.addIssue({ code: 'custom', message: `${t.nom}.periode.libre : ${e} n’est pas un état du cycle de ${t.nom}` });
+      const dispo = t.periode.disponibilites;
+      if (dispo && !t.periode.exclusive) ctx.addIssue({ code: 'custom', message: `${t.nom}.periode.disponibilites : seule une période \`exclusive\` (une réservation) a des disponibilités` });
+      const h = dispo?.horaires ? horairesLus(dispo.horaires) : null;
+      if (h && !h.lu) ctx.addIssue({ code: 'custom', message: `${t.nom}.periode.disponibilites.horaires : ${h.pourquoi}` });
     }
     for (const c of [...(t.identite ?? []), ...(t.vente ? [t.vente.prix, t.vente.libelle, t.vente.stock, t.vente.tva, t.vente.poids, t.vente.categorie, t.vente.options] : [])]) {
       if (c && !champs.has(c)) ctx.addIssue({ code: 'custom', message: `${t.nom} : le champ ${c} n'existe pas` });

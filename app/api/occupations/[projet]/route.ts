@@ -3,7 +3,7 @@
  * les périodes prises (début, fin, ressource) et la capacité, sans rien d'autre (ni qui, ni quoi). Une page la lit pour
  * montrer les créneaux libres, même à un visiteur sans compte (`lesOccupations` du gabarit). La base reste seule juge :
  * une réservation prise entre-temps est refusée à l'écriture (23P01).
- *   réponse : 200 `{ capacite, occupations: [{ debut, fin, ressource? }] }` ; 400 forme, 404 projet ou table, 429 débit, 503.
+ *   réponse : 200 `{ capacite, horaires, disponibilites: { creneau, delai, horizon, fuseau } | null, occupations: [{ debut, fin, ressource? }] }` (une fermeture est une occupation) ; 400 forme, 404 projet ou table, 429 débit, 503.
  *
  * Ce qu'il remplace : rien ; un visiteur ne voyait pas les réservations des autres, donc pas les places prises.
  */
@@ -49,5 +49,8 @@ export async function GET(requete: Request, { params }: { params: Promise<{ proj
     console.warn(`[occupations] ${projet.slice(0, 8)} ${table.nom} : ${r.pourquoi}`);
     return r.code === '22023' ? non(400, 'Une fenêtre de 400 jours au plus, du avant au.') : non(503, 'Les occupations n’ont pas pu être lues.');
   }
-  return Response.json(r.valeur, { status: 200, headers: ENTETES });
+  // Le pas, le délai, l'horizon et le fuseau d'app.json : la page grise d'avance ce que la base refuserait.
+  const d = table.periode?.disponibilites;
+  const regles = d ? { creneau: d.creneau ?? null, delai: d.delai ?? null, horizon: d.horizon ?? null, fuseau: d.fuseau } : null;
+  return Response.json({ ...(r.valeur as object), disponibilites: regles }, { status: 200, headers: ENTETES });
 }

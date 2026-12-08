@@ -7,7 +7,7 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes' | 'commandes';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'disponibilites' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes' | 'commandes';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
@@ -20,6 +20,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   referencement: { fr: 'Référencement (SEO)', en: 'Search (SEO)', sert: 'page titles and descriptions, Google verification, what Google and AI assistants read; the SEO agent (weekly report, proposals the owner applies or dismisses; it writes with the owner’s Anthropic key)' },
   versions: { fr: 'Versions', en: 'Versions', sert: 'every saved version; going back to one' },
   planning: { fr: 'Planning', en: 'Schedule', sert: 'the periods a table holds (bookings, appointments) on a calendar; a free slot opens a dated row' },
+  disponibilites: { fr: 'Disponibilités', en: 'Availability', sert: 'for a table that takes bookings: opening hours (shared or per resource), closures (holidays, works) set by the owner without Claude; the database refuses a booking outside them' },
   calendriers: { fr: 'Synchroniser les calendriers', en: 'Calendar sync', sert: 'for a table whose periods cannot overlap (a rental, a room): the iCal address vavi serves, to paste into Airbnb, Booking, Google Calendar…, and the iCal addresses of those platforms, pasted here, read every 15 minutes and just before each payment; a period taken elsewhere can no longer be booked in the app' },
   agents: { fr: 'Agents', en: 'Agents', sert: 'each agent of the app (work done without anyone): when it wakes up, its recent runs (result, error, AI tokens), pause and resume it, run a timed agent now; the AI tokens of this month per agent with an estimated cost, and a monthly token cap for the whole app, set by the owner' },
   resultats: { fr: 'Résultats', en: 'Results', sert: 'what the marketing and sales actions bring, over 7, 30 or 90 days vs the period before: visits → messages received → sales confirmed by Stripe (conversion rates), visits per campaign (utm_campaign), the outreach of the agents (prepared, sent, set aside, unsubscribes), the AI cost of the agents this month and per sale, and the `indicateurs` app.json declares (computed by the app database, as in its pages); a campaign-link maker (utm_source, utm_medium, utm_campaign); the Monday report emailed to the owner, on by default, turned off here' },

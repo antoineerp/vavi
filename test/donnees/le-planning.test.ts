@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lireLeManifeste } from '@/lib/backend/app/manifeste';
 import { sqlDeLaBase } from '@/lib/backend/pipeline/la-base';
 import { lesTablesDeLaConsole } from '@/lib/donnees/les-donnees';
-import { laFenetre, leLundi, lePlanning } from '@/lib/donnees/le-planning';
+import { laFenetre, leLundi, lePlanning, lePremierDuMois, lesJoursDuMois, plusMois } from '@/lib/donnees/le-planning';
 import { laMigrationDesDonnees, laMigrationDuPlanning } from '@/lib/donnees/le-sql-des-donnees';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from '../aides/un-postgres';
 
@@ -55,6 +55,17 @@ describe('le planning, pur', () => {
     expect(p.rangees[0]!.jours[4]![0]!.rendue).toBe(true);
     // 22 h 30 UTC le 1er mars, c'est 23 h 30 à Paris : le lundi.
     expect(p.rangees[2]!.jours[0]!.map((o) => o.id)).toEqual(['d']);
+  });
+  // 08/12 (Antoine : « calendrier hebdomadaire ou mensuel ») : le mois, et les fermetures de « Disponibilités ».
+  it('le mois : une case par jour ; une fermeture marque ses jours, pour sa ressource ou pour toutes', () => {
+    expect([lePremierDuMois('2027-02-17'), lesJoursDuMois('2027-02-01'), lesJoursDuMois('2028-02-01'), plusMois('2027-12-01', 1)]).toEqual(['2027-02-01', 28, 29, '2028-01-01']);
+    const fermetures = [{ ressource: 'Atelier', debut: '2027-02-09T23:00:00Z', fin: '2027-02-11T23:00:00Z' }, { ressource: null, debut: '2027-02-27T23:00:00Z', fin: '2027-02-28T23:00:00Z' }];
+    const p = lePlanning(t, [], '2027-02-01', ['Atelier', 'Bureau'], 28, fermetures);
+    expect(p.jours.length).toBe(28);
+    const fermes = (i: number) => p.rangees[i]!.fermes.flatMap((f, k) => (f ? [p.jours[k]] : []));
+    expect(fermes(0)).toEqual(['2027-02-10', '2027-02-11', '2027-02-28']);
+    expect(fermes(1)).toEqual(['2027-02-28']);
+    expect(laFenetre('2027-02-01', 28).au.toISOString()).toBe('2027-03-02T00:00:00.000Z');
   });
   it('la fenêtre lue déborde d’un jour de chaque côté (le fuseau de Paris)', () => {
     const f = laFenetre('2027-03-01');
