@@ -81,7 +81,12 @@ export interface Projets {
   notes(compte: string, projet: string): Promise<Issue<string | null>>;
   /** Écrit les notes si elles sont encore celles lues (`avant`) ; sinon rien d'écrit, les actuelles rendues. */
   ecrireLesNotes(compte: string, projet: string, notes: string | null, avant: string | null): Promise<Issue<{ readonly ecrites: true } | { readonly ecrites: false; readonly actuelles: string | null }>>;
+  /** Les textes que les notes ont eus, le plus récent remplacé d'abord (08/12). Illisibles tant que leur migration (20261208170000) n'est pas posée. */
+  notesAnciennes(compte: string, projet: string, combien: number): Promise<Issue<readonly NotesAnciennes[]>>;
 }
+
+/** Un texte des notes, gardé par la base quand il a été remplacé. */
+export interface NotesAnciennes { readonly notes: string | null; readonly remplaceesLe: string }
 
 /** Les réglages d'un projet que la personne pose dans la console. `null` : rien de posé (le courriel du compte sert). */
 export interface Reglages { readonly courrielDesMessages: string | null; readonly verificationGoogle: string | null; readonly inscriptionSansValidation: boolean }
@@ -215,6 +220,13 @@ export function projetsSurSupabase(base: SupabaseClient): Projets {
       if (r.data === true) return lu({ ecrites: true as const });
       const x = await base.from('vavi_projets').select('notes').eq('id', id).maybeSingle<{ notes: string | null }>();
       return x.error ? pasLu(x.error.message) : lu({ ecrites: false as const, actuelles: x.data?.notes ?? null });
+    },
+    async notesAnciennes(compte, id, combien) {
+      const refus = await aLui(compte, id);
+      if (refus) return pasLu(refus);
+      const r = await base.from('vavi_notes_anciennes').select('notes, remplacees_le').eq('projet', id).order('remplacees_le', { ascending: false }).order('id', { ascending: false }).limit(combien);
+      if (r.error) return pasLu(/vavi_notes_anciennes/.test(r.error.message) ? 'the notes history is not set up on this vavi server yet (migration 20261208170000)' : r.error.message);
+      return lu((r.data as { notes: string | null; remplacees_le: string }[]).map((x) => ({ notes: x.notes, remplaceesLe: x.remplacees_le })));
     },
     async fermerChantier(compte, id, chantier, issue) {
       const refus = await aLui(compte, id);

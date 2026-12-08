@@ -10,6 +10,7 @@
  *   - on ne publie que le build vert de l'arbre courant.
  * Les dépendances (base, magasin, build) sont passées : les essais jouent les gestes sans réseau.
  */
+import { lesLignesChangees } from '@/lib/projets/les-notes-changees';
 import { laFicheAilleurs } from './l-adresse';
 import { LE_PLAN_PAS_A_PAS } from '@/lib/resultats/le-plan';
 import { laConsoleDuProjet, laValidationGoogle, unReglage } from '@/lib/consignes/la-console';
@@ -338,8 +339,8 @@ async function lesNotesMontrees(c: Contexte, projet: string): Promise<{ readonly
 export const MODELE_DES_NOTES = [
   '## Client', '- who the site is for, their trade, audience, languages, contact person', '',
   '## Brand', '- colours, fonts, logo, tone of voice, words to use or avoid', '',
-  '## Decisions', '- 2026-12-06: a lasting choice of the person, and why (also what they refused)', '',
-  '## Requests', '- 2026-12-06: what the person asked, in their words; done / still to do',
+  '## Decisions', '- 2026-12-06: a lasting choice of the person, and why (also what they refused)', '- 2026-12-08: a newer choice (replaces: the line it contradicts, now removed)', '',
+  '## Requests', '- 2026-12-06: what the person asked, in their words; done / still to do', '- 2026-12-08: still to do: a page or feature not finished yet (removed once done)',
 ].join('\n');
 
 /** Les dernières demandes de la personne : le « pourquoi » de chaque version, daté, la plus récente d'abord. */
@@ -364,7 +365,10 @@ export async function ecrireLesNotes(c: Contexte, a: { project: string; notes: s
   const w = await c.projets.ecrireLesNotes(c.compte, a.project, texte, avant.valeur);
   if (!w.lu) return panne(w.pourquoi);
   if (!w.valeur.ecrites) { const x = w.valeur.actuelles; return refuser('conflit', `The project notes changed while you wrote them. Current notes (fingerprint ${x === null ? 'none' : empreinteDuFichier(x)}): ${JSON.stringify(x)}`, { geste: 'Merge your change into the current notes, then call `write_notes` again with their fingerprint.' }); }
-  return fait({ notes: { text: texte, fingerprint: texte === null ? 'none' : empreinteDuFichier(texte) } });
+  const ch = lesLignesChangees(avant.valeur, texte);
+  return fait({ notes: { text: texte, fingerprint: texte === null ? 'none' : empreinteDuFichier(texte) },
+    changed: { removed: ch.retirees, added: ch.ajoutees },
+    ...(ch.retirees.length ? { next: 'Tell the person, in their language, which lines you removed and why (done, or replaced by a newer decision). The console keeps every previous version of the notes, and the person can go back to one.' } : {}) });
 }
 
 /**

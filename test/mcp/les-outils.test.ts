@@ -12,7 +12,7 @@ import { derive } from '@/squelette/poser';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
 import type { Construction } from '@/lib/atelier/construire';
-import { appelerUnOutil, lesOutils, DEFINITIONS_DE_LA_VUE } from '@/lib/mcp/les-outils';
+import { appelerUnOutil, lesOutils, DEFINITIONS, DEFINITIONS_DE_LA_VUE } from '@/lib/mcp/les-outils';
 import { GESTES_D_UNE_LONGUE_CONVERSATION, type Contexte, type Rendu } from '@/lib/mcp/les-gestes';
 import { servirLeMcp } from '@/lib/mcp/le-serveur';
 import { desProjetsEnMemoire } from '../aides/des-projets-en-memoire';
@@ -524,6 +524,24 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect(ch.project_notes).toEqual({ text: '- Warm tone.\n- No purple.', fingerprint: lue });
     await ok('write_notes', { project, notes: '- Warm tone.\n- No purple.\n- Families.', read_fingerprint: lue });
     expect(((await ok('get_project_state', { project })).project_notes as { text: string }).text).toContain('Families');
+  });
+  it('08/12 — une décision contredite se remplace : write_notes rend les lignes retirées et ajoutées, la consigne dit de les dire ; l’ancien texte reste lisible', async () => {
+    const { project } = await unChantier();
+    const a = await ok('write_notes', { project, notes: '## Decisions\n- 2026-12-01: a score out of 10\n- 2026-12-01: warm tone', read_fingerprint: 'none' });
+    expect(a.changed).toEqual({ removed: [], added: ['- 2026-12-01: a score out of 10', '- 2026-12-01: warm tone'] });
+    expect(a.next).toBeUndefined();
+    const b = await ok('write_notes', { project, read_fingerprint: (a.notes as { fingerprint: string }).fingerprint,
+      notes: '## Decisions\n- 2026-12-08: no score out of 10 (replaces: a score out of 10)\n- 2026-12-01: warm tone' });
+    expect(b.changed).toEqual({ removed: ['- 2026-12-01: a score out of 10'], added: ['- 2026-12-08: no score out of 10 (replaces: a score out of 10)'] });
+    expect(String(b.next)).toMatch(/which lines you removed/);
+    const anciennes = await c.projets.notesAnciennes(MOI, project, 10);
+    expect(anciennes.lu && anciennes.valeur.map((x) => x.notes)).toEqual(['## Decisions\n- 2026-12-01: a score out of 10\n- 2026-12-01: warm tone', null]);
+  });
+  it('08/12 — la consigne de write_notes : la langue de la personne, datée, une décision contredite remplacée', () => {
+    const d = String((DEFINITIONS.write_notes.entree as unknown as { shape: { notes: { description?: string } } }).shape.notes.description);
+    expect(d).toMatch(/person's language/);
+    expect(d).toMatch(/REPLACES/);
+    expect(d).not.toMatch(/in English/);
   });
   it('26/11 — l’index : l’état dit les pages et qui importe chaque fichier ; read_files le redit au fichier lu', async () => {
     const { project, work_session } = await unChantier();

@@ -9,7 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHEMIN_DE_LA_MIGRATION_DES_PROJETS, CHEMIN_DE_LA_MIGRATION_DE_LA_MISE_EN_LIGNE, CHEMIN_DE_LA_MIGRATION_DES_REGLAGES, CHEMIN_DE_LA_MIGRATION_DES_NOTES, laMigrationDesProjets, laMigrationDeLaMiseEnLigne, laMigrationDesReglages, laMigrationDesNotes } from '@/lib/projets/le-sql-des-projets';
+import { CHEMIN_DE_LA_MIGRATION_DES_PROJETS, CHEMIN_DE_LA_MIGRATION_DE_LA_MISE_EN_LIGNE, CHEMIN_DE_LA_MIGRATION_DES_REGLAGES, CHEMIN_DE_LA_MIGRATION_DES_NOTES, CHEMIN_DE_LA_MIGRATION_DE_L_HISTORIQUE_DES_NOTES, laMigrationDeLHistoriqueDesNotes, laMigrationDesProjets, laMigrationDeLaMiseEnLigne, laMigrationDesReglages, laMigrationDesNotes } from '@/lib/projets/le-sql-des-projets';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from '../aides/un-postgres';
 
@@ -24,6 +24,7 @@ describe('la migration des projets', () => {
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DE_LA_MISE_EN_LIGNE), 'utf8')).toBe(laMigrationDeLaMiseEnLigne());
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_REGLAGES), 'utf8')).toBe(laMigrationDesReglages());
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_NOTES), 'utf8')).toBe(laMigrationDesNotes());
+    expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DE_L_HISTORIQUE_DES_NOTES), 'utf8')).toBe(laMigrationDeLHistoriqueDesNotes());
   });
 });
 
@@ -41,6 +42,8 @@ describe.runIf(POSTGRES_PRESENT)('les projets, sur un PostgreSQL réel', () => {
     pg.admin(laMigrationDesReglages()); // rejouée sans dommage
     pg.admin(laMigrationDesNotes());
     pg.admin(laMigrationDesNotes()); // rejouée sans dommage
+    pg.admin(laMigrationDeLHistoriqueDesNotes());
+    pg.admin(laMigrationDeLHistoriqueDesNotes()); // rejouée sans dommage
     pg.service(`insert into public.vavi_projets (id, proprietaire, nom) values ('${P}', '${MOI}', 'Le mien');`);
     pg.service(`insert into public.vavi_secrets (projet, nom, valeur) values ('${P}', 'CLE_STRIPE', 'chiffree');`);
   }, 60_000);
@@ -106,5 +109,14 @@ describe.runIf(POSTGRES_PRESENT)('les projets, sur un PostgreSQL réel', () => {
     expect(pg.service(`select notes from public.vavi_projets where id = '${P}';`).sortie).toContain('pas de violet');
     expect(pg.comme(MOI, `select public.vavi_ecrire_les_notes('${P}', 'x', null);`).ok).toBe(false);
     expect(pg.service(`update public.vavi_projets set notes = repeat('a', 4001) where id = '${P}';`).ok).toBe(false);
+  });
+
+  it('08/12 — chaque texte remplacé des notes est gardé par la base, quel que soit l’écrivain ; le navigateur ne le lit pas', () => {
+    const avant = pg.service(`select count(*) from public.vavi_notes_anciennes where projet = '${P}';`).sortie;
+    pg.service(`update public.vavi_projets set notes = '- une note de la console' where id = '${P}';`);
+    pg.service(`update public.vavi_projets set nom = nom where id = '${P}';`); // les notes ne changent pas : rien gardé
+    expect(Number(pg.service(`select count(*) from public.vavi_notes_anciennes where projet = '${P}';`).sortie)).toBe(Number(avant) + 1);
+    expect(pg.service(`select notes from public.vavi_notes_anciennes where projet = '${P}' order by id desc limit 1;`).sortie).toContain('pas de violet');
+    expect(pg.comme(MOI, `select count(*) from public.vavi_notes_anciennes;`).ok).toBe(false);
   });
 });
