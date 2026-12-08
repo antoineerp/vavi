@@ -121,3 +121,33 @@ export async function noterUneTentative(base: Pick<SupabaseClient, 'rpc'>, empre
   const r = await base.rpc('vavi_noter_une_tentative', { p_empreinte: empreinte, p_compte: compte });
   if (r.error) console.error(`[tentatives] non notée : ${r.error.message}`);
 }
+
+/** Le compte a-t-il branché Claude (`le-premier-pas.ts`) : un accord donné à Claude, ou un appel du connecteur à son nom.
+ * `null` : illisible (la console montre alors les étapes, jamais une erreur). */
+export async function aBrancheClaude(base: Pick<SupabaseClient, 'from'>, compte: string): Promise<boolean | null> {
+  const [t, a] = await Promise.all([
+    base.from('vavi_tentatives_du_connecteur').select('compte').eq('compte', compte).not('autorisee_le', 'is', null).limit(1),
+    base.from('vavi_appels_mcp').select('compte').eq('compte', compte).limit(1),
+  ]);
+  if (!t.error && (t.data ?? []).length) return true;
+  if (!a.error && (a.data ?? []).length) return true;
+  return t.error && a.error ? null : false;
+}
+
+/** Les faits du rappel du branchement (`lesComptesARappeler`) : comptes branchés, déjà rappelés, avec un projet. */
+export async function lesFaitsDuRappel(base: Pick<SupabaseClient, 'from'>): Promise<Issue<{ branches: Set<string>; rappeles: Set<string>; avecUnProjet: Set<string> }>> {
+  const [t, a, r, p] = await Promise.all([
+    parPages<{ compte: string }>((de, x) => base.from('vavi_tentatives_du_connecteur').select('compte').not('compte', 'is', null).not('autorisee_le', 'is', null).order('empreinte').range(de, x)),
+    parPages<{ compte: string }>((de, x) => base.from('vavi_appels_mcp').select('compte').order('jour').order('compte').order('outil').range(de, x)),
+    parPages<{ compte: string }>((de, x) => base.from('vavi_relances_du_branchement').select('compte').order('compte').range(de, x)),
+    parPages<{ proprietaire: string }>((de, x) => base.from('vavi_projets').select('proprietaire').order('id').range(de, x)),
+  ]);
+  // Sans les branchements ou les projets, on ne sait pas qui rappeler : on n'écrit à personne.
+  for (const x of [t, a, r, p]) if (!x.lu) return { lu: false, pourquoi: x.pourquoi };
+  const v = <T>(x: Issue<readonly T[]>): readonly T[] => (x.lu ? x.valeur : []);
+  return { lu: true, valeur: {
+    branches: new Set([...v(t), ...v(a)].map((x) => x.compte)),
+    rappeles: new Set(v(r).map((x) => x.compte)),
+    avecUnProjet: new Set(v(p).map((x) => x.proprietaire)),
+  } };
+}
