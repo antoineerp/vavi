@@ -19,12 +19,12 @@ const TEXTES = {
   fr: { courriel: 'Votre adresse e-mail', envoyer: 'Recevoir un code par e-mail', attente: 'Un instant…', google: 'Continuer avec Google', ou: 'ou par e-mail',
     integre: (app: string | null) => `Vous êtes dans le navigateur ${app ? `de ${app}` : 'd’une app'} : Google y refuse la connexion. Recevez un code par e-mail ci-dessous, ou ouvrez cette page dans votre navigateur.`,
     ouvrir: 'Ouvrir dans mon navigateur', geste: 'Pour Google : touchez ⋯ (ou ↗) en haut de l’écran, puis « Ouvrir dans le navigateur ».',
-    envoyeCode: (a: string) => `Un code vous a été envoyé à ${a}. Tapez-le ci-dessous (regardez aussi dans les indésirables).`, code: 'Code reçu par e-mail', entrer: 'Entrer', autre: 'Changer d’adresse', codeFaux: 'Ce code ne ressemble pas à celui du courriel : 6 à 10 chiffres.', codeExpire: 'Ce code est faux ou a expiré. Vérifiez-le, ou changez d’adresse pour en recevoir un nouveau.',
+    envoyeCode: (a: string) => `Un code vous a été envoyé à ${a}. Tapez-le ci-dessous.`, spam: 'Rien reçu après une minute ? Regardez dans les courriers indésirables (spam) et, sur Gmail, dans l’onglet Promotions. Le courriel vient de vavi, objet « Votre code vavi ».', code: 'Code reçu par e-mail', entrer: 'Entrer', autre: 'Changer d’adresse', codeFaux: 'Ce code ne ressemble pas à celui du courriel : 6 à 10 chiffres.', codeExpire: 'Ce code est faux ou a expiré. Vérifiez-le, ou changez d’adresse pour en recevoir un nouveau.',
     retourGoogle: (e: string | null) => `La connexion avec Google n’a pas abouti${e ? ` (${e})` : ''}. Réessayez, ou recevez un code par e-mail.` },
   en: { courriel: 'Your e-mail address', envoyer: 'Get a code by e-mail', attente: 'One moment…', google: 'Continue with Google', ou: 'or by e-mail',
     integre: (app: string | null) => `You are in ${app ? `${app}’s` : 'an app’s'} browser: Google refuses to sign you in here. Get a code by e-mail below, or open this page in your browser.`,
     ouvrir: 'Open in my browser', geste: 'For Google: tap ⋯ (or ↗) at the top of the screen, then “Open in browser”.',
-    envoyeCode: (a: string) => `A code was sent to ${a}. Type it below (check your spam folder too).`, code: 'Code received by e-mail', entrer: 'Sign in', autre: 'Use another address', codeFaux: 'This does not look like the code in the e-mail: 6 to 10 digits.', codeExpire: 'This code is wrong or has expired. Check it, or use another address to get a new one.',
+    envoyeCode: (a: string) => `A code was sent to ${a}. Type it below.`, spam: 'Nothing after a minute? Look in your junk (spam) folder and, on Gmail, in the Promotions tab. The e-mail comes from vavi, subject “Votre code vavi”.', code: 'Code received by e-mail', entrer: 'Sign in', autre: 'Use another address', codeFaux: 'This does not look like the code in the e-mail: 6 to 10 digits.', codeExpire: 'This code is wrong or has expired. Check it, or use another address to get a new one.',
     retourGoogle: (e: string | null) => `Signing in with Google did not complete${e ? ` (${e})` : ''}. Try again, or get a code by e-mail.` },
 } as const;
 
@@ -101,6 +101,7 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
       {!integre && <p className="attenue ou">{t.ou}</p>}
       {envoye ? (<>
         <p role="status">{t.envoyeCode(courriel)}</p>
+        <p className="attenue">{t.spam}</p>
         <label htmlFor="code">{t.code}</label>
         <input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
         <button type="submit">{t.entrer}</button>
