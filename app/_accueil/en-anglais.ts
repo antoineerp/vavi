@@ -106,7 +106,7 @@ export const EN: Readonly<Record<string, string>> = {
   "10 projets": "10 projects",
   "Vos clients modifient leur site": "Your clients edit their site",
   "Un projet de plus :": "One more project:",
-  ". Chaque offre engage 12 mois, payés chaque mois et reconduits tacitement ; après la première année, résiliable à tout moment. Aucune commission sur vos ventes : Stripe prélève ses frais.": ". Each plan is a 12-month commitment, paid monthly and renewed automatically; after the first year, cancel any time. No commission on your sales: Stripe takes its own fees.",
+  ". Sans engagement de durée : payé chaque mois, résiliable à tout moment. Aucune commission sur vos ventes : Stripe prélève ses frais.": ". No minimum term: paid monthly, cancel any time. No commission on your sales: Stripe takes its own fees.",
   "Questions": "Questions",
   "Avant de commencer": "Before you start",
   "Faut-il savoir coder ?": "Do I need to know how to code?",

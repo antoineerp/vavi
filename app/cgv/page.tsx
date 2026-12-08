@@ -4,7 +4,7 @@ import { laLangue } from '@/app/_partage/la-langue';
 import { CONDITIONS } from './le-texte';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Conditions générales · vavi', description: 'Les conditions d’utilisation et de vente de vavi : offres, engagement, export, responsabilité, recours.' };
+export const metadata: Metadata = { title: 'Conditions générales · vavi', description: 'Les conditions d’utilisation et de vente de vavi : offres, résiliation, export, responsabilité, recours.' };
 
 export default async function Page() {
   const p = CONDITIONS[await laLangue()];

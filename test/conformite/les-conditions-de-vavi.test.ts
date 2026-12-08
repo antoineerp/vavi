@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONDITIONS } from '@/app/cgv/le-texte';
 import { SOUS_TRAITANCE } from '@/app/sous-traitance/le-texte';
-import { JOURS_DE_GRACE, MOIS_D_ENGAGEMENT } from '@/lib/abonnements/les-offres';
+import { JOURS_DE_GRACE } from '@/lib/abonnements/les-offres';
 import { JOURS_DE_CORBEILLE } from '@/lib/projets/la-corbeille';
 
 const texte = (p: (typeof CONDITIONS)['fr']) => p.sections.flatMap((s) => [s.titre, ...(s.paragraphes ?? []), ...(s.liste ?? [])]).join('\n');
@@ -19,10 +19,12 @@ describe('les conditions de vavi', () => {
       }
     }
   });
-  it('les CGV disent l’engagement, la grâce, la corbeille et l’export tels que le code les applique', () => {
+  it('les CGV disent l’absence d’engagement, la grâce, la corbeille et l’export tels que le code les applique', () => {
     for (const p of Object.values(CONDITIONS)) {
       const t = texte(p);
-      for (const n of [`${MOIS_D_ENGAGEMENT}`, `${JOURS_DE_GRACE}`, `${JOURS_DE_CORBEILLE}`, '/sous-traitance']) expect(t).toContain(n);
+      expect(t).toMatch(/sans engagement de durée|no minimum term/);
+      expect(t).not.toMatch(/engage pour|commits you|période d’engagement|commitment period/);
+      for (const n of [`${JOURS_DE_GRACE}`, `${JOURS_DE_CORBEILLE}`, '/sous-traitance']) expect(t).toContain(n);
     }
   });
   it('le DPA nomme chaque sous-traitant et le délai d’alerte d’une violation', () => {
