@@ -12,6 +12,7 @@
 import type { EnvDeLApp } from '@/lib/publication/servir';
 import { BASE_DU_PRE_RENDU, requetePermise, servir } from './le-pre-rendu';
 import { RELEVER_LA_PAGE, type ReleveDeLaPage } from './le-releve-de-la-page';
+import { regarderLeMouvement, type MouvementDeLaPage } from './le-mouvement';
 
 export const ECRANS = { bureau: { width: 1280, height: 800 }, telephone: { width: 390, height: 844 } } as const;
 export type Ecran = keyof typeof ECRANS;
@@ -60,7 +61,7 @@ interface PageAPhotographier {
   close(): Promise<void>;
 }
 export interface NavigateurAPhotographier {
-  newPage(o: { viewport: { width: number; height: number }; deviceScaleFactor?: number; locale: string; reducedMotion: 'reduce' }): Promise<PageAPhotographier>;
+  newPage(o: { viewport: { width: number; height: number }; deviceScaleFactor?: number; locale: string; reducedMotion: 'reduce' | 'no-preference' }): Promise<PageAPhotographier>;
   close(): Promise<void>;
 }
 
@@ -111,12 +112,16 @@ export async function capturer(navigateur: NavigateurAPhotographier, dist: Reado
   readonly env: Omit<EnvDeLApp, 'base'>; readonly langue: string; readonly hotesDesImages: readonly string[];
   /** Les pages à photographier après l'accueil (`/contact`…), au plus `PAGES_AU_PLUS`. */
   readonly pages?: readonly string[];
-}): Promise<{ readonly captures: readonly Capture[]; readonly manquees: readonly string[]; readonly mesure?: MesureDeLAccueil; readonly releve?: ReleveDeLaPage }> {
+}): Promise<{ readonly captures: readonly Capture[]; readonly manquees: readonly string[]; readonly mesure?: MesureDeLAccueil; readonly releve?: ReleveDeLaPage;
+  /** Le mouvement de chaque page, vu en défilant sur ordinateur (`le-mouvement.ts`, 08/12), et ses images en plein mouvement. */
+  readonly mouvement?: readonly MouvementDeLaPage[]; readonly imagesDuMouvement?: readonly { readonly page: string; readonly effet: string; readonly jpeg: Buffer }[] }> {
   const { adresse: site, serveur } = await servir(dist, o.env);
   const captures: Capture[] = [];
   const manquees: string[] = [];
   let mesure: MesureDeLAccueil | undefined;
   let releve: ReleveDeLaPage | undefined;
+  const mouvement: MouvementDeLaPage[] = [];
+  const imagesDuMouvement: { page: string; effet: string; jpeg: Buffer }[] = [];
   const pages = [...new Set(['/', ...(o.pages ?? []).map((x) => `/${x.replace(/^\/+/, '')}`)])].slice(0, PAGES_AU_PLUS + 1);
   try {
     for (const adresse of pages) {
@@ -144,10 +149,26 @@ export async function capturer(navigateur: NavigateurAPhotographier, dist: Reado
           await page.close().catch(() => undefined);
         }
       }
+      // LE MOUVEMENT (08/12) : la page comme un visiteur la voit, mouvement permis, parcourue de haut en bas.
+      const page = await navigateur.newPage({ viewport: ECRANS.bureau, deviceScaleFactor: 0.6, locale: o.langue, reducedMotion: 'no-preference' });
+      try {
+        await page.route('**/*', (r) => (requeteDeLaCapture(r.request().url(), r.request().resourceType(), site, [o.env.supabaseUrl], o.hotesDesImages)
+          ? r.continue() : r.abort('blockedbyclient')));
+        await page.goto(`${site}${BASE_DU_PRE_RENDU}${adresse.replace(/^\/+/, '')}`, { waitUntil: 'networkidle', timeout: 15_000 });
+        await page.waitForFunction(() => !document.querySelector('[data-etat="patience"]'), null, { timeout: 4_000 }).catch(() => undefined);
+        await page.evaluate(PARCOURIR_LA_PAGE).catch(() => undefined);
+        const vu = await regarderLeMouvement(page, adresse);
+        if (vu.mouvement.effets.length || vu.mouvement.apparait) mouvement.push(vu.mouvement);
+        for (const x of vu.images) if (imagesDuMouvement.length < 6) imagesDuMouvement.push({ page: adresse, ...x });
+      } catch (e) {
+        manquees.push(`${adresse} motion: ${String((e as Error)?.message ?? e).split('\n')[0]!.slice(0, 160)}`);
+      } finally {
+        await page.close().catch(() => undefined);
+      }
     }
   } finally {
     await navigateur.close().catch(() => undefined);
     serveur.close();
   }
-  return { captures, manquees, ...(mesure ? { mesure } : {}), ...(releve ? { releve } : {}) };
+  return { captures, manquees, ...(mesure ? { mesure } : {}), ...(releve ? { releve } : {}), ...(mouvement.length ? { mouvement } : {}), ...(imagesDuMouvement.length ? { imagesDuMouvement } : {}) };
 }

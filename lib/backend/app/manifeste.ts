@@ -264,6 +264,7 @@ export const Intention = z.object({
   matiere: Phrase.optional().describe('surfaces, textures, photos (real subjects, framing, treatment)'),
   voix: Phrase.optional().describe('the voice of the texts: register, sentence length, what is never said'),
   pourquoiDesCouleurs: Phrase.optional().describe('why THESE colours for THIS subject, in one sentence'),
+  gesteSignature: Phrase.optional().describe('the one movement a visitor remembers from THIS site, chosen for its subject, and where it plays: cards that stack while scrolling for a method told step by step, a section held in place whose picture changes with the text for a product or a place, a hand-drawn line that traces itself along a journey, a photo unveiled like a curtain, a gallery that slides sideways, a statement whose words light up as one reads (`@/briques/effets`)'),
   chrome: Phrase.optional().describe('the header and the footer of THIS site: the form of the header (where the brand and the menu sit, above or over the first photo, a top bar of practical details, a menu folded even on a computer) and what the footer holds before the legal line; for an app, also the shell of its work screens (a column, a top bar of tabs, a rail of icons, a bar of the stages of the work)'),
 }).describe('the art direction written for this request: each line says what holds for THIS site and not another');
 

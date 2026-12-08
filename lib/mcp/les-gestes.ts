@@ -28,6 +28,7 @@ import { MINUTES_DU_VERROU } from '@/lib/projets/le-sql-des-projets';
 import type { Construction } from '@/lib/atelier/construire';
 import type { Magasin } from '@/lib/publication/le-magasin';
 import type { PreRendu } from '@/lib/seo/le-pre-rendu';
+import type { MouvementDeLaPage } from '@/lib/seo/le-mouvement';
 import { publierLeDist, racineDuBuild } from '@/lib/publication/publier';
 import { refuser, suiteDeRefus, paquetInconnu, uneErreurMasquee, BUILDS_ROUGES_AVANT_L_ARRET, ARRETER_APRES_LES_ROUGES, type Refus } from '@/lib/consignes';
 import { estUnFichierDEnvironnement, unSecretDans } from './les-secrets';
@@ -42,7 +43,7 @@ import { ceQuiTrahitLaPage, leDessinDeLaPage, leLogoDeLaPage, type ReleveVu } fr
 import { lesLiensMorts } from '@/squelette/les-liens';
 import { lesEcartsDeDroit } from '@/squelette/les-droits-des-pages';
 import { lesPagesSansDescription } from '@/squelette/les-descriptions';
-import { lOrdreDuMenu, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
+import { lOrdreDuMenu, lesPagesPubliques, lesPagesQuiManquent } from '@/squelette/le-nombre-de-pages';
 import { lesTablesSansExemple } from '@/squelette/les-tables-sans-exemple';
 import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from '@/lib/parcours/le-parcours';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
@@ -73,7 +74,8 @@ export interface Contexte {
   /** Le pré-rendu des pages publiques d'un build vert (`lib/seo`) ; rend `null` sans navigateur sur ce serveur. */
   readonly preRendre: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste) => Promise<PreRendu | null>;
   /** Les captures de l'accueil d'un build vert, ordinateur et téléphone (`lib/seo/les-captures`), rendues à Claude ; absent : aucune. */
-  readonly capturer?: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste, pages?: readonly string[]) => Promise<{ readonly captures: readonly { readonly ecran: string; readonly page?: string; readonly partie?: number; readonly de?: number; readonly coupee?: number; readonly jpeg: Buffer }[]; readonly manquees: readonly string[]; readonly mesure?: MesureVue; readonly releve?: ReleveVu } | null>;
+  readonly capturer?: (projet: string, dist: ReadonlyMap<string, Buffer>, manifeste: Manifeste, pages?: readonly string[]) => Promise<{ readonly captures: readonly { readonly ecran: string; readonly page?: string; readonly partie?: number; readonly de?: number; readonly coupee?: number; readonly jpeg: Buffer }[]; readonly manquees: readonly string[]; readonly mesure?: MesureVue; readonly releve?: ReleveVu;
+    readonly mouvement?: readonly MouvementDeLaPage[]; readonly imagesDuMouvement?: readonly { readonly page: string; readonly effet: string; readonly jpeg: Buffer }[] } | null>;
   /** Lance un travail après la réponse de l'outil (le pré-rendu) ; absent, l'outil l'attend (essais). */
   readonly enArrierePlan?: (nom: string, travail: () => Promise<void>) => void;
   /** Les paquets du gabarit verrouillé. */
@@ -661,6 +663,29 @@ export async function appliquerDesChangements(c: Contexte, a: { project: string;
 }
 
 /** Ce que montre chaque image d'un build, dans l'ordre des images : la page, l'écran, la tranche. PURE. */
+/**
+ * LE MOUVEMENT DIT À CLAUDE (Antoine, 08/12, « tout le travail d'une vraie agence design ») : chaque effet de studio joué
+ * ou non en défilant, les blocs restés vides, les images prises en plein mouvement (après les captures) ; sans aucun effet
+ * sur une face publique d'une direction qui bouge, le rappel du geste signature. Jamais un refus. PUR.
+ */
+export function leMouvementDit(m: Manifeste, mouvement: readonly MouvementDeLaPage[] | undefined, images: readonly { readonly page: string; readonly effet: string }[] | undefined, vu: boolean, publique: boolean): Record<string, unknown> | null {
+  if (!vu) return null;
+  const pages = mouvement ?? [];
+  const casses = pages.flatMap((p) => p.effets.filter((e) => !e.joue).map((e) => `${p.page}: « ${e.nom} » did not move while scrolling`));
+  const vides = pages.flatMap((p) => p.restesVides.map((t) => `${p.page}: a block with \`apparait\` stayed invisible in the middle of the screen (« ${t} »)`));
+  const aucun = !pages.some((p) => p.effets.length > 0);
+  const bouge = (m.direction.mouvement ?? 'vivant') !== 'immobile';
+  if (!pages.length && !(aucun && bouge && publique)) return null;
+  return {
+    ...(pages.length ? { seen_while_scrolling: pages.map((p) => ({ page: p.page, effects: p.effets.map((e) => `${e.nom}: ${e.joue ? 'plays' : 'DOES NOT MOVE'}`), reveal_blocks: p.apparait })) } : {}),
+    ...(images?.length ? { images_after_the_screens: images.map((x, i) => `${i + 1}. ${x.page}, « ${x.effet} » caught in motion, halfway through its scroll`) } : {}),
+    ...(casses.length || vides.length ? { to_fix: [...casses, ...vides] } : {}),
+    next: aucun && bouge && publique
+      ? `No studio effect on these pages yet: give the site the signature gesture of its direction (\`intention.gesteSignature\`), from \`@/briques/effets\` (rule \`les-effets-de-studio\`), where it serves the subject. Never a refusal.`
+      : 'Look at the images in motion as an art director: does each effect serve what it shows, at the right place, without hiding a text to read? Fix what does not move or stays empty. Never a refusal.',
+  };
+}
+
 export function lesVuesDites(captures: readonly { readonly ecran: string; readonly page?: string; readonly partie?: number; readonly de?: number; readonly coupee?: number }[]): string[] {
   return captures.map((x, i) => `${i + 1}. ${x.page ?? '/'} on ${x.ecran === 'bureau' ? 'a desktop screen (1280 wide)' : 'a phone (390 wide)'}${x.de && x.de > 1 ? `, part ${x.partie} of ${x.de}` : ''}${x.coupee ? ` (the page goes on for ${x.coupee} more pixels, not shown)` : ''}`);
 }
@@ -988,6 +1013,8 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   const releve = vues && 'releve' in vues ? vues.releve : undefined;
   const trahit = ceQuiTrahitLaPage(arbre.manifeste, releve);
   const dessin = leDessinDeLaPage(arbre.manifeste, releve);
+  const mouvement = leMouvementDit(arbre.manifeste, vues && 'mouvement' in vues ? vues.mouvement : undefined, vues && 'imagesDuMouvement' in vues ? vues.imagesDuMouvement : undefined,
+    vues !== null && vues.captures.length > 0, lesPagesPubliques(new Map([...f.valeur].filter(([ch]) => !estFige(ch)))).length > 0);
   const logo = leLogoDeLaPage(arbre.manifeste, releve);
   const siens = new Map([...f.valeur].filter(([ch]) => !estFige(ch)));
   const liens = lesLiensMorts(siens);
@@ -1015,7 +1042,8 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
       next: 'Your screens show these tables, and they have no example rows: the app opens empty. With `configure_backend`, give each 4 to 8 plausible `exemples` drawn from the trade, each named as an example ("(example)" in the language of the app), never presented as the person\'s real clients or figures; tell the person they delete them in the console (Data). Never a refusal.' } } : {}),
     ...(sansDescription.length ? { seo_checks: { pages_without_description: sansDescription.slice(0, 30),
       next: 'Each of these public pages shows the app’s description under its Google link, the same on every page: add `export const description = \'…\'` to it, one or two sentences of 70 to 160 characters saying what THIS page offers, in the language of the page.' } } : {}),
-    ...(vues?.captures.length ? { _images: vues.captures.map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}),
+    ...(mouvement ? { motion_checks: mouvement } : {}),
+    ...(vues?.captures.length ? { _images: [...vues.captures, ...((vues && 'imagesDuMouvement' in vues ? vues.imagesDuMouvement : undefined) ?? [])].map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}),
     acceptance: !recette ? 'not replayed on this server'
       : f.valeur.has(CHEMIN_DU_CAHIER) ? 'the recette (each page opens for whom it is made, then the journeys of src/recette.json) is being replayed in the background on this build: read its result with `get_project_state` before telling the person it works'
         : 'vavi is checking in the background that each page opens for whom it is made (read it with `get_project_state`); add src/recette.json with the main journeys of the request, vavi replays them too after every green build',
