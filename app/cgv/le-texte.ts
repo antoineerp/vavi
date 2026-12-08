@@ -1,11 +1,11 @@
 /**
  * Les conditions générales d'utilisation et de vente de vavi (la plateforme), écrites le 29/11/2026 à la demande d'Antoine :
  * un commentaire public relevait qu'aucun cadre ne disait les recours en cas de panne, de perte de données ou d'erreur
- * d'encaissement. Les chiffres viennent du code qui les applique (offres, grâce, engagement, corbeille), jamais recopiés.
+ * d'encaissement. Les chiffres viennent du code qui les applique (offres, grâce, corbeille), jamais recopiés.
  * Un changement de ce texte change sa date (`version`).
  */
 import type { Politique } from '@/app/confidentialite/le-texte';
-import { JOURS_DE_GRACE, MOIS_D_ENGAGEMENT } from '@/lib/abonnements/les-offres';
+import { JOURS_DE_GRACE } from '@/lib/abonnements/les-offres';
 import { JOURS_DE_CORBEILLE } from '@/lib/projets/la-corbeille';
 
 const CONTACT = 'info@vavi.dev';
@@ -26,12 +26,12 @@ export const CONDITIONS: Readonly<Record<'fr' | 'en', Politique>> = {
       { titre: '3. Essai gratuit et offres payantes', liste: [
         'Sans offre, vous construisez vos projets et voyez leur aperçu. Une fois par compte, un premier projet peut être mis en ligne gratuitement sur l’adresse vavi pendant 30 jours à compter de sa publication ; au terme, il se met en pause, sans que rien ne soit effacé, jusqu’au choix d’une offre. Cet essai n’engage à rien et ne demande aucune carte bancaire.',
         'Au-delà de cet essai, publier exige une offre payante. Les offres, ce qu’elles comprennent et leurs prix sont ceux affichés sur www.vavi.dev et sur la page de paiement au moment où vous souscrivez.',
-        `Une offre engage pour ${MOIS_D_ENGAGEMENT} mois, payés chaque mois par carte via Stripe. Elle se renouvelle ensuite tacitement, et vous l’arrêtez quand vous voulez, à la fin du mois payé. Pendant l’engagement, une résiliation prend effet à son terme.`,
+        'Une offre est sans engagement de durée : elle se paie chaque mois par carte via Stripe et se renouvelle de mois en mois. Vous la résiliez à tout moment depuis « Mon compte » ; l’arrêt prend effet à la fin du mois payé, sans autre somme due.',
         `Si un paiement échoue, vos sites restent en ligne ${JOURS_DE_GRACE} jours ; ensuite ils se mettent en pause, sans que rien ne soit effacé, jusqu’au règlement.`,
         'Une facture est émise pour chaque paiement, dans « Mon compte ».',
       ] },
       { titre: '4. Si vous êtes un consommateur', paragraphes: [
-        'Vous disposez d’un droit de rétractation de 14 jours à compter de la souscription, en écrivant à ' + CONTACT + '. Si vous avez demandé que le service commence avant la fin de ce délai (en publiant un projet), vous payez la part du service déjà fournie. Avant chaque renouvellement d’une période d’engagement, nous vous prévenons par courriel de votre faculté de ne pas reconduire.',
+        'Vous disposez d’un droit de rétractation de 14 jours à compter de la souscription, en écrivant à ' + CONTACT + '. Si vous avez demandé que le service commence avant la fin de ce délai (en publiant un projet), vous payez la part du service déjà fournie.',
         'En cas de litige, vous pouvez recourir gratuitement à un médiateur de la consommation ; son nom et ses coordonnées seront indiqués ici dès sa désignation. Vous pouvez aussi saisir les tribunaux compétents.',
       ] },
       { titre: '5. Vos projets vous appartiennent', liste: [
@@ -51,8 +51,8 @@ export const CONDITIONS: Readonly<Record<'fr' | 'en', Politique>> = {
         'Si vous êtes un consommateur, ces limites ne s’appliquent pas au-delà de ce que la loi permet.',
       ] },
       { titre: '8. Changements, durée et fin', liste: [
-        'Nous pouvons faire évoluer vavi et ces conditions. Un changement important vous est annoncé par courriel au moins 30 jours avant de s’appliquer ; un changement de prix ne s’applique pas à la période d’engagement en cours.',
-        'Vous pouvez effacer votre compte à tout moment depuis « Mon compte » ; une offre en cours d’engagement reste due jusqu’à son terme. Pensez à exporter vos projets avant.',
+        'Nous pouvons faire évoluer vavi et ces conditions. Un changement important vous est annoncé par courriel au moins 30 jours avant de s’appliquer ; un changement de prix vous laisse le temps de résilier avant qu’il ne s’applique.',
+        'Vous pouvez effacer votre compte à tout moment depuis « Mon compte » ; une offre en cours s’arrête à la fin du mois payé. Pensez à exporter vos projets avant.',
         'Nous pouvons fermer un compte qui enfreint gravement ces conditions, après vous avoir prévenu et laissé le temps d’exporter vos projets, sauf urgence ou obligation légale.',
       ] },
       { titre: '9. Droit applicable', paragraphes: [
@@ -75,12 +75,12 @@ export const CONDITIONS: Readonly<Record<'fr' | 'en', Politique>> = {
       { titre: '3. Free trial and paid plans', liste: [
         'Without a plan, you build your projects and see their preview, without publishing them to the public.',
         'Publishing requires a paid plan. The plans, what they include and their prices are those shown on www.vavi.dev and on the payment page when you subscribe.',
-        `A plan commits you for ${MOIS_D_ENGAGEMENT} months, paid monthly by card through Stripe. It then renews tacitly, and you stop it whenever you want, at the end of the paid month. During the commitment, a cancellation takes effect at its end.`,
+        'A plan has no minimum term: it is paid monthly by card through Stripe and renews month to month. You cancel it at any time from “My account”; it stops at the end of the paid month, with nothing more due.',
         `If a payment fails, your sites stay online for ${JOURS_DE_GRACE} days; then they are paused, with nothing erased, until payment.`,
         'An invoice is issued for each payment, in “My account”.',
       ] },
       { titre: '4. If you are a consumer', paragraphes: [
-        'You have a 14-day right of withdrawal from subscription, by writing to ' + CONTACT + '. If you asked for the service to start before the end of that period (by publishing a project), you pay for the part of the service already provided. Before each renewal of a commitment period, we remind you by e-mail that you may choose not to renew.',
+        'You have a 14-day right of withdrawal from subscription, by writing to ' + CONTACT + '. If you asked for the service to start before the end of that period (by publishing a project), you pay for the part of the service already provided.',
         'In case of dispute, you may use a consumer mediator free of charge; their name and details will be given here as soon as they are appointed. You may also go to the competent courts.',
       ] },
       { titre: '5. Your projects belong to you', liste: [
@@ -100,8 +100,8 @@ export const CONDITIONS: Readonly<Record<'fr' | 'en', Politique>> = {
         'If you are a consumer, these limits do not apply beyond what the law allows.',
       ] },
       { titre: '8. Changes, duration and end', liste: [
-        'We may change vavi and these terms. A significant change is announced to you by e-mail at least 30 days before it applies; a price change does not apply to the current commitment period.',
-        'You may erase your account at any time from “My account”; a plan still under commitment remains due until its end. Remember to export your projects first.',
+        'We may change vavi and these terms. A significant change is announced to you by e-mail at least 30 days before it applies; a price change leaves you time to cancel before it applies.',
+        'You may erase your account at any time from “My account”; a current plan stops at the end of the paid month. Remember to export your projects first.',
         'We may close an account that seriously breaches these terms, after notice and time to export your projects, except in an emergency or legal obligation.',
       ] },
       { titre: '9. Governing law', paragraphes: [

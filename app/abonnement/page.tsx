@@ -4,7 +4,7 @@
  * une jauge, puis les offres en bas. Désormais, de haut en bas :
  *   1. une phrase qui dit où l'on en est, et UN geste (choisir une offre, régler, publier le projet d'où l'on vient) ;
  *   2. les PLACES de l'offre, chacune avec le site qui l'occupe, ou libre ;
- *   3. les factures, avec le prochain paiement et l'engagement dits en clair ;
+ *   3. les factures, avec le prochain paiement dit en clair ;
  *   4. les offres côte à côte, en mots de tous les jours (« Ajouter des places » replié).
  * Au retour du paiement, le projet d'où l'on venait (`projet`) est proposé à la publication.
  */
@@ -97,13 +97,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   // 1. Où l'on en est, en une phrase, et un seul geste.
   const phrase = !v ? null : v.etat === 'aucun' ? m.etatEssai : essai ? m.etatEssaiEnLigne(date(v.jusquAu))
-    : v.etat === 'actif' ? (v.resilieALaFin ? t.resilieLe(OFFRES[v.offre].nom[c.langue], date(v.engageJusquAu ?? v.jusquAu)) : m.etatActif(OFFRES[v.offre].nom[c.langue], enLigne.length, lesProjetsDits(v.projets, c.langue)))
+    : v.etat === 'actif' ? (v.resilieALaFin ? t.resilieLe(OFFRES[v.offre].nom[c.langue], date(v.jusquAu)) : m.etatActif(OFFRES[v.offre].nom[c.langue], enLigne.length, lesProjetsDits(v.projets, c.langue)))
       : v.etat === 'grace' ? t.grace(date(v.pauseLe)) : t.suspendu;
   // Ce qui a vraiment été payé (une réduction comprise), lu sur la dernière facture payée, jamais le prix de la grille.
   const dernier = f.lu ? f.valeur.find((x) => x.statut === 'paid') ?? null : null;
   const detail = v?.etat === 'actif' && !v.resilieALaFin && !essai
     ? [dernier && !offert ? m.dernier(euros(dernier.centimes, dernier.devise), date(dernier.le)) : null,
-      offert ? m.offertJusqu(date(v.jusquAu)) : v.jusquAu ? m.prochain(date(v.jusquAu)) : null, v.engageJusquAu ? t.engage(date(v.engageJusquAu)) : null].filter(Boolean).join(' ') : null;
+      offert ? m.offertJusqu(date(v.jusquAu)) : v.jusquAu ? m.prochain(date(v.jusquAu)) : null].filter(Boolean).join(' ') : null;
   const geste = !v ? null
     : v.etat === 'actif' && !essai ? (venu && venu.enLigneEmpreinte === null ? <Link className="bouton" href={`/projets/${venu.id}`}>{m.publierLe(venu.nom)}</Link> : null)
       : v.etat === 'grace' && a.lu && a.valeur?.client ? <form action={ouvrirLePortail}><button type="submit">{m.regler}</button></form>
@@ -117,7 +117,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <main className="pilote">
         <EnTeteDePilotage fil={['Console', t.titre]} titre={t.titre} sousTitre={m.sousTitre} />
         {q.fait === 'abonne' && <div className="carte" role="status" style={{ fontWeight: 600 }}>{v?.etat === 'actif' ? (venu ? m.cEstFait(venu.nom) : m.cEstFaitSans) : t.merci}</div>}
-        {q.fait === 'resilie' && <div className="carte" role="status">{q.jusqu && !Number.isNaN(Date.parse(q.jusqu)) ? t.resilieEngage(date(q.jusqu)) : t.resilie}</div>}
+        {q.fait === 'resilie' && <div className="carte" role="status">{t.resilie}</div>}
         {q.erreur && <div className="carte" role="alert">{t.erreurs[q.erreur] ?? q.erreur}</div>}
 
         <section className="panneau offre-du-compte">
@@ -220,7 +220,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           ))}
         </ul>
         {v && v.etat === 'actif' && !v.resilieALaFin && !offert && (
-          <form action={resilierALaFin} className="panneau bloc-claude" style={{ marginTop: '1rem' }}><p className="attenue">{v.engageJusquAu ? t.resilierEngage(date(v.engageJusquAu)) : t.resilierExplication}</p><button type="submit" className="discret danger">{t.resilier}</button></form>
+          <form action={resilierALaFin} className="panneau bloc-claude" style={{ marginTop: '1rem' }}><p className="attenue">{t.resilierExplication}</p><button type="submit" className="discret danger">{t.resilier}</button></form>
         )}
         <p className="attenue">{t.mentions}</p>
       </main>

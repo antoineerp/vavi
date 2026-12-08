@@ -370,7 +370,7 @@ __SITES__
       <div class="offre"><h3>Pro</h3><p class="prix">__PRIX_PRO__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>5 projets</li><li>Tout de Boutique ou app</li></ul></div>
       <div class="offre"><h3>Agence</h3><p class="prix">__PRIX_AGENCE__ <small>/ mois</small></p>__PROMO_OFFRE__<ul><li>10 projets</li><li>Vos clients modifient leur site</li><li>À votre nom</li></ul></div>
     </div>
-    <p class="en-plus">Un projet de plus : <b>__PRIX_EN_PLUS__ / mois</b>. Chaque offre engage 12 mois, payés chaque mois et reconduits tacitement ; après la première année, résiliable à tout moment. Aucune commission sur vos ventes : Stripe prélève ses frais.</p>
+    <p class="en-plus">Un projet de plus : <b>__PRIX_EN_PLUS__ / mois</b>. Sans engagement de durée : payé chaque mois, résiliable à tout moment. Aucune commission sur vos ventes : Stripe prélève ses frais.</p>
   </div>
 </section>
 <section id="questions" aria-labelledby="t-questions">

@@ -9,7 +9,7 @@
  * Neuf dans vavi (lot 8).
  */
 import type { AppelStripe } from '@/lib/vente/stripe';
-import { DEVISE_DES_OFFRES, MOIS_D_ENGAGEMENT, OFFRES, estUneOffre, type Grille, type Offre } from './les-offres';
+import { DEVISE_DES_OFFRES, OFFRES, estUneOffre, type Grille, type Offre } from './les-offres';
 
 /** Le secret du webhook des abonnements de vavi (évènements du compte de vavi, non des comptes reliés). */
 export const SECRET_DU_WEBHOOK_DES_ABONNEMENTS = 'VAVI_STRIPE_WEBHOOK_ABONNEMENTS';
@@ -45,10 +45,10 @@ export async function ouvrirLePaiement(appel: AppelStripe, cle: string, p: LePai
   const meta = { vavi_compte: p.compte, vavi_offre: p.offre, vavi_en_plus: String(p.projetsEnPlus) };
   for (const [k, v] of Object.entries(meta)) { corps.set(`metadata[${k}]`, v); corps.set(`subscription_data[metadata][${k}]`, v); }
   corps.set('client_reference_id', p.compte);
-  // L'engagement, dit sur la page de paiement, au-dessus du bouton (Antoine, 27/11).
+  // Sans engagement, dit sur la page de paiement, au-dessus du bouton (Antoine, 08/12 ; remplace l'engagement d'un an du 27/11).
   corps.set('custom_text[submit][message]', p.langue === 'fr'
-    ? `Engagement de ${MOIS_D_ENGAGEMENT} mois, payé chaque mois, reconduit tacitement. Après la première année, vous l’arrêtez quand vous voulez, à la fin du mois payé.`
-    : `${MOIS_D_ENGAGEMENT}-month commitment, paid monthly, renewed tacitly. After the first year, you stop it whenever you want, at the end of the paid month.`);
+    ? 'Sans engagement de durée : payé chaque mois, résiliable à tout moment, l’arrêt prend effet à la fin du mois payé.'
+    : 'No minimum term: paid monthly, cancel at any time; it stops at the end of the paid month.');
   if (p.coupon && COUPON.test(p.coupon)) corps.set('discounts[0][coupon]', p.coupon);
   const r = await appel('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${cle}`, 'content-type': 'application/x-www-form-urlencoded' }, body: corps.toString() });
   const d = (await r.json().catch(() => ({}))) as { url?: unknown; error?: { message?: unknown } };
@@ -56,16 +56,13 @@ export async function ouvrirLePaiement(appel: AppelStripe, cle: string, p: LePai
 }
 
 /**
- * Résilie un abonnement : à la fin de sa période (`aLaFin`), à une date (l'engagement : `aLaFin` donne l'instant ISO,
- * sans prorata), ou tout de suite (`false`).
+ * Résilie un abonnement : à la fin de sa période (`aLaFin`) ou tout de suite (`false`).
  */
-export async function resilier(appel: AppelStripe, cle: string, abonnement: string, aLaFin: boolean | string): Promise<string | null> {
+export async function resilier(appel: AppelStripe, cle: string, abonnement: string, aLaFin: boolean): Promise<string | null> {
   if (!/^sub_[A-Za-z0-9]{6,64}$/.test(abonnement)) return 'abonnement inconnu';
-  const date = typeof aLaFin === 'string' ? Math.floor(Date.parse(aLaFin) / 1000) : Number.NaN;
-  if (typeof aLaFin === 'string' && !Number.isFinite(date)) return 'date d’arrêt illisible';
   const r = aLaFin
     ? await appel(`https://api.stripe.com/v1/subscriptions/${abonnement}`, { method: 'POST', headers: { authorization: `Bearer ${cle}`, 'content-type': 'application/x-www-form-urlencoded' },
-      body: typeof aLaFin === 'string' ? `cancel_at=${date}&proration_behavior=none` : 'cancel_at_period_end=true' })
+      body: 'cancel_at_period_end=true' })
     : await appel(`https://api.stripe.com/v1/subscriptions/${abonnement}`, { method: 'DELETE' as never, headers: { authorization: `Bearer ${cle}` } });
   if (r.ok) return null;
   const d = (await r.json().catch(() => ({}))) as { error?: { message?: unknown } };
@@ -141,7 +138,7 @@ export function lEvenement(type: string, objet: Record<string, unknown>): Lectur
     return { forme: 'mise_a_jour', maj: { compte: m.compte, offre: m.offre, projetsEnPlus: m.enPlus,
       statut: type === 'customer.subscription.deleted' ? 'canceled' : String(objet.status ?? 'incomplete').replace(/[^a-z_]/g, '').slice(0, 30) || 'incomplete',
       finDePeriode: fin ? new Date(fin * 1000).toISOString() : null,
-      // « À la fin de la période » (`cancel_at_period_end`) ou à une date (`cancel_at`, l'engagement) : les deux arrêtent.
+      // « À la fin de la période » (`cancel_at_period_end`) ou à une date (`cancel_at`, posée chez Stripe) : les deux arrêtent.
       resilieALaFin: objet.cancel_at_period_end === true || typeof objet.cancel_at === 'number',
       arretLe: typeof objet.cancel_at === 'number' ? new Date(objet.cancel_at * 1000).toISOString() : objet.cancel_at_period_end === true && fin ? new Date(fin * 1000).toISOString() : null,
       client: idDe(objet.customer), abonnement: idDe(objet.id),
