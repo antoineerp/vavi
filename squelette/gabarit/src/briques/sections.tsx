@@ -5,6 +5,9 @@
  * la section ne s'affiche pas), le plan chargé chez Google seulement sur le geste du visiteur (aucun traceur posé
  * d'avance), le contact envoyé à la boîte du projet avec sa validation, la galerie qui s'agrandit au clavier.
  *
+ * `section` (sinon le titre) nomme chacune : la personne en règle l'espacement dans la console, et les colonnes de la galerie
+ * (`lib/sections`).
+ *
  * Ce qu'elles remplacent : chaque site réécrivait ces sections à neuf (26/11 : « Claude les assemble et les
  * habille au lieu de tout réécrire »), et les tarifs ou les avis finissaient en dur dans la page.
  */
@@ -26,6 +29,13 @@ import { libellesPour } from '../lib/libelles';
 import { enDevise } from '../lib/panier';
 import { Panne, Patience } from './etats';
 import type { Geste } from './vitrine';
+import { COLONNES_DE_MOSAIQUE, ESPACEMENT, laSection, type Colonnes } from '../lib/sections';
+
+/** L'espacement réglable d'une section prête : son nom, sa classe. */
+function lEspacement(nom: string): { readonly attributs: Readonly<Record<string, string>>; readonly classe: string } {
+  const s = laSection(nom, { espacement: 'normal' });
+  return { attributs: s.attributs, classe: ESPACEMENT[s.espacement] };
+}
 
 /** Le haut d'une section : surtitre, titre, une phrase. */
 function TeteDeSection({ surtitre, titre, chapeau }: { readonly surtitre?: string; readonly titre: string; readonly chapeau?: string }) {
@@ -50,16 +60,18 @@ function useLignesMontrees<T extends NomDeTable>(table: T, demande?: DemandeDeLe
 export interface PhotoDeGalerie { readonly photo: ReactNode; readonly legende?: string }
 
 /** La galerie : des photos en colonnes de hauteurs libres ; un clic agrandit, Échap ou la croix referme. */
-export function Galerie({ surtitre, titre, chapeau, photos }: {
+export function Galerie({ surtitre, titre, chapeau, photos, colonnes = 3, section }: {
   readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly photos: readonly PhotoDeGalerie[];
+  readonly colonnes?: Colonnes; readonly section?: string;
 }) {
+  const s = laSection(section ?? titre, { colonnes, espacement: 'normal' });
   const L = libellesPour(langueCourante());
   const [ouverte, ouvrir] = useState<number | null>(null);
   const vue = ouverte === null ? null : photos[ouverte];
   return (
-    <section data-piece="galerie" className="apparait section">
+    <section data-piece="galerie" {...s.attributs} className={cn('apparait', ESPACEMENT[s.espacement])}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
-      <div className="columns-2 gap-3 md:columns-3 md:gap-4 [&>*]:mb-3 md:[&>*]:mb-4">
+      <div className={cn('columns-2 gap-3 md:gap-4 [&>*]:mb-3 md:[&>*]:mb-4', COLONNES_DE_MOSAIQUE[s.colonnes])}>
         {photos.map((p, i) => (
           <figure key={i} className="break-inside-avoid">
             <button type="button" onClick={() => ouvrir(i)} aria-label={`${L.agrandirLaPhoto}${p.legende ? ` : ${p.legende}` : ''}`}
@@ -88,9 +100,9 @@ export interface Formule { readonly nom: string; readonly prix: number | null; r
  * Les tarifs, LUS EN BASE : `formule` dit, pour chaque ligne de `table`, son nom, son prix (le `montant` de la ligne) et ce
  * qu'elle comprend. Une page n'écrit jamais un prix. `misEnAvant` souligne une formule. Sans ligne, rien ne s'affiche.
  */
-export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre, titre, chapeau, devise }: {
+export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre, titre, chapeau, devise, section }: {
   readonly table: T; readonly demande?: DemandeDeLecture<T>; readonly formule: (ligne: Ligne<T>) => Formule;
-  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly devise?: string;
+  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly devise?: string; readonly section?: string;
 }) {
   const lu = useLignesMontrees(table, demande);
   if ('rendu' in lu) return <>{lu.rendu}</>;
@@ -98,7 +110,7 @@ export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre
   const langue = langueCourante();
   const monnaie = devise ?? APP.vente?.devise ?? 'EUR';
   return (
-    <section data-piece="tarifs" className="apparait section">
+    <section data-piece="tarifs" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
         {lu.lignes.map((l, i) => {
@@ -131,16 +143,16 @@ export interface UnAvis { readonly texte: string; readonly auteur: string; reado
  * Les avis, LUS EN BASE : `avis` dit, pour chaque ligne de `table`, son texte, son auteur, sa note sur cinq. Jamais un avis
  * écrit dans la page, jamais inventé ; sans ligne, rien ne s'affiche.
  */
-export function Avis<T extends NomDeTable>({ table, demande, avis, surtitre, titre, chapeau }: {
+export function Avis<T extends NomDeTable>({ table, demande, avis, surtitre, titre, chapeau, section }: {
   readonly table: T; readonly demande?: DemandeDeLecture<T>; readonly avis: (ligne: Ligne<T>) => UnAvis;
-  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string;
+  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly section?: string;
 }) {
   const lu = useLignesMontrees(table, demande);
   const L = libellesPour(langueCourante());
   if ('rendu' in lu) return <>{lu.rendu}</>;
   if (lu.lignes.length === 0) return null;
   return (
-    <section data-piece="avis" className="apparait section">
+    <section data-piece="avis" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="columns-1 gap-5 md:columns-2 lg:columns-3 [&>*]:mb-5">
         {lu.lignes.map((l, i) => {
@@ -207,9 +219,10 @@ const LONGUEUR: Readonly<Record<ChampDuContact, number>> = { nom: 120, courriel:
  * obligatoires, `telephone` facultatif s'il est demandé), et à côté les coordonnées que la demande donne. « Envoyé » ne
  * se dit que sur la réponse de la plateforme ; un refus montre sa raison et son geste.
  */
-export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = false, coordonnees }: {
+export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = false, coordonnees, section }: {
   readonly formKey: string; readonly titre: string; readonly chapeau?: string; readonly telephone?: boolean;
   readonly coordonnees?: { readonly adresse?: string; readonly telephone?: string; readonly courriel?: string; readonly horaires?: readonly string[] };
+  readonly section?: string;
 }) {
   const L = libellesPour(langueCourante());
   const { etat, envoyer } = useEnvoiDuFormulaire();
@@ -230,7 +243,7 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
     if (Object.keys(vues).length === 0) void envoyer({ formKey, donnees }).then((r) => { if (r.forme === 'donnee') form.reset(); });
   };
   return (
-    <section data-piece="contact" className="grid gap-10 section md:grid-cols-[1fr_1.4fr]">
+    <section data-piece="contact" {...lEspacement(section ?? titre).attributs} className={cn('grid gap-10 md:grid-cols-[1fr_1.4fr]', lEspacement(section ?? titre).classe)}>
       <div className="space-y-5">
         <h2 className="titre-section">{titre}</h2>
         {chapeau ? <p className="chapeau">{chapeau}</p> : null}
@@ -265,11 +278,11 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
 }
 
 /** Les questions fréquentes : chacune se déplie. Les réponses sont celles que la demande donne, jamais inventées. */
-export function QuestionsFrequentes({ surtitre, titre, questions }: {
-  readonly surtitre?: string; readonly titre: string; readonly questions: readonly { readonly question: string; readonly reponse: ReactNode }[];
+export function QuestionsFrequentes({ surtitre, titre, questions, section }: {
+  readonly surtitre?: string; readonly titre: string; readonly questions: readonly { readonly question: string; readonly reponse: ReactNode }[]; readonly section?: string;
 }) {
   return (
-    <section data-piece="questions" className="grid gap-8 section md:grid-cols-[1fr_1.6fr]">
+    <section data-piece="questions" {...lEspacement(section ?? titre).attributs} className={cn('grid gap-8 md:grid-cols-[1fr_1.6fr]', lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} />
       <Accordion type="single" collapsible className="border-t border-border">
         {questions.map((q) => (
@@ -292,13 +305,13 @@ export interface Onglet { readonly nom: string; readonly titre?: string; readonl
  * des onglets défile sur un téléphone ; `cote` les range en colonne à gauche sur un grand écran. Ce qu'elle remplace :
  * l'onglet de base du kit (`@/ui/tabs`), posé nu en pilule grise, que les pages n'utilisaient pas.
  */
-export function SectionAOnglets({ surtitre, titre, chapeau, onglets, cote = false }: {
-  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly onglets: readonly Onglet[]; readonly cote?: boolean;
+export function SectionAOnglets({ surtitre, titre, chapeau, onglets, cote = false, section }: {
+  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly onglets: readonly Onglet[]; readonly cote?: boolean; readonly section?: string;
 }) {
   const premier = onglets[0]?.nom;
   if (!premier) return null;
   return (
-    <section data-piece="onglets" className="apparait section">
+    <section data-piece="onglets" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <Tabs defaultValue={premier} orientation={cote ? 'vertical' : 'horizontal'} className={cn('gap-8', cote && 'md:grid md:grid-cols-[minmax(12rem,1fr)_3fr] md:gap-12')}>
         <TabsList className={cn('w-full justify-start gap-6 overflow-x-auto rounded-none border-0 border-b border-border bg-transparent p-0 [scrollbar-width:none]',

@@ -11,7 +11,8 @@ import { changerDeDirection, changerLApparence, changerLeLogo, changerLeReferenc
 import { CHEMIN_DES_IMAGES, lireLesImages } from '@/lib/images/la-banque';
 import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
 import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
-import { changerLaDescriptionFournie, changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLesTraductions } from '@/lib/contenus/le-contenu';
+import { changerLaDescriptionFournie, changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLeReglageDeSection, changerLesTraductions } from '@/lib/contenus/le-contenu';
+import { leReglageRelu } from '@/lib/contenus/les-sections';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo } from '@/lib/images/la-video';
 import { magasinS3 } from '@/lib/publication/le-magasin';
@@ -342,4 +343,16 @@ export async function lancerLAgentSeo(id: string) {
   const r = await veillerSurLeReel(base, id, empreinte!);
   if (!r.fait) console.error(`[seo] ${id.slice(0, 8)} : ${r.pourquoi}`);
   retourSeo(id, r.fait ? { fait: 'seo_lance' } : { erreur: 'panne', detail: r.pourquoi });
+}
+
+/**
+ * La mise en page d'une section, réglée dans l'aperçu (Antoine, 08/12 : photo à gauche ou à droite, colonnes, espacements ;
+ * `lib/contenus/les-sections.ts`) ; `null` : la section revient à ce que la page a écrit. L'aperçu est rebâti. Ouvert à une
+ * personne invitée qui change les textes et les photos.
+ */
+export async function reglerUneSection(id: string, nom: string, reglage: unknown, defauts: unknown): Promise<Changement> {
+  if (!ID.test(id) || typeof nom !== 'string' || nom.length > 60) return { change: false, pourquoi: 'mal_forme' };
+  const r = await changerLeReglageDeSection(await lesDependances(id, true), id, nom, reglage === null ? null : leReglageRelu(reglage), leReglageRelu(defauts));
+  if (r.change) console.log(`[contenu] ${id.slice(0, 8)} section ${nom} (version ${r.version}, aperçu ${r.apercu})`);
+  return r;
 }
