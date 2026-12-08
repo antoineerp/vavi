@@ -16,6 +16,7 @@ import { CHIFFRES } from '../app/les-indicateurs';
 import { estTenu } from '../app/manifeste';
 import type { TableDeLaBase } from '../app/la-commande';
 import { cite, tableau } from './sql';
+import { lesGardesDesDisponibilites, lesHorairesServis, SOURCE_D_UNE_FERMETURE, sqlDesDisponibilites, VARIABLES_DES_GARDES } from './les-disponibilites-en-base';
 
 type Table = TableDeLaBase;
 
@@ -148,10 +149,11 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
     `create index if not exists occupations_externes_source on ${E} (table_nom, source);`,
     `alter table ${E} enable row level security;`, `alter table ${E} force row level security;`, `revoke all on ${E} from anon, authenticated;`,
     [`create or replace function ${s}.${t.nom}_occupe() returns trigger language plpgsql security definer set search_path = '' as $fn$`,
-      'declare v_foule bigint;',
+      `declare v_foule bigint;${p.disponibilites ? ` ${VARIABLES_DES_GARDES}` : ''}`,
       'begin',
       `  if new.${p.debut} is null or new.${p.fin} is null then return new; end if;`,
       ...(libres ? [`  if new.etat = any(${libres}) then return new; end if;`] : []),
+      ...lesGardesDesDisponibilites(s, t),
       `  perform pg_advisory_xact_lock(hashtextextended(${cite(`${T}:`)} || coalesce(${p.ressource ? `new.${p.ressource}::text` : 'null'}, ''), 0));`,
       '  select coalesce(max(q.n), 0) into v_foule from (',
       `    select (select count(*) from ${T} x where x.id <> new.id and ${tient('x')}${meme('x', `new.${p.ressource}`)} and ${plage('x')} @> d.t) as n`,
@@ -160,6 +162,10 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
       `    where ${plage('new')} @> d.t) q;`,
       `  if (tg_op = 'INSERT' or new.${p.debut} is distinct from old.${p.debut} or new.${p.fin} is distinct from old.${p.fin}${p.ressource ? ` or new.${p.ressource} is distinct from old.${p.ressource}` : ''})`,
       `     and exists (select 1 from ${ailleurs(`new.${p.ressource}::text`)} and tstzrange(e.debut, e.fin, '[)') && ${plage('new')}) then`,
+      // Une fermeture posée par le propriétaire (`les-disponibilites-en-base.ts`) se dit comme telle.
+      `    if exists (select 1 from ${ailleurs(`new.${p.ressource}::text`)} and e.source = ${cite(SOURCE_D_UNE_FERMETURE)} and tstzrange(e.debut, e.fin, '[)') && ${plage('new')}) then`,
+      `      raise exception '% : fermé sur cette période', ${cite(t.libelle)} using errcode = '23P01';`,
+      '    end if;',
       `    raise exception '% : cette période est déjà prise sur un autre calendrier', ${cite(t.libelle)} using errcode = '23P01';`,
       '  end if;',
       `  if v_foule + 1 > ${capacite(`new.${p.ressource}`)} then`,
@@ -177,6 +183,7 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
       "    raise exception 'occupations : une fenêtre de 400 jours au plus, du avant au' using errcode = '22023';",
       '  end if;',
       `  return jsonb_build_object('capacite', ${p.ressource ? `case when p_ressource is null then null else ${capacite(ref?.type === 'reference' ? 'nullif(p_ressource, \'\')::uuid' : 'p_ressource')} end` : capacite('null')},`,
+      `    'horaires', ${lesHorairesServis(s, t, 'p_ressource')},`,
       `    'occupations', coalesce((select jsonb_agg(o order by o.debut) from (select lower(${plage('l')}) as debut, upper(${plage('l')}) as fin${p.ressource ? `, l.${p.ressource}::text as ressource` : ''}`,
       `      from ${T} l where ${tient('l')} and ${plage('l')} && tstzrange(p_du, p_au, '[)')${p.ressource ? ` and (p_ressource is null or l.${p.ressource}::text = p_ressource)` : ''}`,
       `      union all select e.debut, e.fin${p.ressource ? ', e.ressource' : ''} from ${E} e where e.table_nom = ${cite(t.nom)} and tstzrange(e.debut, e.fin, '[)') && tstzrange(p_du, p_au, '[)')${p.ressource ? ' and (p_ressource is null or e.ressource is null or e.ressource = p_ressource)' : ''}`,
@@ -208,5 +215,6 @@ export function sqlDeLaPeriode(s: string, tables: readonly Table[], t: Table): s
       `  select exists (select 1 from ${T} l, ${ailleurs(p.ressource ? 'l.' + p.ressource + '::text' : 'null')} and l.id = p_id and ${p.debut ? `l.${p.debut} is not null and l.${p.fin} is not null and ` : ''}tstzrange(e.debut, e.fin, '[)') && ${plage('l')}) $fn$;`].join('\n'),
     `revoke all on function ${s}.${t.nom}_ailleurs(uuid) from public, anon;`,
     `grant execute on function ${s}.${t.nom}_ailleurs(uuid) to authenticated;`,
+    ...sqlDesDisponibilites(s, t),
   ];
 }
