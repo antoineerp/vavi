@@ -10,6 +10,7 @@
 import { lArbreLu } from '@/lib/projets/le-gabarit-du-projet';
 import { CHEMIN_DU_CAHIER, lireLeCahier, type ParcoursJoue, type PassageDeLaRecette } from '@/lib/parcours/le-cahier';
 import { laLigne } from '@/lib/parcours/le-parcours';
+import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
 import type { Magasin } from '@/lib/publication/le-magasin';
 import type { Contexte } from './les-gestes';
 
@@ -35,8 +36,10 @@ export async function leDernierPassage(m: Magasin, projet: string): Promise<Pass
 }
 
 /**
- * Joue la recette du projet et garde son passage. Rend le passage, ou `null` quand il n'y a rien à jouer (pas de cahier,
- * un passage déjà en cours).
+ * Joue la recette du projet et garde son passage : la recette de base (chaque page s'ouvre pour qui elle est faite,
+ * `la-recette-de-base.ts`), puis les parcours du cahier de Claude. Sans cahier, ou cahier illisible, la base est jouée
+ * seule et le passage le dit (Antoine, 08/12). Rend le passage, ou `null` quand il n'y a rien à jouer (un passage déjà
+ * en cours, aucun fichier lisible).
  */
 export async function jouerLaRecette(c: Contexte, projet: string, declenche: PassageDeLaRecette['declenche']): Promise<PassageDeLaRecette | null> {
   const m = c.magasin;
@@ -45,7 +48,6 @@ export async function jouerLaRecette(c: Contexte, projet: string, declenche: Pas
   if (!f.lu) return null;
   const arbre = await lArbreLu(f.valeur, m);
   const cahier = lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []);
-  if (!cahier.lu && cahier.absent) return null;
   const le = new Date().toISOString();
   const empreinte = arbre.lu ? arbre.empreinte : '';
   const injoue = async (raison: string): Promise<PassageDeLaRecette> => {
@@ -53,7 +55,6 @@ export async function jouerLaRecette(c: Contexte, projet: string, declenche: Pas
     await poser(m, p, projet);
     return p;
   };
-  if (!cahier.lu) return injoue(`${CHEMIN_DU_CAHIER} does not hold: ${cahier.erreurs.join(' | ')}`);
   if (!arbre.lu) return injoue(`app.json does not hold: ${arbre.erreurs.join(' | ')}`);
   const b = await c.projets.leBuild(c.compte, projet, arbre.empreinte);
   if (!b.lu || !b.valeur?.vert) return injoue('the current version has no green build: build the preview first');
@@ -62,10 +63,14 @@ export async function jouerLaRecette(c: Contexte, projet: string, declenche: Pas
   try {
     await poser(m, { etat: 'en_cours', empreinte, le, parcours: [], declenche }, projet);
     const joues: ParcoursJoue[] = [];
-    for (const [i, x] of cahier.parcours.entries()) {
+    const base = laRecetteDeBase(f.valeur, arbre.manifeste.roles);
+    const aJouer = [...base.map((x) => ({ ...x, socle: true as const })), ...(cahier.lu ? cahier.parcours.map((x) => ({ ...x, socle: undefined })) : [])];
+    const etatDuCahier: PassageDeLaRecette['cahier'] = cahier.lu ? undefined : cahier.absent ? { absent: true } : { erreurs: cahier.erreurs };
+    for (const [i, x] of aJouer.entries()) {
+      const socle = x.socle ? { socle: true as const } : {};
       const r = await c.jouer(projet, arbre.empreinte, arbre.manifeste, x.etapes, { copie: x.copie, role: x.role })
         .catch((e: unknown) => ({ raison: String((e as Error)?.message ?? e).slice(0, 300) }));
-      if ('raison' in r) { joues.push({ nom: x.nom, role: x.role, ok: false, reussies: 0, total: x.etapes.length, arret: null, capture: null, injoue: r.raison }); continue; }
+      if ('raison' in r) { joues.push({ nom: x.nom, role: x.role, ok: false, reussies: 0, total: x.etapes.length, arret: null, capture: null, injoue: r.raison, ...socle }); continue; }
       const arret = r.arret ? r.etapes.find((e) => e.n === r.arret!.n) ?? null : null;
       let capture: string | null = null;
       if (r.arret?.capture) {
@@ -73,9 +78,10 @@ export async function jouerLaRecette(c: Contexte, projet: string, declenche: Pas
         await m.poser(capture, r.arret.capture, { type: 'image/jpeg', cache: 'no-store' }).catch(() => { capture = null; });
       }
       joues.push({ nom: x.nom, role: x.role, ok: r.arret === null, reussies: r.etapes.filter((e) => e.ok).length, total: x.etapes.length,
-        arret: arret ? { n: arret.n, etape: arret.etape || laLigne(x.etapes[arret.n - 1]!), pourquoi: arret.fait, adresse: arret.adresse } : null, capture });
+        arret: arret ? { n: arret.n, etape: arret.etape || laLigne(x.etapes[arret.n - 1]!), pourquoi: arret.fait, adresse: arret.adresse } : null, capture, ...socle,
+        ...(r.gestes?.length ? { gestes: r.gestes } : {}) });
     }
-    const p: PassageDeLaRecette = { etat: 'joue', empreinte, le, parcours: joues, declenche };
+    const p: PassageDeLaRecette = { etat: 'joue', empreinte, le, parcours: joues, declenche, ...(etatDuCahier ? { cahier: etatDuCahier } : {}) };
     await poser(m, p, projet);
     console.log(`[recette] ${projet.slice(0, 8)} ${joues.filter((x) => x.ok).length}/${joues.length} parcours (${declenche})`);
     return p;

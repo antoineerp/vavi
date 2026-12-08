@@ -46,6 +46,7 @@ import { lOrdreDuMenu, lesPagesQuiManquent } from '@/squelette/le-nombre-de-page
 import { lesTablesSansExemple } from '@/squelette/les-tables-sans-exemple';
 import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from '@/lib/parcours/le-parcours';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
+import { laCouverture, lesGestesDeclares, type GesteDeclare } from '@/lib/parcours/la-couverture';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
 import { jouerLaRecette, leDernierPassage } from './la-recette';
 import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, lireLesImages, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
@@ -438,7 +439,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
       how_to_continue: commentContinuer(ch.dernierGesteLe, Date.now()) } : null,
     project_notes: await lesNotesMontrees(c, a.project),
     recent_requests: await lesDernieresDemandes(c, a.project),
-    acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null),
+    acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null,
+      arbre.lu ? lesGestesDeclares(arbre.manifeste, f.valeur) : []),
     database_laid_out_at: p.valeur.basePoseeLe,
     // L'INDEX (Antoine, 26/11) : les pages et, pour chaque fichier, ceux de Claude qui l'importent : ce qu'un changement touche.
     pages: index.pages,
@@ -455,19 +457,29 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
 }
 
 /** Le dernier passage de la recette, tel que Claude le lit : ce qui casse, où, pourquoi ; ou ce qu'il faut écrire. */
-async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null): Promise<Record<string, unknown> | string> {
-  if (!cahier.lu && !cahier.absent) return { book_does_not_hold: cahier.erreurs, next: `Fix ${CHEMIN_DU_CAHIER} as said, then build again.` };
-  if (!cahier.lu) return 'no acceptance book: write src/recette.json, { "journeys": [ { "name", "as_role"?, "on_copy"?, "steps": [ the steps of try_journey ] } ] }, with the main journeys of the request; vavi replays it after every green build and shows it to the person';
+async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null, declares: readonly GesteDeclare[]): Promise<Record<string, unknown> | string> {
+  // Sans cahier, vavi rejoue quand même la recette de base (chaque page s'ouvre pour qui elle est faite, Antoine 08/12) ;
+  // le cahier de Claude y ajoute les parcours de la demande.
+  const aEcrire = !cahier.lu && cahier.absent
+    ? { book: `none yet: vavi only checks that each page opens for whom it is made. Add ${CHEMIN_DU_CAHIER}, { "journeys": [ { "name", "as_role"?, "on_copy"?, "steps": [ the steps of try_journey ] } ] }, with the main journeys of the request (book, buy, send); vavi replays it with the base after every green build and shows it to the person` }
+    : !cahier.lu ? { book_does_not_hold: cahier.erreurs, next_for_the_book: `Fix ${CHEMIN_DU_CAHIER} as said, then build again.` } : {};
   const p = c.magasin ? await leDernierPassage(c.magasin, projet).catch(() => undefined) : undefined;
-  if (p === undefined) return 'unknown: the storage did not answer';
-  if (!p) return 'not played yet: build the preview';
-  if (p.etat === 'en_cours') return 'being played now: read the project state again in a minute';
-  if (p.etat === 'injoue') return { played: false, why: p.raison ?? 'unknown' };
+  if (p === undefined) return { played: 'unknown: the storage did not answer', ...aEcrire };
+  if (!p) return { played: 'not yet: build the preview', ...aEcrire };
+  if (p.etat === 'en_cours') return { played: 'being played now: read the project state again in a minute', ...aEcrire };
+  if (p.etat === 'injoue') return { played: false, why: p.raison ?? 'unknown', ...aEcrire };
   const b = leBilan(p);
-  return { played_at: p.le, on_current_version: p.empreinte === empreinte, passed: `${b.passent} of ${b.total} journeys`,
-    ...(cahier.repare.length ? { book_read_as: cahier.repare } : {}),
-    ...(b.casses.length ? { broken: p.parcours.filter((x) => !x.ok && !x.injoue).map((x) => ({ journey: x.nom, ...(x.arret ? { step: x.arret.n, what: x.arret.etape, why: x.arret.pourquoi, at: x.arret.adresse } : {}) })),
-      next: 'Fix what breaks each journey (or the journey itself if the request changed), build again: vavi replays the book.' } : {}) };
+  // CE QUE LA RECETTE COUVRE (08/12) : chaque geste déclaré, fait ou non par un parcours, lu aux requêtes réussies.
+  const couverture = laCouverture(declares, p.parcours);
+  const pas = couverture.filter((g) => g.etat !== 'teste');
+  return { played_at: p.le,
+    ...(couverture.length ? { coverage: { tested: couverture.filter((g) => g.etat === 'teste').map((g) => g.cle),
+      ...(pas.length ? { not_tested: pas.map((g) => ({ action: g.cle, does_it: g.qui.length ? g.qui.join(', ') : 'anyone', ...(g.etat === 'casse' ? { only_in_broken_journeys: g.par } : { never_played: true }) })),
+        next: `Each action the app declares is tested when a journey that passes really does it (vavi reads the successful request, not the journey's name). Add to ${CHEMIN_DU_CAHIER} a journey that does each untested one to the end, with \`on_copy: true\` or \`as_role\` so it is written on a copy (fill the form, send, see the thanks; add to cart, pay). Never a refusal.` } : {}) } } : {}), on_current_version: p.empreinte === empreinte, passed: `${b.passent} of ${b.total} journeys`,
+    ...(cahier.lu && cahier.repare.length ? { book_read_as: cahier.repare } : {}),
+    ...(b.casses.length ? { broken: p.parcours.filter((x) => !x.ok && !x.injoue).map((x) => ({ journey: x.nom, ...(x.socle ? { by: 'vavi (each page opens)' } : {}), ...(x.arret ? { step: x.arret.n, what: x.arret.etape, why: x.arret.pourquoi, at: x.arret.adresse } : {}) })),
+      next: 'Fix what breaks each journey (or a journey of the book itself if the request changed), build again: vavi replays the recette.' } : {}),
+    ...aEcrire };
 }
 
 export async function lireDesFichiers(c: Contexte, a: { project: string; paths: readonly string[] }): Promise<Rendu> {
@@ -961,7 +973,8 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
   compterLeBuild(c, a.project, true);
   // LA RECETTE REJOUÉE À CHAQUE APERÇU VERT (Antoine, 27/11) : en arrière-plan, sans modèle ; son passage se lit par
   // `get_project_state` et dans la console.
-  const recette = f.valeur.has(CHEMIN_DU_CAHIER) && c.enArrierePlan;
+  // Avec ou sans cahier : la recette de base (chaque page s'ouvre pour qui elle est faite) est toujours jouée (08/12).
+  const recette = Boolean(c.enArrierePlan);
   if (recette) c.enArrierePlan!(`recette ${a.project}`, async () => { await jouerLaRecette(c, a.project, 'apercu'); });
   // Un build vert DEVIENT l'aperçu (24/11, retour d'Antoine : la console disait « pas encore d'aperçu » après un build
   // vert) : la console et le lien montrent la dernière version qui se construit ; `publish` ferme le chantier.
@@ -1003,8 +1016,9 @@ export async function construireLApercu(c: Contexte, a: { project: string; pages
     ...(sansDescription.length ? { seo_checks: { pages_without_description: sansDescription.slice(0, 30),
       next: 'Each of these public pages shows the app’s description under its Google link, the same on every page: add `export const description = \'…\'` to it, one or two sentences of 70 to 160 characters saying what THIS page offers, in the language of the page.' } } : {}),
     ...(vues?.captures.length ? { _images: vues.captures.map((x) => ({ data: x.jpeg.toString('base64'), mimeType: 'image/jpeg' })) } : {}),
-    acceptance: recette ? 'the acceptance book (src/recette.json) is being replayed in the background on this build: read its result with `get_project_state` before telling the person it works'
-      : f.valeur.has(CHEMIN_DU_CAHIER) ? 'not replayed on this server' : 'this project has no acceptance book yet: write src/recette.json (the main journeys of the request), vavi replays it after every green build',
+    acceptance: !recette ? 'not replayed on this server'
+      : f.valeur.has(CHEMIN_DU_CAHIER) ? 'the recette (each page opens for whom it is made, then the journeys of src/recette.json) is being replayed in the background on this build: read its result with `get_project_state` before telling the person it works'
+        : 'vavi is checking in the background that each page opens for whom it is made (read it with `get_project_state`); add src/recette.json with the main journeys of the request, vavi replays them too after every green build',
     next: 'When the person’s request is done, call `publish` to close the work session.',
     checked: 'types (tsc strict) and the build', not_checked: 'how the screens look and behave: ask the person to open the preview and check.',
     prerendered: pre === 'en_fond' ? 'running in the background: the public pages are rendered for search engines after this answer'
@@ -1046,6 +1060,7 @@ export async function jouerUnParcours(c: Contexte, a: { project: string; steps: 
     steps: r.etapes.map((e) => ({ n: e.n, step: e.etape, ok: e.ok, ...(e.ok ? {} : { why: e.fait }), at: e.adresse })),
     ...(r.arret ? { stopped_at: r.arret.n, screen: r.arret.capture ? 'the page where it stopped, as an image below' : 'not taken' } : {}),
     ...(r.simule.length ? { simulated: r.simule } : {}),
+    ...(r.gestes?.length ? { actions_done: r.gestes } : {}),
     ...(r.erreursDeLaPage.length ? { page_errors: r.erreursDeLaPage } : {}),
     ...(r.arret?.capture ? { _images: [{ data: r.arret.capture.toString('base64'), mimeType: 'image/jpeg' }] } : {}),
     next: r.arret === null ? 'The journey works. Tell the person what you checked.' : 'Fix what stopped the journey (the screen, the text, the label), build again, and play the journey again.',

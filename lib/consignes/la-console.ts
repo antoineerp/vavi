@@ -16,7 +16,7 @@ export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   gerer: { fr: 'Gérer le contenu', en: 'Manage content', sert: 'the person rewrites texts, images, colours and fonts without Claude' },
   textes: { fr: 'Textes', en: 'Texts', sert: 'leads to Manage content' },
   contenu: { fr: 'Apparence et titres', en: 'Appearance and titles', sert: 'leads to Manage content' },
-  recette: { fr: 'Recette (tests)', en: 'Acceptance tests', sert: 'the journeys of src/recette.json, replayed after each build' },
+  recette: { fr: 'Recette (tests)', en: 'Acceptance tests', sert: 'each page opening for whom it is made, then the journeys of src/recette.json, replayed after each build' },
   referencement: { fr: 'Référencement (SEO)', en: 'Search (SEO)', sert: 'page titles and descriptions, Google verification, what Google and AI assistants read; the SEO agent (weekly report, proposals the owner applies or dismisses; it writes with the owner’s Anthropic key)' },
   versions: { fr: 'Versions', en: 'Versions', sert: 'every saved version; going back to one' },
   planning: { fr: 'Planning', en: 'Schedule', sert: 'the periods a table holds (bookings, appointments) on a calendar; a free slot opens a dated row' },

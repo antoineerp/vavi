@@ -18,6 +18,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { leDepotDuCorps } from './la-plateforme-de-la-copie';
+import { leGesteDeLaRequete } from './la-couverture';
 
 export const BASE_DU_PARCOURS = '/__vavi_base__/';
 export const ETAPES_MAX = 25;
@@ -31,7 +32,30 @@ export type Etape =
   | { readonly action: 'check'; readonly target: string }
   | { readonly action: 'expect'; readonly text: string }
   /** Photographier l'écran tel qu'il est (le kit App Store, `lib/app-store`) : jamais offert à `try_journey`. */
-  | { readonly action: 'shoot'; readonly name: string };
+  | { readonly action: 'shoot'; readonly name: string }
+  /**
+   * Ouvrir une page et constater qu'elle s'ouvre VRAIMENT (la recette de base, `la-recette-de-base.ts`) : rendue à son
+   * adresse, sans écran d'état d'échec (`data-etat` du gabarit), avec du texte, sans erreur de la page. `open` seul ne
+   * le prouve pas : une page qui renvoie à la porte ou montre « panne » finit aussi de charger. Jamais offert à Claude.
+   */
+  | { readonly action: 'arrive'; readonly path: string };
+
+/** Les états du gabarit qui disent qu'une page ne s'est pas ouverte (`briques/etats.tsx`). */
+const ETATS_D_ECHEC = ['panne', 'introuvable', 'page-en-panne', 'acces-refuse', 'sans-role'];
+
+/**
+ * Ce qu'on a vu d'une page ouverte, et pourquoi elle ne s'est pas ouverte ; `null` : elle s'est ouverte. PUR.
+ * `rendue` : l'adresse que l'app a rendue (`data-adresse-rendue`), absente d'un build d'avant ce marqueur.
+ */
+export function lEchecDeLArrivee(demandee: string, vu: { readonly rendue: string | null; readonly chemin: string; readonly etat: string | null; readonly texte: boolean; readonly erreurs: number }): string | null {
+  const net = (a: string) => a.replace(/\/+$/, '') || '/';
+  const ou = net(vu.rendue ?? vu.chemin);
+  if (ou !== net(demandee)) return `it led to ${ou} instead`;
+  if (vu.etat && ETATS_D_ECHEC.includes(vu.etat)) return `it shows the « ${vu.etat} » screen`;
+  if (vu.erreurs > 0) return 'the page threw an error while opening';
+  if (!vu.texte) return 'it shows no text';
+  return null;
+}
 
 /** L'écran du navigateur : sa taille en points et sa densité (3 : un iPhone, 1320 × 2868 pour 440 × 956). */
 export interface EcranDuParcours { readonly width: number; readonly height: number; readonly echelle: number }
@@ -47,6 +71,8 @@ export interface Parcours {
   readonly erreursDeLaPage: readonly string[];
   /** Les écrans photographiés (`shoot`), dans l'ordre. */
   readonly photos?: readonly Photo[];
+  /** Les gestes que la page a vraiment faits, une requête réussie chacun (`la-couverture.ts`), sans doublon. */
+  readonly gestes?: readonly string[];
 }
 
 /* ── Ce que le parcours emploie de Playwright (le paquet du serveur, chargé à l'exécution) ── */
@@ -69,6 +95,7 @@ interface PageJouee {
   route(motif: string, h: (r: Route) => unknown): Promise<unknown>;
   addInitScript(script: string): Promise<void>;
   on(e: 'pageerror', f: (e: Error) => void): void;
+  on(e: 'response', f: (r: { status(): number; request(): { url(): string; method(): string; postData(): string | null } }) => void): void;
   goto(url: string, o: { waitUntil: 'networkidle'; timeout: number }): Promise<unknown>;
   waitForLoadState(s: 'networkidle', o: { timeout: number }): Promise<void>;
   url(): string;
@@ -77,6 +104,8 @@ interface PageJouee {
   getByPlaceholder(t: string): Localisateur;
   getByText(t: string): Localisateur;
   screenshot(o: { type: 'jpeg'; quality: number }): Promise<Buffer>;
+  waitForFunction(f: string, a: null, o: { timeout: number }): Promise<unknown>;
+  evaluate<T>(f: string): Promise<T>;
   close(): Promise<void>;
 }
 export interface NavigateurDuParcours {
@@ -94,6 +123,7 @@ export function laLigne(e: Etape): string {
     case 'check': return `check « ${e.target} »`;
     case 'expect': return `expect « ${e.text} »`;
     case 'shoot': return `take the picture « ${e.name} »`;
+    case 'arrive': return `open ${e.path} and see it really opens`;
   }
 }
 
@@ -179,13 +209,25 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
   const simule: string[] = [];
   const erreurs: string[] = [];
   const photos: Photo[] = [];
+  const gestes = new Set<string>();
   let arret: Parcours['arret'] = null;
+  /** Les erreurs de la page vues, toutes (la liste rendue s'arrête à 10). */
+  let vues = 0;
   try {
     const ecran = o.ecran ?? { width: 1280, height: 800, echelle: 1 };
     const tactile = ecran.width < 1100;
     const page = await navigateur.newPage({ viewport: { width: ecran.width, height: ecran.height }, locale: o.langue, reducedMotion: 'reduce',
       ...(o.ecran ? { deviceScaleFactor: ecran.echelle, isMobile: tactile, hasTouch: tactile } : {}) });
-    page.on('pageerror', (e) => { if (erreurs.length < 10) erreurs.push(message(e)); });
+    page.on('pageerror', (e) => { vues += 1; if (erreurs.length < 10) erreurs.push(message(e)); });
+    // Ce que la page a vraiment fait : une écriture, un envoi, un paiement, réussis (simulés ou joués sur la copie).
+    page.on('response', (r) => {
+      try {
+        if (r.status() >= 400) return;
+        const q = r.request();
+        const g = leGesteDeLaRequete(q.url(), q.method(), q.postData(), { site, base: o.base });
+        if (g) gestes.add(g);
+      } catch { /* une réponse illisible ne fait aucun geste */ }
+    });
     // En texte : une fonction compilée porterait des aides du compilateur que la page n'a pas (`les-captures.ts`).
     if (o.session) await page.addInitScript(`try { localStorage.setItem(${JSON.stringify(o.session.cle)}, ${JSON.stringify(JSON.stringify(o.session.valeur))}); } catch (e) {}`);
     await page.route('**/*', async (r) => {
@@ -219,7 +261,19 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
           else if (e.action === 'select') await champ(e.target).selectOption({ label: e.value }, { timeout: ATTENTE_MS });
           else if (e.action === 'check') await page.getByRole('checkbox', { name: e.target }).or(page.getByRole('radio', { name: e.target })).or(page.getByLabel(e.target)).first().check({ timeout: ATTENTE_MS });
           else if (e.action === 'expect') await page.getByText(e.text).first().waitFor({ state: 'visible', timeout: ATTENTE_MS });
-          else {
+          else if (e.action === 'arrive') {
+            const avant = vues;
+            await page.goto(`${site}${BASE_DU_PARCOURS}${e.path.replace(/^\/+/, '')}`, { waitUntil: 'networkidle', timeout: 15_000 });
+            await page.waitForFunction(`!document.querySelector('[data-etat="patience"]')`, null, { timeout: ATTENTE_MS }).catch(() => undefined);
+            const vu = await page.evaluate<{ rendue: string | null; chemin: string; etat: string | null; texte: boolean }>(`(() => ({
+              rendue: document.documentElement.getAttribute('data-adresse-rendue'),
+              chemin: '/' + location.pathname.slice(${JSON.stringify(BASE_DU_PARCOURS)}.length),
+              etat: [...document.querySelectorAll('[data-etat]')].map((x) => x.getAttribute('data-etat')).find((x) => x !== 'vide') ?? null,
+              texte: ((document.getElementById('racine') ?? document.body).innerText ?? '').trim() !== '',
+            }))()`);
+            const echec = lEchecDeLArrivee(e.path, { ...vu, erreurs: vues - avant });
+            if (echec) throw new Error(echec);
+          } else {
             // JPEG : Apple refuse une capture à couche alpha, et le JPEG n'en a pas.
             await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined);
             photos.push({ nom: e.name, jpeg: await page.screenshot({ type: 'jpeg', quality: 90 }) });
@@ -228,7 +282,7 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
           jouees.push({ n, etape: laLigne(e), ok: true, fait: 'done', adresse: ici() });
         } catch (err) {
           const pourquoi = /Timeout|waiting for/i.test(message(err))
-            ? (e.action === 'expect' ? 'this text never appeared' : e.action === 'open' ? 'the page did not finish loading' : 'nothing on the page matches it (or it stayed hidden or disabled)')
+            ? (e.action === 'expect' ? 'this text never appeared' : e.action === 'open' || e.action === 'arrive' ? 'the page did not finish loading' : 'nothing on the page matches it (or it stayed hidden or disabled)')
             : message(err);
           jouees.push({ n, etape: laLigne(e), ok: false, fait: pourquoi, adresse: ici() });
           arret = { n, capture: await page.screenshot({ type: 'jpeg', quality: 60 }).catch(() => null) };
@@ -242,5 +296,5 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
     await navigateur.close().catch(() => undefined);
     serveur.close();
   }
-  return { etapes: jouees, arret, simule, erreursDeLaPage: erreurs, photos };
+  return { etapes: jouees, arret, simule, erreursDeLaPage: erreurs, photos, gestes: [...gestes] };
 }

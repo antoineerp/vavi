@@ -1,7 +1,8 @@
 /**
  * /projets/<id>/recette — LE CAHIER DE RECETTE (Antoine, 27/11 : « des tests sur un parcours utilisateur complet […] avec un
  * cahier de recette » ; choix « automatique + bouton »). Les parcours que Claude a écrits, rejoués par vavi sans modèle à
- * chaque aperçu réussi : vert ou rouge, l'étape qui casse et sa capture, la date. Rien ne bloque « Publier ».
+ * chaque aperçu réussi : vert ou rouge, l'étape qui casse et sa capture, la date. Rien ne bloque « Publier ». Avant eux, et
+ * même sans cahier, la recette de base de vavi : chaque page s'ouvre pour qui elle est faite (Antoine, 08/12).
  */
 import { rejouerLaRecette } from './gestes';
 import { leProjet, ERREURS } from '../le-projet';
@@ -9,6 +10,8 @@ import { magasinS3 } from '@/lib/publication/le-magasin';
 import { leDernierPassage } from '@/lib/mcp/la-recette';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier } from '@/lib/parcours/le-cahier';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
+import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
+import { laCouverture, lesGestesDeclares } from '@/lib/parcours/la-couverture';
 import type { Etape } from '@/lib/parcours/le-parcours';
 
 export const dynamic = 'force-dynamic';
@@ -16,8 +19,15 @@ export const dynamic = 'force-dynamic';
 const MOTS = {
   fr: {
     titre: 'Recette (tests)',
-    explication: 'La recette, ce sont les parcours d’un vrai visiteur dans votre app : ouvrir une page, remplir un formulaire, cliquer, vérifier ce qui s’affiche. vavi les rejoue tout seul après chaque aperçu réussi, sur une copie de vos données : rien de réel n’est modifié.',
-    aucun: 'Ce projet n’a pas encore de cahier de recette. Demandez à Claude : « écris le cahier de recette de mon app ».',
+    explication: 'La recette, ce sont les parcours d’un vrai visiteur dans votre app : ouvrir une page, remplir un formulaire, cliquer, vérifier ce qui s’affiche. vavi les rejoue tout seul après chaque aperçu réussi, sur une copie de vos données : rien de réel n’est modifié. vavi vérifie toujours que chaque page s’ouvre pour qui elle est faite ; Claude y ajoute les parcours de votre demande.',
+    aucun: 'Claude n’a pas encore écrit les parcours de votre demande (réserver, acheter, envoyer…) : vavi vérifie seulement que chaque page s’ouvre. Demandez à Claude : « écris le cahier de recette de mon app ».',
+    socle: 'vérifié par vavi',
+    couverture: 'Ce que la recette teste vraiment',
+    couvertureExplication: 'Chaque geste que votre app permet, et si un parcours l’a vraiment fait jusqu’au bout pendant le dernier passage (vavi le lit à ce que la page a envoyé, pas au nom du parcours).',
+    teste: 'testé', casseG: 'cassé', jamaisG: 'jamais testé',
+    par: (n: string) => `par « ${n} »`,
+    combien: (n: number, t: number) => n === t ? `Les ${t} gestes de l’app sont testés.` : `${n} geste${n > 1 ? 's' : ''} sur ${t} testé${n > 1 ? 's' : ''}.`,
+    manque: 'Demandez à Claude : « ajoute à la recette les gestes jamais testés ».',
     illisible: 'Le cahier de recette ne se lit pas. Demandez à Claude de le corriger :',
     jamais: 'La recette n’a pas encore été jouée.',
     enCours: 'La recette est en train d’être jouée… rechargez la page dans une minute.',
@@ -41,8 +51,15 @@ const MOTS = {
   },
   en: {
     titre: 'Acceptance tests',
-    explication: 'Acceptance tests are the journeys of a real visitor in your app: open a page, fill a form, click, check what shows. vavi replays them on its own after every successful preview, on a copy of your data: nothing real changes.',
-    aucun: 'This project has no acceptance book yet. Ask Claude: “write the acceptance tests of my app”.',
+    explication: 'Acceptance tests are the journeys of a real visitor in your app: open a page, fill a form, click, check what shows. vavi replays them on its own after every successful preview, on a copy of your data: nothing real changes. vavi always checks that each page opens for whom it is made; Claude adds the journeys of your request.',
+    aucun: 'Claude has not written the journeys of your request yet (book, buy, send…): vavi only checks that each page opens. Ask Claude: “write the acceptance tests of my app”.',
+    socle: 'checked by vavi',
+    couverture: 'What the tests really cover',
+    couvertureExplication: 'Each action your app allows, and whether a journey really did it to the end during the last run (vavi reads what the page sent, not the journey’s name).',
+    teste: 'tested', casseG: 'broken', jamaisG: 'never tested',
+    par: (n: string) => `by “${n}”`,
+    combien: (n: number, t: number) => n === t ? `All ${t} actions of the app are tested.` : `${n} of ${t} actions tested.`,
+    manque: 'Ask Claude: “add the untested actions to the tests”.',
     illisible: 'The acceptance book cannot be read. Ask Claude to fix it:',
     jamais: 'The tests have not been played yet.',
     enCours: 'The tests are being played… reload the page in a minute.',
@@ -76,6 +93,7 @@ function enMots(e: Etape, fr: boolean): string {
     case 'check': return fr ? `Cocher « ${e.target} »` : `Tick “${e.target}”`;
     case 'expect': return fr ? `Voir « ${e.text} »` : `See “${e.text}”`;
     case 'shoot': return fr ? `Photographier « ${e.name} »` : `Take the picture “${e.name}”`;
+    case 'arrive': return fr ? `La page ${e.path} s’ouvre` : `The page ${e.path} opens`;
   }
 }
 
@@ -91,8 +109,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cahier = f.lu ? lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), m?.lu ? m.manifeste.roles.map((r) => r.nom) : []) : null;
   const magasin = magasinS3();
   const passage = magasin.lu ? await leDernierPassage(magasin.magasin, id).catch(() => null) : null;
-  const etapes = new Map(cahier?.lu ? cahier.parcours.map((x) => [x.nom, x.etapes]) : []);
+  const base = f.lu && m?.lu ? laRecetteDeBase(f.valeur, m.manifeste.roles) : [];
+  const cle = (socle: boolean, nom: string) => `${socle ? 'vavi' : 'claude'}:${nom}`;
+  const etapes = new Map([...base.map((x) => [cle(true, x.nom), x.etapes] as const), ...(cahier?.lu ? cahier.parcours.map((x) => [cle(false, x.nom), x.etapes] as const) : [])]);
   const bilan = passage?.etat === 'joue' ? leBilan(passage) : null;
+  const couverture = passage?.etat === 'joue' && f.lu && m?.lu ? laCouverture(lesGestesDeclares(m.manifeste, f.valeur), passage.parcours) : [];
+  const testes = couverture.filter((g) => g.etat === 'teste').length;
   const message = q.fait === 'lancee' ? w.lancee : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   return (
     <main className="console">
@@ -100,10 +122,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <p className="attenue">{w.explication}</p>
       {message && <div className="carte" role="status">{message}</div>}
       {!f.lu ? <p role="alert">{t.erreur} {f.pourquoi}</p>
-        : !cahier || (!cahier.lu && cahier.absent) ? <div className="carte"><p>{w.aucun}</p></div>
+        : !cahier ? null
         : (
           <>
-            {!cahier.lu && <div className="carte" role="alert"><p><strong>{w.illisible}</strong></p><ul>{cahier.erreurs.map((e) => <li key={e}><code>{e}</code></li>)}</ul></div>}
+            {!cahier.lu && cahier.absent && <div className="carte"><p>{w.aucun}</p></div>}
+            {!cahier.lu && !cahier.absent && <div className="carte" role="alert"><p><strong>{w.illisible}</strong></p><ul>{cahier.erreurs.map((e) => <li key={e}><code>{e}</code></li>)}</ul></div>}
             <div className="carte">
               {passage?.etat === 'en_cours' ? <p role="status"><strong>{w.enCours}</strong></p>
                 : bilan ? <p><span className={`etat ${bilan.passent === bilan.total ? 'vert' : 'rouge'}`}>{w.passent(bilan.passent, bilan.total)}</span></p>
@@ -112,18 +135,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {passage && passage.etat !== 'en_cours' && (
                 <p className="attenue">{w.joueLe(date(passage.le))} · {passage.empreinte && passage.empreinte === p.valeur!.apercuEmpreinte ? w.actuel : w.ancien}</p>
               )}
-              {cahier.lu && passage?.etat !== 'en_cours' && <form action={rejouerLaRecette.bind(null, id)}><button type="submit">{w.rejouer}</button></form>}
+              {passage?.etat !== 'en_cours' && <form action={rejouerLaRecette.bind(null, id)}><button type="submit">{w.rejouer}</button></form>}
               {bilan && bilan.casses.length > 0 && <p className="attenue">{w.nonBloquant}</p>}
             </div>
+            {couverture.length > 0 && (
+              <div className="carte">
+                <h2>{w.couverture}</h2>
+                <p className="attenue">{w.couvertureExplication}</p>
+                <p><span className={`etat ${testes === couverture.length ? 'vert' : 'ambre'}`}>{w.combien(testes, couverture.length)}</span></p>
+                <ul className="liste">
+                  {couverture.map((g) => (
+                    <li key={g.cle}>
+                      <span className={`etat ${g.etat === 'teste' ? 'vert' : g.etat === 'casse' ? 'rouge' : 'ambre'}`}>{g.etat === 'teste' ? w.teste : g.etat === 'casse' ? w.casseG : w.jamaisG}</span>{' '}
+                      {fr ? g.fr : g.en}{g.par[0] ? <span className="attenue"> · {w.par(g.par[0])}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+                {testes < couverture.length && <p className="attenue">{w.manque}</p>}
+              </div>
+            )}
             {passage?.etat === 'joue' && (
               <ul className="liste carte">
                 {passage.parcours.map((x, i) => {
-                  const lesEtapes = etapes.get(x.nom) ?? [];
+                  const lesEtapes = etapes.get(cle(Boolean(x.socle), x.nom)) ?? [];
                   return (
-                    <li key={x.nom} style={{ display: 'block' }}>
+                    <li key={cle(Boolean(x.socle), x.nom)} style={{ display: 'block' }}>
                       <div>
                         <span className={`etat ${x.injoue ? 'ambre' : x.ok ? 'vert' : 'rouge'}`}>{x.injoue ? w.nonJoue : x.ok ? w.passe : w.casse}</span>{' '}
-                        <strong>{x.nom}</strong> <span className="attenue">· {x.role ? w.connecte(x.role) : w.visiteur} · {x.reussies}/{x.total}</span>
+                        <strong>{x.nom}</strong> <span className="attenue">{x.socle ? `· ${w.socle} ` : ''}· {x.role ? w.connecte(x.role) : w.visiteur} · {x.reussies}/{x.total}</span>
                       </div>
                       {x.injoue && <p className="attenue">{w.pasPossible} {x.injoue}</p>}
                       {x.arret && (
