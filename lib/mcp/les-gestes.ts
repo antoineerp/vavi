@@ -50,7 +50,8 @@ import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from 
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
 import { laCouverture, lesGestesDeclares, type GesteDeclare } from '@/lib/parcours/la-couverture';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
-import { jouerLaRecette, leDernierPassage } from './la-recette';
+import { jouerLaRecette, leDernierPassage, lePassageDe } from './la-recette';
+import { leFilet, leFiletTient } from '@/lib/parcours/le-filet';
 import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, lireLesImages, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
 import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
@@ -453,7 +454,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
     project_notes: await lesNotesMontrees(c, a.project),
     recent_requests: await lesDernieresDemandes(c, a.project),
     acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null,
-      arbre.lu ? lesGestesDeclares(arbre.manifeste, f.valeur) : []),
+      arbre.lu ? lesGestesDeclares(arbre.manifeste, f.valeur) : [], p.valeur.enLigneEmpreinte),
     database_laid_out_at: p.valeur.basePoseeLe,
     // L'INDEX (Antoine, 26/11) : les pages et, pour chaque fichier, ceux de Claude qui l'importent : ce qu'un changement touche.
     pages: index.pages,
@@ -470,7 +471,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
 }
 
 /** Le dernier passage de la recette, tel que Claude le lit : ce qui casse, où, pourquoi ; ou ce qu'il faut écrire. */
-async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null, declares: readonly GesteDeclare[]): Promise<Record<string, unknown> | string> {
+async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null, declares: readonly GesteDeclare[], enLigne: string | null = null): Promise<Record<string, unknown> | string> {
   // Sans cahier, vavi rejoue quand même la recette de base (chaque page s'ouvre pour qui elle est faite, Antoine 08/12) ;
   // le cahier de Claude y ajoute les parcours de la demande.
   const aEcrire = !cahier.lu && cahier.absent
@@ -485,7 +486,19 @@ async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, e
   // CE QUE LA RECETTE COUVRE (08/12) : chaque geste déclaré, fait ou non par un parcours, lu aux requêtes réussies.
   const couverture = laCouverture(declares, p.parcours);
   const pas = couverture.filter((g) => g.etat !== 'teste');
-  return { played_at: p.le,
+  // LE FILET (08/12) : ce qui passait sur la version en ligne et ne passe plus sur celle-ci, avant que la personne publie.
+  const reference = enLigne && enLigne !== p.empreinte && c.magasin ? await lePassageDe(c.magasin, projet, enLigne).catch(() => null) : null;
+  const filet = leFilet(reference, p);
+  const depuis = !enLigne || enLigne === p.empreinte ? {}
+    : !filet ? { since_online: 'unknown: the online version was published before vavi checked it; it will be compared from the next publication on' }
+      : { since_online: { passed_online: filet.marchaient, still_pass: filet.marchentEncore,
+        ...(filet.casses.length ? { now_broken: filet.casses.map((x) => ({ journey: x.nom, ...(x.arret ? { step: x.arret.n, what: x.arret.etape, why: x.arret.pourquoi, at: x.arret.adresse } : {}) })) } : {}),
+        ...(filet.disparus.length ? { no_longer_played: filet.disparus } : {}),
+        ...(filet.nonRejoues.length ? { not_replayed: filet.nonRejoues } : {}),
+        ...(filet.gestesPerdus.length ? { actions_no_longer_proven: filet.gestesPerdus } : {}),
+        next: leFiletTient(filet) ? 'Everything that worked online still works on this version: say so to the person before they publish.'
+          : 'These worked on the online version and no longer do: fix them before the person publishes, or tell them plainly which ones and why (a journey removed on purpose is said too).' } };
+  return { played_at: p.le, ...depuis,
     ...(couverture.length ? { coverage: { tested: couverture.filter((g) => g.etat === 'teste').map((g) => g.cle),
       ...(pas.length ? { not_tested: pas.map((g) => ({ action: g.cle, does_it: g.qui.length ? g.qui.join(', ') : 'anyone', ...(g.etat === 'casse' ? { only_in_broken_journeys: g.par } : { never_played: true }) })),
         next: `Each action the app declares is tested when a journey that passes really does it (vavi reads the successful request, not the journey's name). Add to ${CHEMIN_DU_CAHIER} a journey that does each untested one to the end, with \`on_copy: true\` or \`as_role\` so it is written on a copy (fill the form, send, see the thanks; add to cart, pay). Never a refusal.` } : {}) } } : {}), on_current_version: p.empreinte === empreinte, passed: `${b.passent} of ${b.total} journeys`,

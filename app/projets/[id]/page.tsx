@@ -20,7 +20,9 @@ import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 import { leDroitDePublier } from '@/lib/abonnements/l-abonnement';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { magasinS3 } from '@/lib/publication/le-magasin';
-import { leDernierPassage } from '@/lib/mcp/la-recette';
+import { leDernierPassage, lePassageDe } from '@/lib/mcp/la-recette';
+import { leFilet } from '@/lib/parcours/le-filet';
+import { LeFiletMontre } from './le-filet-montre';
 import { leBilan } from '@/lib/parcours/le-cahier';
 import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
 import { ResterAJour } from './rester-a-jour';
@@ -40,6 +42,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     magasin.lu ? leDernierPassage(magasin.magasin, id).catch(() => null) : Promise.resolve(null), c.projets.notesAnciennes(c.compte, id, 10)]);
   // LA RECETTE AVANT « PUBLIER » (Antoine, 27/11) : ce que les parcours rejoués disent de l'aperçu, sans rien bloquer.
   const bilan = passage?.etat === 'joue' && passage.empreinte === projet.apercuEmpreinte ? leBilan(passage) : null;
+  // LE FILET (08/12) : ce qui marchait sur le site en ligne, comparé à l'aperçu à publier.
+  const filet = bilan && passage && magasin.lu && projet.enLigneEmpreinte && projet.enLigneEmpreinte !== projet.apercuEmpreinte
+    ? leFilet(await lePassageDe(magasin.magasin, id, projet.enLigneEmpreinte).catch(() => null), passage) : null;
   const audience = visites.lu ? resumerLAudience(visites.valeur) : null;
   const serie = audience ? lesJours(audience.parJour, 30, Date.now()) : null;
   const semaine = serie ? serie.slice(-7).reduce((n, x) => n + x.visites, 0) : null;
@@ -178,6 +183,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {bilan.casses.length === 0 ? (fr ? `les ${bilan.total} parcours passent sur cet aperçu.` : `all ${bilan.total} journeys pass on this preview.`)
                 : (fr ? `${bilan.casses.length} parcours sur ${bilan.total} casse${bilan.casses.length > 1 ? 'nt' : ''} : ${bilan.casses.join(', ')}.` : `${bilan.casses.length} of ${bilan.total} journeys broken: ${bilan.casses.join(', ')}.`)}{' '}
               <Link href={`/projets/${id}/recette`}>{fr ? 'Voir la recette' : 'See the tests'}</Link></p>}
+            {filet && <LeFiletMontre filet={filet} fr={fr} date={date} />}
             {passage?.etat === 'en_cours' && <p className="attenue" style={{ margin: '0 0 0.75rem' }}>{fr ? 'La recette est en train d’être rejouée…' : 'The tests are being replayed…'}</p>}
             {empeche && OFFRE.includes(empeche)
               ? <Link className="bouton" href={`/abonnement?projet=${id}#offres`}>{fr ? 'Choisir une offre pour publier' : 'Choose a plan to publish'}</Link>
