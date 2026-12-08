@@ -90,6 +90,8 @@ export interface ParcoursJoue {
   readonly injoue?: string;
   /** Un parcours de la recette de base (`la-recette-de-base.ts`), posé par vavi, pas écrit par Claude. */
   readonly socle?: true;
+  /** Les gestes que ce parcours a vraiment faits (`la-couverture.ts`). */
+  readonly gestes?: readonly string[];
 }
 export interface PassageDeLaRecette {
   readonly etat: 'en_cours' | 'joue' | 'injoue';

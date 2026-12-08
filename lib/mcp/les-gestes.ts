@@ -46,6 +46,7 @@ import { lOrdreDuMenu, lesPagesQuiManquent } from '@/squelette/le-nombre-de-page
 import { lesTablesSansExemple } from '@/squelette/les-tables-sans-exemple';
 import type { EcranDuParcours, Etape as EtapeDuParcours, Parcours, Photo } from '@/lib/parcours/le-parcours';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier, type CahierLu } from '@/lib/parcours/le-cahier';
+import { laCouverture, lesGestesDeclares, type GesteDeclare } from '@/lib/parcours/la-couverture';
 import { APPAREILS, cleDuKit, laLocaleDApple, leZipDuKit, lesEtapesDuKit, relireLesFiches, type Appareil } from '@/lib/app-store/la-fiche';
 import { jouerLaRecette, leDernierPassage } from './la-recette';
 import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, lireLesImages, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
@@ -438,7 +439,8 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
       how_to_continue: commentContinuer(ch.dernierGesteLe, Date.now()) } : null,
     project_notes: await lesNotesMontrees(c, a.project),
     recent_requests: await lesDernieresDemandes(c, a.project),
-    acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null),
+    acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null,
+      arbre.lu ? lesGestesDeclares(arbre.manifeste, f.valeur) : []),
     database_laid_out_at: p.valeur.basePoseeLe,
     // L'INDEX (Antoine, 26/11) : les pages et, pour chaque fichier, ceux de Claude qui l'importent : ce qu'un changement touche.
     pages: index.pages,
@@ -455,7 +457,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
 }
 
 /** Le dernier passage de la recette, tel que Claude le lit : ce qui casse, où, pourquoi ; ou ce qu'il faut écrire. */
-async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null): Promise<Record<string, unknown> | string> {
+async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, empreinte: string | null, declares: readonly GesteDeclare[]): Promise<Record<string, unknown> | string> {
   // Sans cahier, vavi rejoue quand même la recette de base (chaque page s'ouvre pour qui elle est faite, Antoine 08/12) ;
   // le cahier de Claude y ajoute les parcours de la demande.
   const aEcrire = !cahier.lu && cahier.absent
@@ -467,7 +469,13 @@ async function laRecetteMontree(c: Contexte, projet: string, cahier: CahierLu, e
   if (p.etat === 'en_cours') return { played: 'being played now: read the project state again in a minute', ...aEcrire };
   if (p.etat === 'injoue') return { played: false, why: p.raison ?? 'unknown', ...aEcrire };
   const b = leBilan(p);
-  return { played_at: p.le, on_current_version: p.empreinte === empreinte, passed: `${b.passent} of ${b.total} journeys`,
+  // CE QUE LA RECETTE COUVRE (08/12) : chaque geste déclaré, fait ou non par un parcours, lu aux requêtes réussies.
+  const couverture = laCouverture(declares, p.parcours);
+  const pas = couverture.filter((g) => g.etat !== 'teste');
+  return { played_at: p.le,
+    ...(couverture.length ? { coverage: { tested: couverture.filter((g) => g.etat === 'teste').map((g) => g.cle),
+      ...(pas.length ? { not_tested: pas.map((g) => ({ action: g.cle, does_it: g.qui.length ? g.qui.join(', ') : 'anyone', ...(g.etat === 'casse' ? { only_in_broken_journeys: g.par } : { never_played: true }) })),
+        next: `Each action the app declares is tested when a journey that passes really does it (vavi reads the successful request, not the journey's name). Add to ${CHEMIN_DU_CAHIER} a journey that does each untested one to the end, with \`on_copy: true\` or \`as_role\` so it is written on a copy (fill the form, send, see the thanks; add to cart, pay). Never a refusal.` } : {}) } } : {}), on_current_version: p.empreinte === empreinte, passed: `${b.passent} of ${b.total} journeys`,
     ...(cahier.lu && cahier.repare.length ? { book_read_as: cahier.repare } : {}),
     ...(b.casses.length ? { broken: p.parcours.filter((x) => !x.ok && !x.injoue).map((x) => ({ journey: x.nom, ...(x.socle ? { by: 'vavi (each page opens)' } : {}), ...(x.arret ? { step: x.arret.n, what: x.arret.etape, why: x.arret.pourquoi, at: x.arret.adresse } : {}) })),
       next: 'Fix what breaks each journey (or a journey of the book itself if the request changed), build again: vavi replays the recette.' } : {}),
@@ -1052,6 +1060,7 @@ export async function jouerUnParcours(c: Contexte, a: { project: string; steps: 
     steps: r.etapes.map((e) => ({ n: e.n, step: e.etape, ok: e.ok, ...(e.ok ? {} : { why: e.fait }), at: e.adresse })),
     ...(r.arret ? { stopped_at: r.arret.n, screen: r.arret.capture ? 'the page where it stopped, as an image below' : 'not taken' } : {}),
     ...(r.simule.length ? { simulated: r.simule } : {}),
+    ...(r.gestes?.length ? { actions_done: r.gestes } : {}),
     ...(r.erreursDeLaPage.length ? { page_errors: r.erreursDeLaPage } : {}),
     ...(r.arret?.capture ? { _images: [{ data: r.arret.capture.toString('base64'), mimeType: 'image/jpeg' }] } : {}),
     next: r.arret === null ? 'The journey works. Tell the person what you checked.' : 'Fix what stopped the journey (the screen, the text, the label), build again, and play the journey again.',

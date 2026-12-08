@@ -76,6 +76,8 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('un parcours joué dans un
     expect(r.arret).toBeNull();
     expect(r.simule).toEqual(['form « contact » would be sent to the owner: {"nom":"Ana","message":"Bonjour"}', 'a row would be created in « demande »: {"nom":"Ana","message":"Bonjour"}']);
     expect(r.etapes[0]!.adresse).toBe('/contact');
+    // Ce que la page a vraiment fait, lu aux requêtes réussies (la couverture de la recette, 08/12).
+    expect([...(r.gestes ?? [])].sort()).toEqual(['creer:demande', 'envoyer:contact']);
   }, 60_000);
   it('avec un compte : la session est posée avant la première page, et les écritures vont à la copie, réelles', async () => {
     const page = `<!doctype html><html><body><p id="s"></p><script>

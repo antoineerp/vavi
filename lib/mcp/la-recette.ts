@@ -78,7 +78,8 @@ export async function jouerLaRecette(c: Contexte, projet: string, declenche: Pas
         await m.poser(capture, r.arret.capture, { type: 'image/jpeg', cache: 'no-store' }).catch(() => { capture = null; });
       }
       joues.push({ nom: x.nom, role: x.role, ok: r.arret === null, reussies: r.etapes.filter((e) => e.ok).length, total: x.etapes.length,
-        arret: arret ? { n: arret.n, etape: arret.etape || laLigne(x.etapes[arret.n - 1]!), pourquoi: arret.fait, adresse: arret.adresse } : null, capture, ...socle });
+        arret: arret ? { n: arret.n, etape: arret.etape || laLigne(x.etapes[arret.n - 1]!), pourquoi: arret.fait, adresse: arret.adresse } : null, capture, ...socle,
+        ...(r.gestes?.length ? { gestes: r.gestes } : {}) });
     }
     const p: PassageDeLaRecette = { etat: 'joue', empreinte, le, parcours: joues, declenche, ...(etatDuCahier ? { cahier: etatDuCahier } : {}) };
     await poser(m, p, projet);

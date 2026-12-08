@@ -18,6 +18,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { leDepotDuCorps } from './la-plateforme-de-la-copie';
+import { leGesteDeLaRequete } from './la-couverture';
 
 export const BASE_DU_PARCOURS = '/__vavi_base__/';
 export const ETAPES_MAX = 25;
@@ -70,6 +71,8 @@ export interface Parcours {
   readonly erreursDeLaPage: readonly string[];
   /** Les écrans photographiés (`shoot`), dans l'ordre. */
   readonly photos?: readonly Photo[];
+  /** Les gestes que la page a vraiment faits, une requête réussie chacun (`la-couverture.ts`), sans doublon. */
+  readonly gestes?: readonly string[];
 }
 
 /* ── Ce que le parcours emploie de Playwright (le paquet du serveur, chargé à l'exécution) ── */
@@ -92,6 +95,7 @@ interface PageJouee {
   route(motif: string, h: (r: Route) => unknown): Promise<unknown>;
   addInitScript(script: string): Promise<void>;
   on(e: 'pageerror', f: (e: Error) => void): void;
+  on(e: 'response', f: (r: { status(): number; request(): { url(): string; method(): string; postData(): string | null } }) => void): void;
   goto(url: string, o: { waitUntil: 'networkidle'; timeout: number }): Promise<unknown>;
   waitForLoadState(s: 'networkidle', o: { timeout: number }): Promise<void>;
   url(): string;
@@ -205,6 +209,7 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
   const simule: string[] = [];
   const erreurs: string[] = [];
   const photos: Photo[] = [];
+  const gestes = new Set<string>();
   let arret: Parcours['arret'] = null;
   /** Les erreurs de la page vues, toutes (la liste rendue s'arrête à 10). */
   let vues = 0;
@@ -214,6 +219,15 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
     const page = await navigateur.newPage({ viewport: { width: ecran.width, height: ecran.height }, locale: o.langue, reducedMotion: 'reduce',
       ...(o.ecran ? { deviceScaleFactor: ecran.echelle, isMobile: tactile, hasTouch: tactile } : {}) });
     page.on('pageerror', (e) => { vues += 1; if (erreurs.length < 10) erreurs.push(message(e)); });
+    // Ce que la page a vraiment fait : une écriture, un envoi, un paiement, réussis (simulés ou joués sur la copie).
+    page.on('response', (r) => {
+      try {
+        if (r.status() >= 400) return;
+        const q = r.request();
+        const g = leGesteDeLaRequete(q.url(), q.method(), q.postData(), { site, base: o.base });
+        if (g) gestes.add(g);
+      } catch { /* une réponse illisible ne fait aucun geste */ }
+    });
     // En texte : une fonction compilée porterait des aides du compilateur que la page n'a pas (`les-captures.ts`).
     if (o.session) await page.addInitScript(`try { localStorage.setItem(${JSON.stringify(o.session.cle)}, ${JSON.stringify(JSON.stringify(o.session.valeur))}); } catch (e) {}`);
     await page.route('**/*', async (r) => {
@@ -282,5 +296,5 @@ export async function jouerLeParcours(navigateur: NavigateurDuParcours, etapes: 
     await navigateur.close().catch(() => undefined);
     serveur.close();
   }
-  return { etapes: jouees, arret, simule, erreursDeLaPage: erreurs, photos };
+  return { etapes: jouees, arret, simule, erreursDeLaPage: erreurs, photos, gestes: [...gestes] };
 }

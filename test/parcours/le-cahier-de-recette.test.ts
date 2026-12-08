@@ -17,6 +17,7 @@ import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier } from '@/lib/parcours/le-cahie
 import { cleDuPassage, jouerLaRecette, leDernierPassage } from '@/lib/mcp/la-recette';
 import { lEchecDeLArrivee, type Parcours } from '@/lib/parcours/le-parcours';
 import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
+import { laCouverture, leGesteDeLaRequete, lesGestesDeclares } from '@/lib/parcours/la-couverture';
 import { desProjetsEnMemoire } from '../aides/des-projets-en-memoire';
 import { unMagasinEnMemoire } from '../aides/un-magasin-en-memoire';
 
@@ -222,5 +223,88 @@ describe('la recette de base', () => {
     expect(q!.parcours.at(-1)!.socle).toBeUndefined();
     expect(q!.parcours[0]!.socle).toBe(true);
     expect(q!.cahier).toBeUndefined();
+  });
+});
+
+/**
+ * CE QUE LA RECETTE COUVRE (Antoine, 08/12, choix « Mesurer la couverture des gestes ») : les gestes déclarés comparés à
+ * ceux qu'un parcours a vraiment faits, lus aux requêtes réussies, jamais au nom du parcours.
+ */
+describe('la couverture des gestes', () => {
+  const m = {
+    tables: [
+      { nom: 'reservation', libelle: 'Réservations', ecriture: ['visiteur'], creation: undefined },
+      { nom: 'note', libelle: 'Notes', ecriture: ['membre'], creation: [] as string[] },
+      { nom: 'evenement', libelle: 'Évènements', ecriture: ['proprietaire'], creation: ['proprietaire'] },
+    ],
+    roles: [{ nom: 'proprietaire', obtenu: 'proprietaire' }, { nom: 'membre', obtenu: 'inscription' }],
+    fonctions: { panier: true },
+  } as unknown as Parameters<typeof lesGestesDeclares>[0];
+  const siens = new Map([['src/pages/contact.tsx', "envoyerLeFormulaire({ formKey: 'contact', donnees })"], ['src/briques/X.tsx', '<Formulaire formKey="devis" />'], ['app.json', "formKey: 'pas_une_page'"]]);
+
+  it('déclarés : chaque table que quelqu’un crée, l’inscription, le panier, chaque formulaire écrit dans les pages', () => {
+    expect(lesGestesDeclares(m, siens).map((g) => [g.cle, g.qui])).toEqual([
+      ['creer:reservation', ['visiteur']], ['creer:evenement', ['proprietaire']], ['inscrire', ['membre']], ['payer', []], ['envoyer:contact', []], ['envoyer:devis', []],
+    ]);
+  });
+
+  it('faits : une requête lue comme un geste, sur la base comme sur la plateforme ; une lecture n’en est pas un', () => {
+    const o = { site: 'http://127.0.0.1:4000/__vavi_base__/', base: 'https://abc.supabase.co' };
+    expect(leGesteDeLaRequete('https://abc.supabase.co/rest/v1/rpc/voie_neuve_creer', 'POST', JSON.stringify({ p_table: 'note' }), o)).toBe('creer:note');
+    expect(leGesteDeLaRequete('https://abc.supabase.co/rest/v1/rpc/voie_neuve_lire', 'POST', JSON.stringify({ p_table: 'note' }), o)).toBeNull();
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/forms/submit', 'POST', JSON.stringify({ formKey: 'contact' }), o)).toBe('envoyer:contact');
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/depot/p', 'POST', JSON.stringify({ table: 'reservation', ligne: {} }), o)).toBe('creer:reservation');
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/pay/p/checkout', 'POST', '{}', o)).toBe('payer');
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/pay/p/panier', 'POST', '{}', o)).toBeNull();
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/comptes/p/inscrire', 'POST', '{}', o)).toBe('inscrire');
+    expect(leGesteDeLaRequete('http://127.0.0.1:4000/api/comptes/p/inscrire', 'GET', null, o)).toBeNull();
+    expect(leGesteDeLaRequete('https://ailleurs.test/rest/v1/rpc/voie_neuve_creer', 'POST', JSON.stringify({ p_table: 'note' }), o)).toBeNull();
+  });
+
+  it('testé dans un parcours vert, cassé seulement dans un rouge, jamais joué ailleurs', () => {
+    const c = laCouverture(lesGestesDeclares(m, siens), [
+      { nom: 'Réserver', ok: true, gestes: ['creer:reservation', 'envoyer:contact'] },
+      { nom: 'Acheter', ok: false, gestes: ['payer', 'creer:reservation'] },
+      { nom: 'Les pages', ok: true },
+    ]);
+    expect(Object.fromEntries(c.map((g) => [g.cle, [g.etat, g.par]]))).toEqual({
+      'creer:reservation': ['teste', ['Réserver', 'Acheter']], 'creer:evenement': ['jamais', []], inscrire: ['jamais', []],
+      payer: ['casse', ['Acheter']], 'envoyer:contact': ['teste', ['Réserver']], 'envoyer:devis': ['jamais', []],
+    });
+  });
+
+  it('get_project_state dit à Claude chaque geste jamais testé, et le passage garde les gestes de chaque parcours', async () => {
+    const GABARIT = readFileSync(join(__dirname, '../../squelette/gabarit/package.json'), 'utf8');
+    const projets = desProjetsEnMemoire();
+    const magasin = unMagasinEnMemoire();
+    const c = {
+      compte: 'aaaaaaaa-0000-4000-8000-00000000000a', projets, magasin, permis: lesPaquetsDuGabarit(GABARIT),
+      adresse: 'https://vavi.test', refusPrecedents: new Map<string, Refus>(), scellerUnSecret: () => 'scelle',
+      base: { rpc: async (f: string, a: Record<string, unknown>) => (f === 'create_app_schema' ? { data: schemaDuProjet(String(a.project_id)), error: null } : { data: null, error: null }) },
+      construire: async () => { throw new Error('pas de build ici'); }, preRendre: async () => null,
+      jouer: async (_p: string, _e: string, _m: unknown, etapes: readonly { action: string }[]): Promise<Parcours> => ({
+        etapes: etapes.map((_, i) => ({ n: i + 1, etape: 's', ok: true, fait: 'done', adresse: '/' })), arret: null, simule: [], erreursDeLaPage: [],
+        gestes: etapes[0]?.action === 'arrive' ? [] : ['envoyer:contact'] }),
+    } as unknown as Contexte;
+    const cree = await appelerUnOutil(c, 'create_project', { app_json: JSON.parse(JSON.stringify(EXEMPLE_D_APP_JSON)) });
+    if (!cree.connu || 'invalide' in cree || 'refuse' in cree.rendu) throw new Error('projet non créé');
+    const id = [...projets.etats.keys()][0]!;
+    const fichiers = projets.etats.get(id)!.fichiers;
+    fichiers.set('src/pages/contact.tsx', "export default function C() { envoyerLeFormulaire({ formKey: 'contact', donnees: {} }); return null; }");
+    fichiers.set(CHEMIN_DU_CAHIER, JSON.stringify({ journeys: [UN] }));
+    const f = await projets.fichiers(c.compte, id);
+    if (!f.lu) throw new Error('fichiers');
+    const arbre = await lArbreLu(f.valeur, magasin);
+    if (!arbre.lu) throw new Error(arbre.erreurs.join(' | '));
+    await projets.enregistrerUnBuild(c.compte, id, { empreinte: arbre.empreinte, vert: true, ecarts: [] });
+    const p = await jouerLaRecette(c, id, 'apercu');
+    expect(p!.parcours.find((x) => x.nom === UN.name)!.gestes).toEqual(['envoyer:contact']);
+    const r = await appelerUnOutil(c, 'get_project_state', { project: id });
+    if (!r.connu || 'invalide' in r) throw new Error('appel invalide');
+    const cov = (r.rendu as unknown as { acceptance: { coverage: { tested: string[]; not_tested?: { action: string; never_played?: boolean }[]; next?: string } } }).acceptance.coverage;
+    expect(cov.tested).toEqual(['envoyer:contact']);
+    const declares = lesGestesDeclares(arbre.manifeste, f.valeur).map((g) => g.cle);
+    expect(cov.not_tested?.map((g) => g.action)).toEqual(declares.filter((g) => g !== 'envoyer:contact'));
+    if (cov.not_tested?.length) expect(cov.next).toMatch(/src\/recette\.json/);
   });
 });
