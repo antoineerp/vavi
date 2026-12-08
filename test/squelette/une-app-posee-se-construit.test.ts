@@ -24,6 +24,20 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('une app posée se construit', 
     expect(c.faits).not.toBeNull();
   }, 600_000);
 
+  // 08/12 (Antoine, variantes de sections) : le réglage posé par la console dans `src/sections.json` arrive dans le build.
+  it('une section nommée lit sa mise en page dans src/sections.json', async () => {
+    const m = unManifeste({ nature: 'site', nom: 'Essai sections' });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', "import { PUBLIC } from '@/lib/acces';\nimport { SectionIllustree } from '@/briques/vitrine';\nexport const acces = PUBLIC;\nexport default function Accueil() {\n  return <SectionIllustree section=\"chambres\" titre=\"Nos chambres\" texte=\"Une phrase.\" visuel={<div />} />;\n}\n");
+    arbre.set('src/sections.json', JSON.stringify({ chambres: { visuel: 'gauche', espacement: 'ample' } }));
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+    const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
+    expect(code.includes('data-section'), 'data-section').toBe(true);
+    expect(code.includes('visuel:"gauche",espacement:"ample"'), 'le réglage de chambres').toBe(true);
+  }, 600_000);
+
   // INCIDENT 04/12 (Antoine, OneBotBike repris dans vavi : « une vieille icône de panier », « on ne voit pas le bouton de
   // connexion ») : le chrome d'une boutique dessine son panier et son compte à l'allure du site (`icone`, `forme`), et une
   // boutique au seul rôle du propriétaire montre « Se connecter » à ses acheteurs.

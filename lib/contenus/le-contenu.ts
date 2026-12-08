@@ -18,6 +18,7 @@ import { CHEMIN_DES_VIDEOS, avecLeFichierDeLaVideo } from '@/lib/images/la-video
 import { reecrireLesTraductions, type TraductionReecrite } from './les-traductions';
 import { estFige } from '@/squelette/registre';
 import type { DependancesDeLaReecriture } from './reecrire';
+import { avecLeReglageDeSection, CHEMIN_DES_SECTIONS, type ReglageDeSection } from './les-sections';
 
 export const CHEMIN_DU_REFERENCEMENT = 'src/referencement.json';
 export const COULEURS = ['fond', 'texte', 'accent', 'surface', 'bordure'] as const;
@@ -259,3 +260,7 @@ export const changerLesTraductions = (d: DependancesDeLaReecriture, id: string, 
     const r = reecrireLesTraductions(avant, fichier, langues, reecrits);
     return r.lu ? { ok: true, texte: r.code } : { ok: false, detail: { texte_change: 'un texte a changé entre-temps : rechargez la page', texte_vide: 'un texte ne peut pas être vide', texte_trop_long: 'un texte est trop long' }[r.pourquoi] };
   }, `${reecrits.length} texte(s) réécrit(s) dans la console, dans ${langues.length} langues`);
+
+/** Une section que la page a nommée, réglée dans l'aperçu (`les-sections.ts`) ; `null` : elle revient à ce que la page a écrit. */
+export const changerLeReglageDeSection = (d: DependancesDeLaReecriture, id: string, nom: string, reglage: ReglageDeSection | null, defauts: ReglageDeSection): Promise<Changement> =>
+  ecrire(d, id, CHEMIN_DES_SECTIONS, (avant) => avecLeReglageDeSection(avant, nom, reglage, defauts), reglage ? `mise en page de la section ${nom} réglée dans la console` : `section ${nom} rendue à la page dans la console`);

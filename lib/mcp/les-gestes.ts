@@ -171,7 +171,7 @@ export function cheminRefuse(chemin: string, pourSupprimer = false): Refus | nul
     return refuser('chemin_refuse', `"${chemin}" is not a path inside the project.`, { fichier: chemin });
   }
   if (chemin === 'app.json') return refuser('fichier_du_cadre', 'app.json is written only by `configure_backend`, which also lays out the database.', { fichier: chemin });
-  if ((POSES_PAR_UN_OUTIL as readonly string[]).includes(chemin)) return refuser('fichier_du_cadre', `${chemin} is written by a vavi tool (photos: \`search_images\`, packages: \`add_packages\`) or the console (search settings), not by you.`, { fichier: chemin });
+  if ((POSES_PAR_UN_OUTIL as readonly string[]).includes(chemin)) return refuser('fichier_du_cadre', `${chemin} is written by a vavi tool (photos: \`search_images\`, packages: \`add_packages\`) or the console (search settings, section layouts: give a section \`section="name"\` and the owner sets its layout there), not by you.`, { fichier: chemin });
   if (estFige(chemin)) return refuser('fichier_du_cadre', `${chemin} belongs to the platform: it comes from the template or from app.json. Read it with \`read_files\`; write your own file next to it. To change the data, use \`configure_backend\`.`, { fichier: chemin });
   if (estUnFichierDEnvironnement(chemin)) return refuser('secret_dans_le_code', `${chemin} is an environment file: secrets are stored with \`set_secret\`, never in a file.`, { fichier: chemin });
   if (!pourSupprimer && !dansLePerimetre(chemin)) {

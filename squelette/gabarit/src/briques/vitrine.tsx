@@ -11,6 +11,7 @@ import type { EntreeDuMenu } from '../lib/navigation';
 import { buttonVariants } from '../ui/button';
 import { cn } from '../ui/cn';
 import { APP } from '../lib/app';
+import { ESPACEMENT, COLONNES, laSection, type Colonnes } from '../lib/sections';
 
 export interface Geste { readonly libelle: string; readonly vers: string }
 
@@ -21,14 +22,18 @@ export const PLEINE_LARGEUR = 'relative left-1/2 w-screen max-w-[100vw] -transla
  * L'ouverture de l'accueil : un fond uni, un titre très grand en deux lignes au plus, une phrase, deux gestes en pilule
  * (le premier plein), les promesses d'app.json (chacune tenue par ce qu'il déclare), et à droite ce que l'on vient chercher
  * (`visuel` : la photo du sujet, ou l'app elle-même par `<ApercuDuProduit />`). Sans visuel, le titre se cale à gauche, plus grand.
+ * `section` : son nom (sinon son titre) ; la personne règle dans la console le côté du visuel et l'espacement (`lib/sections`).
  */
-export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
+export function Ouverture({ surtitre, titre, chapeau, gestes, visuel, section }: {
   readonly surtitre?: string;
   readonly titre: string;
   readonly chapeau: string;
   readonly gestes: readonly [Geste, Geste?];
   readonly visuel?: ReactNode;
+  readonly section?: string;
 }) {
+  const s = laSection(section ?? titre, visuel ? { visuel: 'droite', espacement: 'normal' } as const : { espacement: 'normal' } as const);
+  const aGauche = 'visuel' in s && s.visuel === 'gauche';
   const [premier, second] = gestes;
   // Les promesses viennent d'app.json, où chacune nomme ce qui la tient : aucune ne s'écrit dans la page.
   const preuves = (APP.promesses ?? []).map((p) => p.texte);
@@ -38,10 +43,10 @@ export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
   const fond = signature === 'bande-inversee' ? 'bande-ancre [&_.text-muted-foreground]:text-sur-ancre-attenue [&_.text-accent-texte]:text-seconde'
     : signature === 'maillage' ? 'maillage overflow-hidden bg-background' : 'bg-background';
   return (
-    <section data-piece="ouverture" className={cn(PLEINE_LARGEUR, fond)}>
-      <div className={cn('mx-auto grid max-w-6xl items-center gap-10 px-4 section md:gap-14', visuel && 'md:grid-cols-[1.15fr_1fr]')}>
+    <section data-piece="ouverture" {...s.attributs} className={cn(PLEINE_LARGEUR, fond)}>
+      <div className={cn('mx-auto grid max-w-6xl items-center gap-10 px-4 md:gap-14', ESPACEMENT[s.espacement], visuel && (aGauche ? 'md:grid-cols-[1fr_1.15fr]' : 'md:grid-cols-[1.15fr_1fr]'))}>
         {/* Sans visuel, le titre se cale à gauche et grandit : le héros centré à deux boutons est le motif des sites générés (26/11). */}
-        <div className={cn('space-y-7', !visuel && 'max-w-4xl lg:[&_h1]:text-8xl')}>
+        <div className={cn('space-y-7', !visuel && 'max-w-4xl lg:[&_h1]:text-8xl', aGauche && 'md:order-2')}>
           {surtitre ? <p className="surtitre">{surtitre}</p> : null}
           <h1 className="titre-ouverture">{titre}</h1>
           <p className="chapeau">{chapeau}</p>
@@ -65,14 +70,16 @@ export function Ouverture({ surtitre, titre, chapeau, gestes, visuel }: {
  * Une section de l'accueil : un texte (surtitre, titre, phrase, quelques points, un geste) à côté de ce qu'il montre
  * (`visuel` : une `<Photo>`, `<ApercuDuProduit table="…" />`, `<ExempleDuResultat />`, `<Dessin>`). `inverse` passe le visuel à
  * gauche : d'une section à la suivante, on alterne. Elle remplace la page d'accueil en paragraphes sans image.
+ * `section` : son nom (sinon son titre) ; la personne règle dans la console le côté du visuel et l'espacement.
  */
-export function SectionIllustree({ surtitre, titre, texte, points = [], geste, visuel, inverse = false }: {
+export function SectionIllustree({ surtitre, titre, texte, points = [], geste, visuel, inverse = false, section }: {
   readonly surtitre?: string; readonly titre: string; readonly texte: string; readonly points?: readonly string[];
-  readonly geste?: Geste; readonly visuel: ReactNode; readonly inverse?: boolean;
+  readonly geste?: Geste; readonly visuel: ReactNode; readonly inverse?: boolean; readonly section?: string;
 }) {
+  const s = laSection(section ?? titre, { visuel: inverse ? 'gauche' : 'droite', espacement: 'normal' });
   return (
-    <section data-piece="section-illustree" className="apparait grid items-center gap-10 section md:grid-cols-[1fr_1.1fr] md:gap-16">
-      <div className={cn('space-y-5', inverse && 'md:order-2')}>
+    <section data-piece="section-illustree" {...s.attributs} className={cn('apparait grid items-center gap-10 md:gap-16', ESPACEMENT[s.espacement], s.visuel === 'gauche' ? 'md:grid-cols-[1.1fr_1fr]' : 'md:grid-cols-[1fr_1.1fr]')}>
+      <div className={cn('space-y-5', s.visuel === 'gauche' && 'md:order-2')}>
         {surtitre ? <p className="surtitre">{surtitre}</p> : null}
         <h2 className="titre-section">{titre}</h2>
         <p className="chapeau">{texte}</p>
@@ -91,13 +98,16 @@ export function SectionIllustree({ surtitre, titre, texte, points = [], geste, v
  * (`visuel` : une `<Photo>` du sujet, les coordonnées, une carte). CE QU'ELLE REMPLACE (26/11, retour : « des bandeaux
  * très IA ») : la bande pleine de l'accent, titre centré et un bouton, le motif que tout générateur produit (constructor-
  * v13, interdits nommés du 24/09). Sans visuel, le texte se cale à gauche sous un filet, en grand, sans bande.
+ * `section` : son nom (sinon son titre) ; la personne règle dans la console le côté du visuel et l'espacement.
  */
-export function AppelFinal({ surtitre, titre, chapeau, geste, visuel }: {
-  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly geste: Geste; readonly visuel?: ReactNode;
+export function AppelFinal({ surtitre, titre, chapeau, geste, visuel, section }: {
+  readonly surtitre?: string; readonly titre: string; readonly chapeau?: string; readonly geste: Geste; readonly visuel?: ReactNode; readonly section?: string;
 }) {
+  const s = laSection(section ?? titre, visuel ? { visuel: 'droite', espacement: 'normal' } as const : { espacement: 'normal' } as const);
+  const aGauche = 'visuel' in s && s.visuel === 'gauche';
   return (
-    <section data-piece="appel-final" className={cn('apparait mt-10 grid items-center gap-10 border-t border-border section', visuel && 'md:grid-cols-[1.1fr_1fr] md:gap-16')}>
-      <div className="max-w-2xl space-y-6">
+    <section data-piece="appel-final" {...s.attributs} className={cn('apparait mt-10 grid items-center gap-10 border-t border-border', ESPACEMENT[s.espacement], visuel && (aGauche ? 'md:grid-cols-[1fr_1.1fr] md:gap-16' : 'md:grid-cols-[1.1fr_1fr] md:gap-16'))}>
+      <div className={cn('max-w-2xl space-y-6', aGauche && 'md:order-2')}>
         {surtitre ? <p className="surtitre">{surtitre}</p> : null}
         <h2 className="titre-section">{titre}</h2>
         {chapeau ? <p className="chapeau">{chapeau}</p> : null}
@@ -124,10 +134,14 @@ export function EnTeteDePage({ surtitre, titre, chapeau, children }: {
   );
 }
 
-/** La grille des cartes : deux colonnes au téléphone, jusqu'à quatre au bureau, toutes de la même taille. */
-export function GrilleDObjets({ children, colonnes = 4 }: { readonly children: ReactNode; readonly colonnes?: 3 | 4 }) {
+/**
+ * La grille des cartes : deux colonnes au téléphone, jusqu'à quatre au bureau, toutes de la même taille. `section` : son
+ * nom ; la personne en règle les colonnes dans la console.
+ */
+export function GrilleDObjets({ children, colonnes = 4, section }: { readonly children: ReactNode; readonly colonnes?: Colonnes; readonly section?: string }) {
+  const s = laSection(section, { colonnes });
   return (
-    <div data-piece="grille" className={cn('grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3', colonnes === 4 && 'lg:grid-cols-4')}>{children}</div>
+    <div data-piece="grille" {...s.attributs} className={cn('grid grid-cols-2 gap-x-5 gap-y-10', COLONNES[s.colonnes])}>{children}</div>
   );
 }
 

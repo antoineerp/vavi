@@ -2,8 +2,17 @@
  * L'édition dans l'aperçu : l'app désigne, la plateforme écrit. Quand la plateforme l'encadre et le demande, l'app
  * souligne ce qui se survole et dit ce qui a été cliqué : une photo par son nom (`data-image`), ou le texte vu et, quand
  * le build l'a posé, où il vit dans le code (`data-texte`). Elle n'écoute que l'origine de la plateforme, et seulement dans un cadre ; ailleurs, rien ne se passe.
+ * Pour la mise en page (`quoi: 'sections'`, 08/12), elle désigne la section réglable entière (`data-section`, `lib/sections`) et
+ * dit ses réglages.
  */
 type Cible = { readonly el: HTMLElement; readonly image?: string; readonly texte?: string; readonly source?: string };
+
+/** La section réglable qui contient le clic : son nom et ses réglages (défauts et valeurs), tels que la brique les a posés. */
+function sectionDe(depart: EventTarget | null): { readonly el: HTMLElement; readonly nom: string; readonly reglages: unknown } | null {
+  const el = depart instanceof Element ? depart.closest('[data-section]') : null;
+  if (!(el instanceof HTMLElement) || !el.dataset.section) return null;
+  try { return { el, nom: el.dataset.section, reglages: JSON.parse(el.dataset.reglages ?? '{}') as unknown }; } catch { return null; }
+}
 
 function origineDeLaPlateforme(): string | null {
   try {
@@ -55,12 +64,13 @@ export function ecouterLEdition(): void {
   const parent = window.location.ancestorOrigins?.[0];
   if (parent !== undefined && parent !== origine) return;
   let actif = false;
+  let sections = false;
   let survole: HTMLElement | null = null;
   const style = document.createElement('style');
   style.textContent = '[data-edition-survol]{outline:2px dashed currentColor !important;outline-offset:3px !important;cursor:pointer !important}';
   const dire = (message: Record<string, unknown>) => window.parent.postMessage(message, origine);
   const survoler = (e: MouseEvent) => {
-    const c = cibleDe(e.target);
+    const c = sections ? sectionDe(e.target) : cibleDe(e.target);
     if (survole && survole !== c?.el) survole.removeAttribute('data-edition-survol');
     survole = c?.el ?? null;
     survole?.setAttribute('data-edition-survol', '');
@@ -68,6 +78,12 @@ export function ecouterLEdition(): void {
   const cliquer = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (sections) {
+      const s = sectionDe(e.target);
+      const titre = s?.el.querySelector('h1, h2, h3')?.textContent?.trim().slice(0, 200);
+      dire({ type: 'EDITION_SECTION', chemin: window.location.pathname, ...(s ? { nom: s.nom, reglages: s.reglages, ...(titre ? { titre } : {}) } : {}) });
+      return;
+    }
     const c = cibleDe(e.target);
     // Où est la cible, pour « Montrer à Claude » dans la console : la page, son titre, la section qui la contient.
     const section = c?.el.closest('section, header, footer, aside, article')?.querySelector('h1, h2, h3')?.textContent?.trim().slice(0, 200);
@@ -79,8 +95,12 @@ export function ecouterLEdition(): void {
   };
   window.addEventListener('message', (e) => {
     if (e.origin !== origine || e.source !== window.parent) return;
-    const d = e.data as { type?: unknown; actif?: unknown } | null;
+    const d = e.data as { type?: unknown; actif?: unknown; quoi?: unknown } | null;
     if (!d || d.type !== 'EDITION_VISUELLE') return;
+    sections = d.quoi === 'sections';
+    style.textContent = sections
+      ? '[data-section]{outline:1px dashed color-mix(in oklab,currentColor 35%,transparent);outline-offset:-1px}[data-edition-survol]{outline:2px dashed currentColor !important;outline-offset:-2px !important;cursor:pointer !important}'
+      : '[data-edition-survol]{outline:2px dashed currentColor !important;outline-offset:3px !important;cursor:pointer !important}';
     if (d.actif === true && !actif) {
       actif = true;
       document.head.appendChild(style);
