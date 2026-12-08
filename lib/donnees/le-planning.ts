@@ -4,13 +4,18 @@
  * les lignes qui l'occupent, avec leurs heures. Une ligne sur plusieurs jours est dans chacun ; une ligne rendue
  * (`libre`, annulée) est marquée, elle ne tient plus sa place ; une période en `nuits` libère le jour du départ. Rien n'est deviné : une ligne sans début n'y est pas.
  *
+ * LE MOIS (08/12, Antoine : « calendrier hebdomadaire ou mensuel ») : la même grille, une case par jour du mois. Les
+ * FERMETURES posées dans « Disponibilités » marquent leurs cases (fermé), par ressource ou pour toutes.
+ *
  * Ce qu'il remplace : rien ; le propriétaire ne voyait ses réservations qu'en liste, par date de création.
  */
 import type { TableDeLaConsole } from './les-donnees';
 
 export type Ligne = Readonly<Record<string, unknown>>;
 export interface Occupation { readonly id: string; readonly heures: string | null; readonly ligne: Ligne; readonly rendue: boolean }
-export interface Rangee { readonly cle: string | null; readonly jours: readonly (readonly Occupation[])[] }
+export interface Rangee { readonly cle: string | null; readonly jours: readonly (readonly Occupation[])[]; readonly fermes: readonly boolean[] }
+/** Une fermeture posée dans « Disponibilités » : pour une ressource, ou toutes (`null`). */
+export interface Fermeture { readonly ressource: string | null; readonly debut: string; readonly fin: string }
 export interface Planning { readonly jours: readonly string[]; readonly rangees: readonly Rangee[] }
 
 const ZONE = 'Europe/Paris';
@@ -28,8 +33,17 @@ export function leLundi(date: string | undefined, maintenant = Date.now()): stri
 }
 /** Une date décalée de n jours (AAAA-MM-JJ). */
 export const plusJours = (date: string, n: number): string => new Date(Date.parse(`${date}T12:00:00Z`) + n * JOUR).toISOString().slice(0, 10);
-/** La fenêtre à lire en base pour une semaine : large d'un jour de chaque côté, le tri se fait ici, à l'heure de Paris. */
-export const laFenetre = (lundi: string): { du: Date; au: Date } => ({ du: new Date(Date.parse(`${plusJours(lundi, -1)}T00:00:00Z`)), au: new Date(Date.parse(`${plusJours(lundi, 8)}T00:00:00Z`)) });
+/** La fenêtre à lire en base pour `nombre` jours (une semaine par défaut) : large d'un jour de chaque côté, le tri se fait ici, à l'heure de Paris. */
+export const laFenetre = (premier: string, nombre = 7): { du: Date; au: Date } => ({ du: new Date(Date.parse(`${plusJours(premier, -1)}T00:00:00Z`)), au: new Date(Date.parse(`${plusJours(premier, nombre + 1)}T00:00:00Z`)) });
+/** Le premier jour du mois d'une date (AAAA-MM-JJ ou AAAA-MM), ou du mois en cours à Paris. */
+export function lePremierDuMois(date: string | undefined, maintenant = Date.now()): string {
+  const j = date && /^\d{4}-\d{2}(-\d{2})?$/.test(date) && !Number.isNaN(Date.parse(`${date.slice(0, 7)}-01T12:00:00Z`)) ? date : enJour(maintenant);
+  return `${j.slice(0, 7)}-01`;
+}
+/** Le nombre de jours d'un mois, de son premier jour. */
+export const lesJoursDuMois = (premier: string): number => new Date(Date.UTC(Number(premier.slice(0, 4)), Number(premier.slice(5, 7)), 0)).getUTCDate();
+/** Le premier jour du mois décalé de n mois. */
+export const plusMois = (premier: string, n: number): string => { const d = new Date(`${premier}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n, 1); return d.toISOString().slice(0, 10); };
 
 /** Le premier et le dernier jour (AAAA-MM-JJ, à Paris) qu'une ligne occupe ; `null` sans début lisible. */
 function sesJours(v: unknown, w: unknown, nuits = false): { premier: string; dernier: string; debut: string | null; fin: string | null } | null {
@@ -47,9 +61,9 @@ function sesJours(v: unknown, w: unknown, nuits = false): { premier: string; der
   return { premier: enJour(a), dernier: enJour(fin > a ? fin - 1 : fin), debut: enHeure(a), fin: fin > a && !DATE.test(String(w)) ? enHeure(fin) : null };
 }
 
-/** PURE — la semaine qui commence `lundi`, rangée par ressource (dans l'ordre donné, puis celles qu'on rencontre). */
-export function lePlanning(t: TableDeLaConsole, lignes: readonly Ligne[], lundi: string, ressources: readonly string[] = []): Planning {
-  const jours = Array.from({ length: 7 }, (_, i) => plusJours(lundi, i));
+/** PURE — `nombre` jours (une semaine par défaut) depuis `premier`, rangés par ressource (dans l'ordre donné, puis celles qu'on rencontre). */
+export function lePlanning(t: TableDeLaConsole, lignes: readonly Ligne[], premier: string, ressources: readonly string[] = [], nombre = 7, fermetures: readonly Fermeture[] = []): Planning {
+  const jours = Array.from({ length: nombre }, (_, i) => plusJours(premier, i));
   const p = t.periode;
   if (!p) return { jours, rangees: [] };
   const cles: (string | null)[] = p.ressource ? [...ressources] : [null];
@@ -68,7 +82,13 @@ export function lePlanning(t: TableDeLaConsole, lignes: readonly Ligne[], lundi:
     };
     jours.forEach((j, i) => { if (j >= s.premier && j <= s.dernier) cases.get(cle)![i]!.push({ id: l.id as string, heures: heures(j), ligne: l, rendue }); });
   }
-  return { jours, rangees: cles.map((cle) => ({ cle, jours: cases.get(cle)! })) };
+  // Les jours qu'une fermeture touche, à l'heure de Paris (une fin à minuit pile n'en prend pas un de plus).
+  const fermees = fermetures.flatMap((f) => {
+    const a = Date.parse(f.debut); const b = Date.parse(f.fin);
+    return Number.isNaN(a) || Number.isNaN(b) || b <= a ? [] : [{ ressource: f.ressource, premier: enJour(a), dernier: enJour(b - 1) }];
+  });
+  const ferme = (cle: string | null, j: string): boolean => fermees.some((f) => (f.ressource === null || f.ressource === cle) && j >= f.premier && j <= f.dernier);
+  return { jours, rangees: cles.map((cle) => ({ cle, jours: cases.get(cle)!, fermes: jours.map((j) => ferme(cle, j)) })) };
 }
 
 /** Une case libre est-elle à prendre ? Vraie quand aucune ligne qui tient sa place ne l'occupe. PUR. */

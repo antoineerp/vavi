@@ -23,9 +23,9 @@ export const MOTS = {
       saisie: 'À corriger :', base: 'La base a refusé :', import: 'Import refusé, rien n’est écrit :',
       confirmer: 'Rien n’est supprimé : cochez la case de confirmation.', aucune: 'Aucune ligne cochée.', restauration: 'Rien n’est restauré, la base a refusé :', expiree: 'Ces lignes ne sont plus dans la corbeille (déjà restaurées, ou plus de 30 jours).' } as Record<string, string>,
     sansTable: 'Cette app ne déclare aucune table.',
-    vues: 'Affichage', liste: 'Liste', planning: 'Planning', semainePrecedente: '← Semaine précédente', semaineSuivante: 'Semaine suivante →', cetteSemaine: 'Cette semaine',
+    vues: 'Affichage', liste: 'Liste', planning: 'Semaine', mois: 'Mois', disponibilites: 'Horaires et fermetures', moisPrecedent: '← Mois précédent', moisSuivant: 'Mois suivant →', ceMois: 'Ce mois-ci', moisVide: 'Rien de prévu ce mois-ci.', ferme: 'fermé', semainePrecedente: '← Semaine précédente', semaineSuivante: 'Semaine suivante →', cetteSemaine: 'Cette semaine',
     semaineDu: (a: string, b: string) => `Du ${a} au ${b} (heure de Paris)`, semaineVide: 'Rien de prévu cette semaine.', sansRessource: 'Sans ressource',
-    libre: '+ libre', prendreLeJour: 'Ajouter une ligne ce jour-là (une réservation prise au téléphone, une fermeture)',
+    libre: '+ libre', prendreLeJour: 'Ajouter une ligne ce jour-là (une réservation prise au téléphone)',
   },
   en: {
     titre: 'Data', retour: 'Back to the project', chercher: 'Search', ajouter: 'Add a row', exporter: 'Export as CSV',
@@ -50,8 +50,8 @@ export const MOTS = {
       saisie: 'To fix:', base: 'The database refused:', import: 'Import refused, nothing written:',
       confirmer: 'Nothing deleted: tick the confirmation box.', aucune: 'No row ticked.', restauration: 'Nothing restored, the database refused:', expiree: 'These rows are no longer in the bin (already restored, or over 30 days).' } as Record<string, string>,
     sansTable: 'This app declares no table.',
-    vues: 'View', liste: 'List', planning: 'Schedule', semainePrecedente: '← Previous week', semaineSuivante: 'Next week →', cetteSemaine: 'This week',
+    vues: 'View', liste: 'List', planning: 'Week', mois: 'Month', disponibilites: 'Hours and closures', moisPrecedent: '← Previous month', moisSuivant: 'Next month →', ceMois: 'This month', moisVide: 'Nothing scheduled this month.', ferme: 'closed', semainePrecedente: '← Previous week', semaineSuivante: 'Next week →', cetteSemaine: 'This week',
     semaineDu: (a: string, b: string) => `From ${a} to ${b} (Paris time)`, semaineVide: 'Nothing scheduled this week.', sansRessource: 'No resource',
-    libre: '+ free', prendreLeJour: 'Add a row on this day (a booking taken by phone, a closure)',
+    libre: '+ free', prendreLeJour: 'Add a row on this day (a booking taken by phone)',
   },
 } as const;
