@@ -20,7 +20,7 @@ import { derive } from '@/squelette/poser';
 import { lesFonctionsPasEncoreServies, ceQueClaudeEnFait } from '@/squelette/les-types-des-tables';
 import { estFige, CHEMINS_MONTRES, POSES_PAR_UN_OUTIL } from '@/squelette/registre';
 import { lireCeQueClaudeEnvoie, type Manifeste } from '@/lib/backend/app/manifeste';
-import { EXEMPLE_D_APP_JSON_TEXTE } from '@/lib/backend/app/l-exemple-d-app-json';
+import { EXEMPLE_D_APP_JSON_TEXTE, EXEMPLE_DE_BOUTIQUE_TEXTE, LE_PANIER_EN_UNE_LIGNE } from '@/lib/backend/app/l-exemple-d-app-json';
 import { poserLaBase, type AppelDeLaBase } from '@/lib/relais/poser-la-base';
 import type { Projets, Projet } from '@/lib/projets/les-projets';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
@@ -229,6 +229,12 @@ interface Recu { readonly manifeste: Manifeste; readonly dit: Record<string, unk
  * vavi sait déjà (décision d'Antoine : réparer plutôt que refuser ; 25/11 : « une modification ne doit jamais être
  * refusée »). Seul ce qui n'a pas de sens est refusé, chaque écart dit.
  */
+/** Ce que Claude a envoyé veut vendre : une boutique, un panier, une `vente` (son exemple est alors celui d'une boutique). */
+const laVente = (json: unknown): boolean => {
+  const j = (json && typeof json === 'object' ? json : {}) as { nature?: unknown; fonctions?: { panier?: unknown }; vente?: unknown };
+  return j.nature === 'boutique' || j.fonctions?.panier === true || j.vente !== undefined;
+};
+
 function leManifesteEnvoye(brut: unknown): Etape<Recu> {
   let json = brut;
   if (typeof brut === 'string') {
@@ -237,7 +243,8 @@ function leManifesteEnvoye(brut: unknown): Etape<Recu> {
   const r = lireCeQueClaudeEnvoie(json);
   // La forme attendue, entière, avec le refus : Claude corrige d'après elle, sans lire un autre projet (essai du 25/11).
   if (!r.ok) return bloque(refuser('app_json_refuse', `app.json does not hold: ${r.erreurs.slice(0, 20).join(' | ')}`, { fichier: 'app.json',
-    geste: `Fix app.json at the places given in \`fait\`, then send it whole again. A complete valid app.json, to follow for its shape (never read another project of the person for it): ${EXEMPLE_D_APP_JSON_TEXTE}` }));
+    geste: `Fix app.json at the places given in \`fait\`, then send it whole again. A complete valid app.json, to follow for its shape (never read another project of the person for it): ${
+      laVente(json) ? `${EXEMPLE_DE_BOUTIQUE_TEXTE} ${LE_PANIER_EN_UNE_LIGNE}` : EXEMPLE_D_APP_JSON_TEXTE}` }));
   const pasEncore = lesFonctionsPasEncoreServies(r.manifeste);
   return passe({ manifeste: r.manifeste, dit: {
     ...(r.repare.length ? { adjusted: `vavi adjusted app.json (nothing else to do): ${r.repare.join(' | ')}` } : {}),

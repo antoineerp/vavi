@@ -36,6 +36,14 @@ export function lesFormesReparees(json: unknown): { readonly valeur: unknown; re
   const dire = (m: string) => { repare.push(m); };
   const j: Brut = { ...json };
 
+  // Une boutique a un panier (08/12, Claude refusé deux fois par « une boutique a un panier ») : le sens ne fait aucun doute.
+  if (j.nature === 'boutique') {
+    const f: Brut = objet(j.fonctions) ? { ...j.fonctions } : {};
+    if (Array.isArray(j.fonctions) && j.fonctions.every((x) => typeof x === 'string')) for (const x of j.fonctions as string[]) f[x] = true;
+    if (j.panier === true) delete j.panier;
+    if (f.panier !== true) { dire('a `boutique` sells: `fonctions.panier` set to true'); f.panier = true; j.fonctions = f; }
+    else if (Array.isArray(j.fonctions)) { dire('`fonctions` read as an object'); j.fonctions = f; }
+  }
   if (typeof j.langues === 'string') { dire(`\`langues\` lu comme { principale: "${j.langues}" }`); j.langues = { principale: j.langues, autres: [] }; }
 
   // Les rôles : un nom seul devient un rôle ; l'app a toujours le rôle de son propriétaire.

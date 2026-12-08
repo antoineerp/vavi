@@ -70,6 +70,39 @@ export const EXEMPLE_D_APP_JSON = {
 export const EXEMPLE_D_APP_JSON_TEXTE = JSON.stringify(EXEMPLE_D_APP_JSON);
 
 /**
+ * UNE BOUTIQUE COMPLÈTE ET VALIDE (Antoine, 08/12 : Claude, refusé deux fois par « une boutique a un panier », ne savait
+ * pas comment déclarer le panier, et l'exemple rendu n'en avait pas). Ce qui fait vendre une app, et rien d'autre :
+ * `fonctions.panier`, `vente` (le vendeur : pays, devise, livraison), une table dont chaque ligne est un article
+ * (`vente` : ses champs prix et libellé), un rôle du propriétaire qui gère les commandes. Neutre, aucun métier.
+ */
+export const EXEMPLE_DE_BOUTIQUE = {
+  ...EXEMPLE_D_APP_JSON,
+  nature: 'boutique',
+  roles: [{ nom: 'proprietaire', libelle: 'Owner', obtenu: 'proprietaire' }],
+  tables: [{
+    nom: 'articles', libelle: 'Products',
+    champs: [
+      { nom: 'nom', libelle: 'Name', type: 'texte', obligatoire: true },
+      { nom: 'prix', libelle: 'Price', type: 'montant', obligatoire: true },
+      { nom: 'stock', libelle: 'Stock', type: 'entier', obligatoire: false },
+      { nom: 'photo', libelle: 'Photo', type: 'image', obligatoire: false },
+    ],
+    acces: { lire: ['tous'], creer: ['proprietaire'], modifier: ['proprietaire'], supprimer: ['proprietaire'], lignes: 'toutes' },
+    vente: { prix: 'prix', libelle: 'nom', stock: 'stock' },
+    propositions: false, contenu: false, exemples: [
+      { nom: 'First product (example)', prix: 24, stock: 10 },
+      { nom: 'Second product (example)', prix: 39, stock: 5 },
+    ],
+  }],
+  vente: { pays: 'FR', devise: 'EUR', tva: 'assujettie', livraison: { pays: ['FR'], prix: 5, offerteDes: 60, retrait: null } },
+  fonctions: { panier: true },
+} as const;
+export const EXEMPLE_DE_BOUTIQUE_TEXTE = JSON.stringify(EXEMPLE_DE_BOUTIQUE);
+
+/** Ce qui fait vendre une app, dit en une ligne (le refus d'un panier incomplet, la forme d'app.json). */
+export const LE_PANIER_EN_UNE_LIGNE = 'An app that sells (every `boutique`) declares: `"fonctions": { "panier": true }`; `"vente": { "pays": "FR", "devise": "EUR", "livraison": { "pays": ["FR"], "prix": 5 } }` (the seller); on the table of the products, `"vente": { "prix": "<its price field>", "libelle": "<its name field>" }` (each row is a product, bought without an account); and a role `{ "obtenu": "proprietaire" }`, who manages the orders. Subscriptions and gift boxes are products of that table too.';
+
+/**
  * LA FORME D'APP.JSON, DITE AVANT LE PREMIER ENVOI (essai d'Antoine du 26/11, Yokono : trois refus d'affilée, Claude
  * devinait la forme — rôles en chaînes, polices hors liste, `demandes` sans `passage`). Ce qu'elle remplace : l'exemple
  * rendu seulement APRÈS un refus. L'exemple, puis les valeurs permises, lues des énumérations du manifeste : rien ne
@@ -79,6 +112,7 @@ export function laFormeDAppJson(): string {
   const v = (x: { options: readonly string[] }) => x.options.join(' | ');
   return [
     `Its shape, to follow exactly (a complete valid app.json): ${EXEMPLE_D_APP_JSON_TEXTE}`,
+    LE_PANIER_EN_UNE_LIGNE,
     `Allowed values. nature: ${v(Nature)}. Font (direction.polices.titres and .texte): ${POLICES_PROPOSEES.join(' | ')}.`,
     `direction.registre: ${REGISTRES.join(' | ')}. direction.mouvement: ${MOUVEMENTS.join(' | ')}. direction.signatureVisuelle: ${SIGNATURES.join(' | ')}. direction.echelle: affirmee | calme. Write \`direction\` as an art director for THIS request, after reading \`get_design_guide\` (callable without a project): its colours, fonts, register and \`intention\`.`,
     `Field type: ${v(TypeDeChamp)}. Role obtenu: ${v(Obtention)}. organisations: ${v(Organisations)}.`,
