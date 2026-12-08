@@ -15,7 +15,8 @@ import { EXEMPLE_D_APP_JSON } from '@/lib/backend/app/l-exemple-d-app-json';
 import { lArbreLu } from '@/lib/projets/le-gabarit-du-projet';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier } from '@/lib/parcours/le-cahier';
 import { cleDuPassage, jouerLaRecette, leDernierPassage } from '@/lib/mcp/la-recette';
-import type { Parcours } from '@/lib/parcours/le-parcours';
+import { lEchecDeLArrivee, type Parcours } from '@/lib/parcours/le-parcours';
+import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
 import { desProjetsEnMemoire } from '../aides/des-projets-en-memoire';
 import { unMagasinEnMemoire } from '../aides/un-magasin-en-memoire';
 
@@ -50,7 +51,7 @@ describe('lire le cahier', () => {
 
 describe('jouer la recette', () => {
   const GABARIT = readFileSync(join(__dirname, '../../squelette/gabarit/package.json'), 'utf8');
-  const monter = async (cahier: unknown, jouer: Contexte['jouer']) => {
+  const monter = async (cahier: unknown, jouer: Contexte['jouer'], pages: Record<string, string> = {}) => {
     const projets = desProjetsEnMemoire();
     const magasin = unMagasinEnMemoire();
     const c = {
@@ -62,7 +63,9 @@ describe('jouer la recette', () => {
     const cree = await appelerUnOutil(c, 'create_project', { app_json: JSON.parse(JSON.stringify(EXEMPLE_D_APP_JSON)) });
     if (!cree.connu || 'invalide' in cree || 'refuse' in cree.rendu) throw new Error('projet non créé');
     const id = [...projets.etats.keys()][0]!;
-    projets.etats.get(id)!.fichiers.set(CHEMIN_DU_CAHIER, JSON.stringify(cahier));
+    if (cahier !== undefined) projets.etats.get(id)!.fichiers.set(CHEMIN_DU_CAHIER, JSON.stringify(cahier));
+    else projets.etats.get(id)!.fichiers.delete(CHEMIN_DU_CAHIER);
+    for (const [chemin, source] of Object.entries(pages)) projets.etats.get(id)!.fichiers.set(chemin, source);
     const f = await projets.fichiers(c.compte, id);
     if (!f.lu) throw new Error('fichiers');
     const arbre = await lArbreLu(f.valeur, magasin);
@@ -84,9 +87,10 @@ describe('jouer la recette', () => {
 
   it('sur le build vert : chaque parcours joué avec son rôle, le rouge garde son étape et sa capture', async () => {
     const vus: unknown[] = [];
-    const { c, id, magasin, projets, empreinte } = await monter({ journeys: [UN, DEUX] }, async (_p, e, _m, etapes, o) => { vus.push([e, etapes.length, o]); return o.role ? rouge : vert(etapes.length); });
+    const { c, id, magasin, projets, empreinte } = await monter({ journeys: [UN, DEUX] }, async (_p, e, _m, etapes, o) => { if (etapes[0]?.action !== 'arrive') vus.push([e, etapes.length, o]); return o.role ? rouge : vert(etapes.length); });
     await projets.enregistrerUnBuild(c.compte, id, { empreinte, vert: true, ecarts: [] });
-    const p = await jouerLaRecette(c, id, 'apercu');
+    const tout = await jouerLaRecette(c, id, 'apercu');
+    const p = tout && { ...tout, parcours: tout.parcours.filter((x) => !x.socle) };
     expect(vus).toEqual([[empreinte, 4, { copie: false, role: null }], [empreinte, 2, { copie: true, role: 'membre' }]]);
     expect(p).toMatchObject({ etat: 'joue', empreinte, declenche: 'apercu' });
     expect(p!.parcours[0]).toMatchObject({ ok: true, reussies: 4, total: 4, arret: null, capture: null });
@@ -114,5 +118,109 @@ describe('jouer la recette', () => {
     expect(a.on_current_version).toBe(true);
     expect(a.passed).toBe('1 of 2 journeys');
     expect(a.broken).toEqual([expect.objectContaining({ journey: 'Voir les évènements', step: 2, why: expect.stringMatching(/not on the page/) })]);
+  });
+});
+
+/**
+ * LA RECETTE DE BASE (Antoine, 08/12 : « il faut que Claude l'écrive : […] vavi me signale qu'elle manque encore »). Sans
+ * cahier, vavi ne jouait rien (`jouerLaRecette` rendait `null`) : il joue maintenant, d'après les déclarations des pages,
+ * que chaque page s'ouvre pour qui elle est faite ; le cahier de Claude s'y ajoute.
+ */
+describe('la recette de base', () => {
+  const PAGES = {
+    'src/pages/index.tsx': 'export default function A() { return null; }',
+    'src/pages/contact.tsx': "export const acces = PUBLIC;\nexport default function B() { return null; }",
+    'src/pages/evenements/index.tsx': "export const acces = reserveA('membre');\nexport default function C() { return null; }",
+    'src/pages/evenements/$id.tsx': "export const acces = reserveA('membre');\nexport default function D() { return null; }",
+    'src/pages/mon-compte.tsx': 'export const acces = COMPTE;\nexport default function E() { return null; }',
+    'src/pages/gestion.tsx': "export const acces = reserveA('proprietaire');\nexport default function F() { return null; }",
+    'src/pages/404.tsx': 'export default function G() { return null; }',
+    'src/lib/outil.ts': 'export const x = 1;',
+  };
+  const ROLES_DECLARES = [{ nom: 'proprietaire', libelle: 'Gérant' }, { nom: 'membre', libelle: 'Membre' }];
+
+  it('dérive des pages : le visiteur ouvre chaque page publique, chaque rôle ses écrans ; ni adresse à paramètre ni 404', () => {
+    const r = laRecetteDeBase(new Map(Object.entries(PAGES)), ROLES_DECLARES);
+    expect(r.map((x) => [x.nom, x.role, x.copie, x.etapes.map((e) => (e as { path: string }).path)])).toEqual([
+      ['Chaque page publique s\'ouvre', null, false, ['/', '/contact']],
+      ['Les écrans de « Gérant » s\'ouvrent', 'proprietaire', true, ['/gestion', '/mon-compte']],
+      ['Les écrans de « Membre » s\'ouvrent', 'membre', true, ['/evenements', '/mon-compte']],
+    ]);
+    expect(r.every((x) => x.etapes.every((e) => e.action === 'arrive'))).toBe(true);
+  });
+
+  it('plus de 25 pages : le parcours se coupe en morceaux de 25 étapes', () => {
+    const beaucoup = new Map(Array.from({ length: 30 }, (_, i) => [`src/pages/p${String(i).padStart(2, '0')}.tsx`, 'export default function P() { return null; }'] as const));
+    const r = laRecetteDeBase(beaucoup, []);
+    expect(r.map((x) => [x.nom, x.etapes.length])).toEqual([['Chaque page publique s\'ouvre (1/2)', 25], ['Chaque page publique s\'ouvre (2/2)', 5]]);
+  });
+
+  it('une page qui ne s’ouvre pas vraiment se voit : renvoyée ailleurs, écran d’échec, vide, erreur ; « vide » d’une liste ne compte pas', () => {
+    const ok = { rendue: '/contact', chemin: '/contact', etat: null, texte: true, erreurs: 0 };
+    expect(lEchecDeLArrivee('/contact', ok)).toBeNull();
+    expect(lEchecDeLArrivee('/contact/', { ...ok, rendue: '/contact' })).toBeNull();
+    expect(lEchecDeLArrivee('/contact', { ...ok, rendue: null })).toBeNull();
+    expect(lEchecDeLArrivee('/gestion', { ...ok, rendue: '/connexion', chemin: '/connexion' })).toBe('it led to /connexion instead');
+    expect(lEchecDeLArrivee('/contact', { ...ok, etat: 'panne' })).toMatch(/« panne »/);
+    expect(lEchecDeLArrivee('/contact', { ...ok, etat: 'acces-refuse' })).toMatch(/« acces-refuse »/);
+    expect(lEchecDeLArrivee('/contact', { ...ok, etat: 'vide' })).toBeNull();
+    expect(lEchecDeLArrivee('/contact', { ...ok, texte: false })).toBe('it shows no text');
+    expect(lEchecDeLArrivee('/contact', { ...ok, erreurs: 1 })).toMatch(/threw an error/);
+  });
+
+  const GABARIT = readFileSync(join(__dirname, '../../squelette/gabarit/package.json'), 'utf8');
+  const monter = async (cahier: unknown, jouer: Contexte['jouer']) => {
+    const projets = desProjetsEnMemoire();
+    const magasin = unMagasinEnMemoire();
+    const c = {
+      compte: 'aaaaaaaa-0000-4000-8000-00000000000a', projets, magasin, permis: lesPaquetsDuGabarit(GABARIT),
+      adresse: 'https://vavi.test', refusPrecedents: new Map<string, Refus>(), scellerUnSecret: () => 'scelle',
+      base: { rpc: async (f: string, a: Record<string, unknown>) => (f === 'create_app_schema' ? { data: schemaDuProjet(String(a.project_id)), error: null } : { data: null, error: null }) },
+      construire: async () => { throw new Error('pas de build ici'); }, preRendre: async () => null, jouer,
+    } as unknown as Contexte;
+    const cree = await appelerUnOutil(c, 'create_project', { app_json: JSON.parse(JSON.stringify(EXEMPLE_D_APP_JSON)) });
+    if (!cree.connu || 'invalide' in cree || 'refuse' in cree.rendu) throw new Error('projet non créé');
+    const id = [...projets.etats.keys()][0]!;
+    const fichiers = projets.etats.get(id)!.fichiers;
+    fichiers.delete(CHEMIN_DU_CAHIER);
+    if (cahier !== undefined) fichiers.set(CHEMIN_DU_CAHIER, typeof cahier === 'string' ? cahier : JSON.stringify(cahier));
+    for (const [chemin, source] of Object.entries(PAGES)) fichiers.set(chemin, source);
+    const f = await projets.fichiers(c.compte, id);
+    if (!f.lu) throw new Error('fichiers');
+    const arbre = await lArbreLu(f.valeur, magasin);
+    if (!arbre.lu) throw new Error(arbre.erreurs.join(' | '));
+    await projets.enregistrerUnBuild(c.compte, id, { empreinte: arbre.empreinte, vert: true, ecarts: [] });
+    return { c, id };
+  };
+  const vert = (n: number): Parcours => ({ etapes: Array.from({ length: n }, (_, i) => ({ n: i + 1, etape: `step ${i + 1}`, ok: true, fait: 'done', adresse: '/' })), arret: null, simule: [], erreursDeLaPage: [] });
+
+  it('sans cahier, vavi joue quand même la recette de base, et get_project_state le rend avec ce qu’il reste à écrire', async () => {
+    const roles: (string | null)[] = [];
+    const { c, id } = await monter(undefined, async (_p, _e, _m, etapes, o) => { roles.push(o.role); return vert(etapes.length); });
+    const p = await jouerLaRecette(c, id, 'apercu');
+    expect(p).not.toBeNull();
+    expect(p).toMatchObject({ etat: 'joue', cahier: { absent: true } });
+    expect(p!.parcours.every((x) => x.socle && x.ok)).toBe(true);
+    expect(p!.parcours[0]).toMatchObject({ nom: 'Chaque page publique s\'ouvre', role: null, total: 2 });
+    expect(roles[0]).toBeNull();
+    expect(roles.length).toBeGreaterThanOrEqual(1);
+    const r = await appelerUnOutil(c, 'get_project_state', { project: id });
+    if (!r.connu || 'invalide' in r) throw new Error('appel invalide');
+    const a = (r.rendu as unknown as { acceptance: { passed: string; book: string } }).acceptance;
+    expect(a.passed).toBe(`${p!.parcours.length} of ${p!.parcours.length} journeys`);
+    expect(a.book).toMatch(/src\/recette\.json/);
+  });
+
+  it('un cahier illisible n’empêche pas la recette de base ; le cahier lisible s’y ajoute, après', async () => {
+    const illisible = await monter('{ pas du json', async (_p, _e, _m, etapes) => vert(etapes.length));
+    const p = await jouerLaRecette(illisible.c, illisible.id, 'bouton');
+    expect(p).toMatchObject({ etat: 'joue', cahier: { erreurs: [expect.stringMatching(/is not JSON/)] } });
+    expect(p!.parcours.length).toBeGreaterThan(0);
+    const lisible = await monter({ journeys: [UN] }, async (_p, _e, _m, etapes) => vert(etapes.length));
+    const q = await jouerLaRecette(lisible.c, lisible.id, 'bouton');
+    expect(q!.parcours.at(-1)).toMatchObject({ nom: 'Écrire un message' });
+    expect(q!.parcours.at(-1)!.socle).toBeUndefined();
+    expect(q!.parcours[0]!.socle).toBe(true);
+    expect(q!.cahier).toBeUndefined();
   });
 });

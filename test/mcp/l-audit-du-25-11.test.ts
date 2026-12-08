@@ -79,13 +79,15 @@ describe('l’audit du 25/11', () => {
   });
 
   it('le rendu pour les moteurs de recherche se fait après la réponse : build_preview n’attend pas le navigateur', async () => {
-    let lance: (() => Promise<void>) | null = null, rendu = 0;
-    c = { ...c, enArrierePlan: (_n, t) => { lance = t; }, preRendre: async () => { rendu++; return null; } };
+    // Les travaux d'après la réponse : le rendu, et la recette rejouée (toujours, depuis le 08/12).
+    const lances: (() => Promise<void>)[] = [];
+    let rendu = 0;
+    c = { ...c, enArrierePlan: (_n, t) => { lances.push(t); }, preRendre: async () => { rendu++; return null; } };
     const p = await creer(NOTES);
     const a = await appelerUnOutil(c, 'build_preview', { project: p.project });
     expect(a.connu && !('invalide' in a) && a.rendu).toMatchObject({ ok: true, prerendered: expect.stringContaining('background'), next: expect.stringContaining('`publish` to close the work session') });
     expect(rendu).toBe(0);
-    await lance!();
+    for (const t of lances) await t();
     expect(rendu).toBe(1);
   });
 

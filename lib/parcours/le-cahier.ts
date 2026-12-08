@@ -88,6 +88,8 @@ export interface ParcoursJoue {
   readonly capture: string | null;
   /** Le parcours n'a pas pu être joué (le navigateur du serveur) : ce n'est pas l'app. */
   readonly injoue?: string;
+  /** Un parcours de la recette de base (`la-recette-de-base.ts`), posé par vavi, pas écrit par Claude. */
+  readonly socle?: true;
 }
 export interface PassageDeLaRecette {
   readonly etat: 'en_cours' | 'joue' | 'injoue';
@@ -95,8 +97,10 @@ export interface PassageDeLaRecette {
   readonly empreinte: string;
   readonly le: string;
   readonly parcours: readonly ParcoursJoue[];
-  /** Pourquoi rien n'a été joué (cahier illisible, build rouge, pas de navigateur). */
+  /** Pourquoi rien n'a été joué (build rouge, pas de navigateur). */
   readonly raison?: string;
+  /** Le cahier de Claude : absent, ou illisible et pourquoi (la recette de base est jouée quand même). */
+  readonly cahier?: { readonly absent: true } | { readonly erreurs: readonly string[] };
   readonly declenche: 'apercu' | 'bouton';
 }
 

@@ -107,6 +107,16 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('un parcours joué dans un
     expect(vues).toEqual(['/api/comptes/p/inscrire', '/api/pay/p/checkout']);
     expect(r.simule).toEqual(['account « inscrire » (ana@essai.fr) played on the copy: accepted', expect.stringContaining('payment SIMULATED: Stripe would open for 45.00 EUR')]);
   }, 60_000);
+  it('« arrive » (la recette de base) : une page qui finit de charger mais montre un écran d’échec ne passe pas', async () => {
+    const page = (chemin: string) => `<!doctype html><html><body><div id="racine"></div><script>
+      document.documentElement.setAttribute('data-adresse-rendue', '${chemin}');
+      document.getElementById('racine').innerHTML = '${chemin}' === '/casse' ? '<div data-etat="panne">Erreur</div>' : '<h1>Bonjour</h1><div data-etat="vide"></div>';
+    </script></body></html>`;
+    const r = await jouerLeParcours(await lancer(), [{ action: 'arrive', path: '/' }, { action: 'arrive', path: '/ok' }, { action: 'arrive', path: '/casse' }], {
+      lire: async (segments) => ({ statut: 200, type: 'text/html; charset=utf-8', corps: Buffer.from(page(`/${segments.join('/')}`)) }), base: 'https://abc.supabase.co', images: [], langue: 'fr' });
+    expect(r.etapes.map((e) => e.ok)).toEqual([true, true, false]);
+    expect(r.etapes[2]).toMatchObject({ fait: 'it shows the « panne » screen' });
+  }, 60_000);
   it('s’arrête à la première étape qui échoue, avec sa raison et une capture', async () => {
     const r = await jouerLeParcours(await lancer(), [
       { action: 'open', path: '/' }, { action: 'click', target: 'Réserver' }, { action: 'expect', text: 'jamais' },
