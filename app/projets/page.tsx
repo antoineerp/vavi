@@ -22,6 +22,9 @@ import { lesProjetsPartages } from '@/lib/projets/les-invites';
 import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
 import { branchementsSurSupabase } from '@/lib/mcp/la-portee';
 import { LesBranchements } from './les-branchements';
+import { LesEtapes } from '@/app/commencer/les-etapes';
+import { aBrancheClaude } from '@/lib/administration/sur-supabase';
+import { lienDuPremierMessage } from '@/lib/administration/le-premier-pas';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +40,9 @@ const MOTS = {
     supprimer: 'Supprimer', mettreALaCorbeille: 'Mettre à la corbeille', supprimerQuoi: (n: string) => `${n} part à la corbeille et son site s’arrête. Vous pourrez le restaurer pendant ${JOURS_DE_CORBEILLE} jours, en bas de cette page.`,
     claudeTravaille: 'Claude travaille', activite: 'Activité récente', aucuneActivite: 'Rien encore.',
     evenements: { claude: 'Claude a travaillé sur', en_ligne: 'Mis en ligne :', version: 'Nouvelle version de' },
+    pasTitre: 'Dernière étape : ajouter vavi dans Claude', pasTexte: 'Votre compte est prêt. C’est dans Claude que vous décrivez votre site ou votre app ; pour qu’il puisse le construire ici, ajoutez vavi une fois, en 2 minutes.',
+    pretTitre: 'Claude est branché à votre compte', pretTexte: 'Ouvrez une nouvelle conversation dans Claude : le premier message est déjà écrit, complétez-le avec votre projet et envoyez-le. Votre projet apparaîtra ici dès son premier aperçu.',
+    pretBouton: 'Commencer mon premier projet dans Claude', pretAstuce: 'Claude ne voit pas vavi ? Dans la conversation, vérifiez que vavi est activé dans le menu des outils, sous la zone de saisie.',
     claudeTitre: 'Claude et vavi', claudeConnecte: 'Claude se sert de vavi depuis vos conversations. Si vous le déconnectez, il perd tout accès à vos projets et devra redemander votre accord.' },
   en: { sousTitre: 'Your sites and apps, built with Claude: where each one stands, at a glance.', nouveau: 'New project in Claude', console: 'Console',
     projets: 'Projects', avecApercu: (n: number) => `${n} with a preview`, enLigne: 'Online', aPublierN: (n: number) => (n ? `${n} with changes to publish` : 'everything is published'),
@@ -49,6 +55,9 @@ const MOTS = {
     supprimer: 'Delete', mettreALaCorbeille: 'Move to the bin', supprimerQuoi: (n: string) => `${n} goes to the bin and its site stops. You can restore it for ${JOURS_DE_CORBEILLE} days, at the bottom of this page.`,
     claudeTravaille: 'Claude is working', activite: 'Recent activity', aucuneActivite: 'Nothing yet.',
     evenements: { claude: 'Claude worked on', en_ligne: 'Published:', version: 'New version of' },
+    pasTitre: 'Last step: add vavi to Claude', pasTexte: 'Your account is ready. You describe your site or app in Claude; so that it can build it here, add vavi once, in 2 minutes.',
+    pretTitre: 'Claude is connected to your account', pretTexte: 'Open a new conversation in Claude: the first message is already written, complete it with your project and send it. Your project will show here as soon as its first preview is ready.',
+    pretBouton: 'Start my first project in Claude', pretAstuce: 'Claude does not see vavi? In the conversation, check that vavi is turned on in the tools menu, under the input box.',
     claudeTitre: 'Claude and vavi', claudeConnecte: 'Claude uses vavi from your conversations. If you disconnect it, it loses all access to your projects and will have to ask for your consent again.' },
 } as const;
 
@@ -85,6 +94,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const compter = (e: EtatDuProjet) => etats.filter((x) => x === e).length;
   const parts = (['en_ligne', 'a_publier', 'apercu', 'vide'] as const).map((e) => ({ nom: m.etats[e], valeur: compter(e), classe: e }));
   const actifs = projets.filter((p) => claudeYTravaille(p, maintenant)).length;
+  // Sans projet : Claude est-il branché à ce compte ? Illisible (`null`) ⇒ les étapes, jamais une erreur.
+  const branche = l.lu && projets.length === 0 ? (await aBrancheClaude(c.base, c.compte)) === true : false;
   const menu = projets.map((p) => ({ id: p.id, nom: p.nom, etat: lEtat(p), claude: claudeYTravaille(p, maintenant) }));
   return (
     <div className="coquille">
@@ -105,7 +116,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           </section>
         )}
         {!l.lu ? <p role="alert">{t.erreur} {l.pourquoi}</p> : projets.length === 0 && partages.lu && partages.valeur.length > 0 ? null : projets.length === 0 ? (
-          <div className="panneau vide"><LogoVavi taille={48} /><p>{t.aucun}</p><p><Link className="bouton" href="/commencer">{t.commencer.lien}</Link></p></div>
+          branche ? (
+            <div className="panneau vide"><LogoVavi taille={48} /><h2>{m.pretTitre}</h2><p>{m.pretTexte}</p>
+              <p><a className="bouton" href={lienDuPremierMessage(t.commencer.premierTexte)} target="_blank" rel="noreferrer"><Icone nom="eclair" />{m.pretBouton}</a></p>
+              <p className="attenue">{m.pretAstuce}</p></div>
+          ) : (
+            // Le premier pas (08/12) : sans branchement, les étapes elles-mêmes, pas une phrase qui renvoie ailleurs.
+            <section className="panneau" aria-labelledby="premier-pas" style={{ maxWidth: 820 }}>
+              <h2 id="premier-pas">{m.pasTitre}</h2>
+              <p>{m.pasTexte}</p>
+              <LesEtapes langue={c.langue} />
+            </section>
+          )
         ) : (
           <>
             {/* Les compteurs, la barre d'outils, les cartes au centre et les graphiques à droite (Antoine, 03/12 : l'esprit

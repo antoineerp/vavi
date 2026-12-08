@@ -27,7 +27,7 @@ function Tuile({ titre, chiffre, detail, serie, jours, vers }: { readonly titre:
 
 const enCourbe = (m: Mesure, jours: readonly string[]) => m.serie.map((visites, i) => ({ jour: jours[i]!, visites }));
 
-export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migration, tentatives }: {
+export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migration, tentatives, premierPas }: {
   readonly a: LActivite; readonly jours: number; readonly revenu: string; readonly abonnes: number; readonly essais: number;
   /** Les projets des comptes administrateurs, hors du tableau de bord. */
   readonly masques: number;
@@ -35,6 +35,9 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
   readonly migration: string | null;
   /** Les tentatives de brancher vavi dans Claude ; `null` : elles ne se lisent pas (migration du 29/11 pas encore appliquée). */
   readonly tentatives: LesTentatives | null;
+  /** Les comptes de la période connectés à la console sans jamais brancher Claude, et ceux qui ont reçu le rappel (08/12) ;
+   * `null` : illisible. */
+  readonly premierPas: { readonly sansBranchement: number; readonly rappeles: number } | null;
 }) {
   const j = a.jours;
   const tauxDeRefus = a.appels && a.appels.periode ? ` · ${part(a.appels.refus, a.appels.periode)} refusés` : '';
@@ -69,6 +72,7 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
             {tentatives && <li><span>… menés jusqu’à l’accord</span><strong>{tentatives.autorisees} <span className="attenue">({part(tentatives.autorisees, tentatives.ouvertes)}{tentatives.parUnNouveauCompte ? `, dont ${tentatives.parUnNouveauCompte} par un compte créé pour l’occasion` : ''})</span></strong></li>}
             {tentatives && <li><span>… abandonnés avant l’accord (sans compte, ou sans cliquer « Autoriser »)</span><strong>{tentatives.decrochees}</strong></li>}
             <li><span>Inscrits ({jours} j)</span><strong>{a.inscrits.periode}{a.accueil && <span className="attenue"> ({part(a.inscrits.periode, a.accueil.periode)} des visites)</span>}</strong></li>
+            <li><span>… connectés à la console sans jamais brancher Claude ({jours} j)</span><strong>{premierPas ? premierPas.sansBranchement : '—'}{premierPas && premierPas.rappeles > 0 && <span className="attenue"> (rappel envoyé à {premierPas.rappeles})</span>}</strong></li>
             <li><span>Comptes qui ont appelé vavi depuis Claude ({jours} j)</span><strong>{a.actifs ? a.actifs.periode : '—'}</strong></li>
             <li><span>Comptes</span><strong>{a.conversion.comptes}</strong></li>
             <li><span>Avec au moins un projet</span><strong>{a.conversion.avecUnProjet} <span className="attenue">({part(a.conversion.avecUnProjet, a.conversion.comptes)})</span></strong></li>
