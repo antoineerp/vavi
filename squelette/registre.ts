@@ -31,6 +31,7 @@ const MONTRES = [
   'src/briques/sections.tsx',
   'src/briques/editorial.tsx',
   'src/briques/ornements.tsx',
+  'src/briques/effets.tsx',
   'src/briques/travail.tsx',
   'src/lib/navigation.ts',
 ] as const;

@@ -40,7 +40,8 @@ describe('les captures', () => {
     };
     const r = await capturer(navigateur, new Map([['index.html', Buffer.from('<html><head></head><body></body></html>')]]),
       { env: { supabaseUrl: 'https://abc.supabase.co', cleAnonyme: 'a', schema: 'app_x', projet: 'p' }, langue: 'fr', hotesDesImages: images });
-    expect(vus).toEqual([ECRANS.bureau, ECRANS.telephone]);
+    // Puis le mouvement (08/12) : l'ordinateur encore, mouvement permis.
+    expect(vus).toEqual([ECRANS.bureau, ECRANS.telephone, ECRANS.bureau]);
     expect(r.captures.map((x) => x.ecran)).toEqual(['bureau']);
     expect(r.manquees).toEqual(['/ telephone: timeout']);
     // La mesure de l'accueil (26/11) se prend sur l'écran d'ordinateur.

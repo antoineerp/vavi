@@ -245,6 +245,16 @@ export default function Chrome({ children }: ChromeProps) {
     const c = await construireLApp(ceQueLAppTire(arbre, m));
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
   }, 600_000);
+  // 08/12 : les effets de studio (Antoine : « des blocs qui se superposent lors du scroll, des animations à la main ») se
+  // montent dans une page et se construisent.
+  it('une page qui monte tous les effets de studio se construit', async () => {
+    const m = unManifeste({ nature: 'site', nom: 'Essai effets' });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', EFFETS);
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+  }, 600_000);
   // 04/12 (Antoine : « que vavi prenne en charge le multilangue et les vidéos ») : un site en trois langues, ses textes dans
   // `contenus`, le choix de la langue, une vidéo d'ouverture avec son fichier et une autre qui l'attend, se construisent.
   it('un site en trois langues avec une vidéo d’ouverture se construit', async () => {
@@ -292,3 +302,25 @@ export default function Chrome({ children }: ChromeProps) {
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
   }, 600_000);
 });
+
+/** Une page qui monte chaque effet de studio (08/12), reprise par l'essai du mouvement (`test/seo/le-mouvement.test.ts`). */
+export const EFFETS = [
+  "import { PUBLIC } from '@/lib/acces';",
+  "import { Bandeau, CartesEmpilees, ChiffreQuiDefile, DefilementHorizontal, Parallaxe, PhotoDevoilee, SectionFixee, TexteQuiSeRevele, TraitDessine } from '@/briques/effets';",
+  'export const acces = PUBLIC;',
+  "const carre = (t: string) => <div className=\"grid h-[60vh] place-items-center bg-surface\"><p>{t}</p></div>;",
+  'export default function Accueil() {',
+  '  return (<main>',
+  '    <section className="section"><h1>Effets</h1></section>',
+  '    <section className="section"><CartesEmpilees>{carre(\'Un\')}{carre(\'Deux\')}{carre(\'Trois\')}</CartesEmpilees></section>',
+  "    <section className=\"section\"><SectionFixee temps={[{ titre: 'Le bois', texte: 'Choisi', visuel: carre('A') }, { titre: 'La pierre', visuel: carre('B') }, { titre: 'Le temps', visuel: carre('C') }]} /></section>",
+  '    <section className="section"><TraitDessine forme="vague" /><PhotoDevoilee className="h-[50vh]">{carre(\'Photo\')}</PhotoDevoilee></section>',
+  '    <DefilementHorizontal titre={<h2>Réalisations</h2>}>{carre(\'1\')}{carre(\'2\')}{carre(\'3\')}{carre(\'4\')}{carre(\'5\')}</DefilementHorizontal>',
+  '    <Bandeau><span>Bois</span><span>Pierre</span><span>Chaux</span></Bandeau>',
+  '    <section className="section"><TexteQuiSeRevele>Une maison faite à la main, pierre après pierre, pour durer</TexteQuiSeRevele></section>',
+  '    <section className="section"><Parallaxe>{carre(\'Profondeur\')}</Parallaxe><p><ChiffreQuiDefile valeur={120} suffixe=" ans" /></p></section>',
+  '    <div className="h-screen" />',
+  '  </main>);',
+  '}',
+  '',
+].join('\n');
