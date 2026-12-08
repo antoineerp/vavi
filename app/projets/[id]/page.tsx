@@ -3,6 +3,7 @@
  * « Publier » (la personne seule met en ligne), le travail en cours avec Claude, l'export. Les autres écrans sont au menu
  * (`la-navigation.ts`).
  */
+import { lesLignesChangees } from '@/lib/projets/les-notes-changees';
 import Link from 'next/link';
 import { adresseDeLApp, adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lEtatDeLaMiseEnLigne } from '@/lib/projets/la-mise-en-ligne';
@@ -35,8 +36,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const projet = p.valeur!;
   const fr = c.langue === 'fr';
   const magasin = magasinS3();
-  const [messages, visites, notes, passage] = await Promise.all([boiteSurSupabase(c.base).lister(id, 100), lesVisites(c.base, id, 30), c.projets.notes(c.compte, id),
-    magasin.lu ? leDernierPassage(magasin.magasin, id).catch(() => null) : Promise.resolve(null)]);
+  const [messages, visites, notes, passage, anciennes] = await Promise.all([boiteSurSupabase(c.base).lister(id, 100), lesVisites(c.base, id, 30), c.projets.notes(c.compte, id),
+    magasin.lu ? leDernierPassage(magasin.magasin, id).catch(() => null) : Promise.resolve(null), c.projets.notesAnciennes(c.compte, id, 10)]);
   // LA RECETTE AVANT « PUBLIER » (Antoine, 27/11) : ce que les parcours rejoués disent de l'aperçu, sans rien bloquer.
   const bilan = passage?.etat === 'joue' && passage.empreinte === projet.apercuEmpreinte ? leBilan(passage) : null;
   const audience = visites.lu ? resumerLAudience(visites.valeur) : null;
@@ -52,7 +53,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   /** Ce qui empêche de publier se dit avant le clic : une phrase, jamais « Cela n’a pas marché » sur un geste pas encore fait. */
   const majuscule = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
   const OFFRE = ['aucune_offre', 'suspendu', 'nature', 'quota'];
-  const message = q.fait === 'publie' ? t.publie : q.fait === 'claude_a_fini' ? t.claudeAFiniFait : q.fait === 'restaure' ? (fr ? 'Projet restauré, avec son aperçu. Pour remettre le site en ligne, cliquez « Publier ».' : 'Project restored, with its preview. To put the site back online, click “Publish”.') : q.fait === 'notes' ? (fr ? 'Notes enregistrées : Claude les relira au prochain travail.' : 'Notes saved: Claude will read them at the next work session.') : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
+  const message = q.fait === 'publie' ? t.publie : q.fait === 'claude_a_fini' ? t.claudeAFiniFait : q.fait === 'restaure' ? (fr ? 'Projet restauré, avec son aperçu. Pour remettre le site en ligne, cliquez « Publier ».' : 'Project restored, with its preview. To put the site back online, click “Publish”.') : q.fait === 'notes' ? (fr ? 'Notes enregistrées : Claude les relira au prochain travail.' : 'Notes saved: Claude will read them at the next work session.') : q.fait === 'notes_revenues' ? (fr ? 'Notes remises à cette version ; celles d’avant restent dans les versions précédentes.' : 'Notes put back to that version; the ones before stay in the previous versions.') : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   const enLigne = projet.enLigneEmpreinte ? await adresseMontreeDeLApp(id, 'en_ligne').catch(() => adresseDeLApp(id, 'en_ligne')) : null;
   const recus = messages.lu ? messages.valeur.filter((m) => m.statut !== 'spam').length : null;
 
@@ -122,6 +123,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <button type="submit" className="discret petit" style={{ marginTop: '0.5rem' }}>{fr ? 'Enregistrer les notes' : 'Save the notes'}</button>
         </> : <p role="alert" className="attenue">{t.erreur} {notes.pourquoi}</p>}
       </form>
+      {/* L'HISTORIQUE DES NOTES (Antoine, 08/12 : une note qui dirait l'inverse d'une plus ancienne) : chaque texte remplacé,
+          par Claude ou par vous, gardé par la base ; ce qui a été retiré et ajouté ; revenir à une version. */}
+      {notes.lu && anciennes.lu && anciennes.valeur.length > 0 && (
+        <details className="panneau" style={{ marginTop: '0.5rem' }}>
+          <summary><strong>{fr ? 'Versions précédentes des notes' : 'Previous versions of the notes'}</strong> <span className="attenue">({anciennes.valeur.length})</span></summary>
+          <ol style={{ listStyle: 'none', padding: 0, margin: '0.75rem 0 0' }}>
+            {anciennes.valeur.map((v, i) => {
+              const apres = i === 0 ? notes.valeur : anciennes.valeur[i - 1]!.notes;
+              const ch = lesLignesChangees(v.notes, apres);
+              return (
+                <li key={`${v.remplaceesLe}-${i}`} style={{ borderTop: '1px solid var(--trait, #e5e5e5)', padding: '0.6rem 0' }}>
+                  <p className="attenue" style={{ margin: 0, fontSize: '0.85rem' }}>{fr ? 'Remplacée le' : 'Replaced on'} {date(v.remplaceesLe)}</p>
+                  {ch.retirees.map((l, k) => <p key={`r${k}`} style={{ margin: '0.2rem 0', textDecoration: 'line-through' }}>− {l}</p>)}
+                  {ch.ajoutees.map((l, k) => <p key={`a${k}`} style={{ margin: '0.2rem 0' }}>+ {l}</p>)}
+                  <form action={ecrireLesNotes.bind(null, id)} style={{ marginTop: '0.4rem' }}>
+                    <input type="hidden" name="avant" value={notes.valeur ?? ''} />
+                    <input type="hidden" name="notes" value={v.notes ?? ''} />
+                    <input type="hidden" name="revenir" value="oui" />
+                    <button type="submit" className="discret petit">{fr ? 'Revenir à cette version' : 'Go back to this version'}</button>
+                  </form>
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      )}
 
       <section className="rangee">
         <div className="panneau">

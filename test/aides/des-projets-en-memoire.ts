@@ -74,7 +74,12 @@ export function desProjetsEnMemoire(): Projets & { readonly etats: Map<string, E
       const e = sien(compte, id) as { notes?: string | null } | undefined;
       if (!e) return pasLu('projet inconnu');
       if ((e.notes ?? null) !== avant) return lu({ ecrites: false as const, actuelles: e.notes ?? null });
+      if ((e.notes ?? null) !== notes) ((e as { anciennes?: { notes: string | null; remplaceesLe: string }[] }).anciennes ??= []).unshift({ notes: e.notes ?? null, remplaceesLe: new Date().toISOString() });
       e.notes = notes; return lu({ ecrites: true as const });
+    },
+    async notesAnciennes(compte, id, combien) {
+      const e = sien(compte, id) as { anciennes?: { notes: string | null; remplaceesLe: string }[] } | undefined;
+      return e ? lu((e.anciennes ?? []).slice(0, combien)) : pasLu('projet inconnu');
     },
     async regler(compte, id, r) { const e = sien(compte, id); if (!e) return pasLu('projet inconnu'); e.reglages = { courrielDesMessages: null, verificationGoogle: null, inscriptionSansValidation: false, ...e.reglages, ...r }; return lu(true as const); },
   };

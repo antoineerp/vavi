@@ -90,7 +90,9 @@ export async function ecrireLesNotes(id: string, formulaire: FormData) {
   const texte = String(formulaire.get('notes') ?? '').replace(/\r\n/g, '\n').trim().slice(0, LONGUEUR_DES_NOTES) || null;
   const avant = String(formulaire.get('avant') ?? '');
   const r = await c.projets.ecrireLesNotes(c.compte, id, texte, avant === '' ? null : avant);
-  retour(id, !r.lu ? { erreur: 'panne' } : r.valeur.ecrites ? { fait: 'notes' } : { erreur: 'notes_changees' });
+  // « Revenir à cette version » (08/12) passe par ce même geste : le texte gardé, écrit s'il n'a pas changé entre-temps.
+  const revenue = formulaire.get('revenir') === 'oui';
+  retour(id, !r.lu ? { erreur: 'panne' } : r.valeur.ecrites ? { fait: revenue ? 'notes_revenues' : 'notes' } : { erreur: 'notes_changees' });
 }
 
 /** L'adresse qui reçoit les messages des formulaires ; vide : celle du compte. */
