@@ -360,7 +360,7 @@ export const Manifeste = z.object({
     ctx.addIssue({ code: 'custom', message: 'un rôle obtenu par `paiement` donne un accès à l’organisation de l’app : il ne se déclare pas avec `organisations: clients`' });
   }
   if (m.fonctions.ephemeride && !m.fonctions.lieu) ctx.addIssue({ code: 'custom', path: ['fonctions', 'lieu'], message: 'la fonction ephemeride lit le fuseau d’un lieu : l’app déclare aussi la fonction lieu' });
-  if (m.nature === 'boutique' && !m.fonctions.panier) ctx.addIssue({ code: 'custom', message: 'une boutique a un panier' });
+  if (m.nature === 'boutique' && !m.fonctions.panier) ctx.addIssue({ code: 'custom', path: ['fonctions', 'panier'], message: 'une boutique a un panier : `"fonctions": { "panier": true }`, avec `vente` (le vendeur), une table à `vente` (ses articles) et un rôle `obtenu: proprietaire`' });
   if (m.nature === 'document' && (m.roles.length > 0 || m.tables.length > 0 || m.fonctions.panier)) ctx.addIssue({ code: 'custom', message: 'un `document` se lit sans compte, d’un bout à l’autre : ni rôle, ni table, ni panier ; ses chiffres s’écrivent dans ses pages, avec leurs sources' });
   if (m.nature === 'app' && m.tables.length === 0) ctx.addIssue({ code: 'custom', message: 'une `app` garde en base les lignes qu’on y gère : déclarez ses `tables` (une liste fixée d’avance se déclare `contenu`) ; sans table, c’est un `site`' });
   for (const t of m.tables) {
@@ -369,8 +369,8 @@ export const Manifeste = z.object({
     }
   }
   if (m.fonctions.panier) {
-    if (!m.vente) ctx.addIssue({ code: 'custom', message: 'une app à panier déclare `vente` : le pays, la devise, la TVA et la livraison du vendeur' });
-    if (!m.tables.some((t) => t.vente)) ctx.addIssue({ code: 'custom', message: 'une app à panier a au moins une table dont les lignes se vendent (`vente` sur la table)' });
+    if (!m.vente) ctx.addIssue({ code: 'custom', message: 'une app à panier déclare `vente` : le pays, la devise, la TVA et la livraison du vendeur, par exemple `"vente": { "pays": "FR", "devise": "EUR", "livraison": { "pays": ["FR"], "prix": 5 } }`' });
+    if (!m.tables.some((t) => t.vente)) ctx.addIssue({ code: 'custom', message: 'une app à panier a au moins une table dont les lignes se vendent : sur la table des articles, `"vente": { "prix": "<son champ prix>", "libelle": "<son champ nom>" }`' });
     if (!m.roles.some((r) => r.obtenu === 'proprietaire')) ctx.addIssue({ code: 'custom', message: 'une app à panier a un rôle du propriétaire (`obtenu: proprietaire`) : il gère les commandes' });
     if (m.vente?.remise) lireLaRemise(m.vente.remise, m.tables, ctx);
     if (m.vente) lireLesZones(m.vente.livraison.zones, m.tables.flatMap((t) => (t.vente ? [{ nom: t.nom, poids: t.vente.poids }] : [])), ctx);
