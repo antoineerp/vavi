@@ -12,8 +12,8 @@ import type { NomDImage } from '../images';
 const laPhoto = (nom: string | undefined): ImageDeLApp | undefined =>
   nom ? (IMAGES as Readonly<Record<string, ImageDeLApp>>)[nom] : undefined;
 
-/** L'adresse de la photo d'attente : celle fournie par le propriétaire, sinon la plus grande de la banque. */
-const lAffiche = (i: ImageDeLApp | undefined): string | undefined => i?.fournie?.source ?? i?.sources[i.sources.length - 1]?.[1];
+/** L'adresse de la photo d'attente : celle fournie par le propriétaire (jamais une vidéo mise à sa place), sinon la plus grande de la banque. */
+const lAffiche = (i: ImageDeLApp | undefined): string | undefined => (i?.fournie && !i.fournie.video ? i.fournie.source : undefined) ?? i?.sources[i.sources.length - 1]?.[1];
 
 export function Video({ nom, ouverture = false, className }: {
   readonly nom: NomDeVideo;
