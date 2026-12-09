@@ -9,6 +9,8 @@ import { redirect } from 'next/navigation';
 import { laConsoleDuGeste } from '@/app/_partage/la-console';
 import { leRemboursementReel, lesCommandesReelles } from '@/app/_partage/la-vente-reelle';
 import { rembourserUneCommande } from '@/lib/vente/le-remboursement';
+import { masquerUnAvis } from '@/lib/vente/les-avis';
+import { laVenteReelle } from '@/app/_partage/la-vente-reelle';
 import { faireUnGesteSurLaCommande } from '@/lib/vente/les-commandes';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -40,4 +42,19 @@ export async function rembourser(id: string, commande: string, formulaire: FormD
   if (r.statut !== 200) return retour(id, { erreur: 'geste', detail: String((r.corps as { error?: unknown }).error ?? r.statut).slice(0, 300) });
   console.log(`[commandes] ${id.slice(0, 8)} remboursement de ${String(r.corps.rembourse)} sur ${commande.slice(0, 8)}`);
   return retour(id, { fait: r.corps.averti ? 'rembourse-averti' : 'rembourse' });
+}
+
+/**
+ * Masquer l'avis d'un acheteur, avec son motif, ou le remontrer (Antoine, 09/12 : des avis vérifiés, jamais inventés).
+ * La boutique ne réécrit jamais un avis ; le site dit combien elle en a masqués.
+ */
+export async function masquerOuRemontrerUnAvis(id: string, commande: string, table: string, article: string, formulaire: FormData) {
+  if (!ID.test(id) || !ID.test(commande) || !ID.test(article) || !/^[a-z][a-z0-9_]{0,62}$/.test(table)) redirect('/projets');
+  await laConsoleDuGeste(id, `/projets/${id}/commandes`, 'commandes');
+  const motif = formulaire.has('motif') ? String(formulaire.get('motif') ?? '').trim() : null;
+  if (motif !== null && motif.length < 3) return retour(id, { erreur: 'geste', detail: 'un motif est demandé pour masquer un avis' });
+  const ok = await masquerUnAvis(laVenteReelle(), id, { commande, table, id: article, motif });
+  if (!ok) return retour(id, { erreur: 'geste', detail: 'cet avis ne se trouve plus sur la commande' });
+  console.log(`[commandes] ${id.slice(0, 8)} avis ${motif ? 'masqué' : 'remontré'} sur ${commande.slice(0, 8)}`);
+  return retour(id, { fait: motif ? 'avis-masque' : 'avis-remontre' });
 }

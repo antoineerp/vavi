@@ -27,9 +27,11 @@ export const COLONNES_DE_LA_VENTE: ReadonlyArray<{ readonly nom: string; readonl
   { nom: 'vente_facture', sql: 'jsonb', ts: 'Readonly<{ numero: string; rang: number; emise_le: string }> | null' },
   { nom: 'vente_jeton', sql: 'text', ts: 'string | null' },
   { nom: 'vente_code', sql: 'text', ts: 'string | null' },
-  /** Les remboursements faits depuis la console, par Stripe : chacun son identifiant Stripe, son montant, sa date, son motif. */
   /** Le rappel d'un panier abandonné que l'acheteur a demandé : son consentement daté, la page du panier, son jeton, son envoi. */
   { nom: 'vente_rappel', sql: 'jsonb', ts: 'Readonly<{ consenti_le?: string; envoye_le?: string }> | null' },
+  /** Les avis de l'acheteur sur ce qu'il a acheté (`lib/vente/les-avis.ts`) : l'invitation datée, chaque avis, masqué ou non. */
+  { nom: 'vente_avis', sql: 'jsonb', ts: 'Readonly<{ invite_le?: string; avis?: ReadonlyArray<{ readonly table: string; readonly id: string; readonly ligne: string; readonly note: number; readonly texte: string; readonly le: string; readonly masque?: { readonly motif: string; readonly le: string } }> }> | null' },
+  /** Les remboursements faits depuis la console, par Stripe : chacun son identifiant Stripe, son montant, sa date, son motif. */
   { nom: 'vente_remboursements', sql: 'jsonb', ts: 'ReadonlyArray<{ readonly id: string; readonly centimes: number; readonly le: string; readonly motif: string | null }> | null' },
 ];
 

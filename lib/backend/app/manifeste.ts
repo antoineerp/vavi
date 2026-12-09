@@ -238,7 +238,8 @@ export const Boutique = z.object({
     premiere: Identifiant.optional().describe('le champ booléen qui réserve le code à une première commande (aucune commande payée avec la même adresse e-mail)'),
     cible: Identifiant.optional().describe('le champ texte qui dit à quoi le code s’applique : des noms de tables vendues ou des catégories (`vente.categorie`), séparés par des virgules ; vide : tout le panier'),
   }).optional().describe('les codes de remise : un code saisi au panier baisse le prix payé, lu en base par la vente'),
-}).describe('ce que la vente de l’app sait de son vendeur : pays, devise, TVA, livraison, codes de remise');
+  avis: z.boolean().default(false).describe('les avis d’acheteurs vérifiés : une semaine après le paiement, UN courriel invite l’acheteur à noter ce qu’il a acheté ; seuls les acheteurs d’une commande payée notent ; `<LesAvis table id />` de `@/briques/LesAvis` les montre (rien tant qu’il n’y en a aucun : jamais d’avis inventé)'),
+}).describe('ce que la vente de l’app sait de son vendeur : pays, devise, TVA, livraison, codes de remise, avis d’acheteurs');
 
 /** Les tables que la plateforme pose elle-même : aucune table d'app.json ne prend leur nom. */
 export const TABLES_DE_LA_PLATEFORME = ['membres', 'membres_invitations', 'membres_espaces', 'membres_choix', 'commande', 'coffre_documents', 'coffre_dossiers', 'occupations_externes', 'disponibilites'] as const;

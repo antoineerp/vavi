@@ -14,7 +14,7 @@ import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { laCommande, TABLE_DE_LA_COMMANDE, TRANSITION_DU_PAIEMENT } from '@/lib/backend/app/la-commande';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { donneesSurSupabase, type Ligne } from '@/lib/donnees/sur-supabase';
-import { faireUnGeste, rembourser } from './gestes';
+import { faireUnGeste, masquerOuRemontrerUnAvis, rembourser } from './gestes';
 import { ceQuiResteARembourser, ETATS_REMBOURSABLES } from '@/lib/vente/le-remboursement';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,8 @@ const MOTS = {
     paiements: 'Les virements vers votre banque se voient dans votre tableau de bord Stripe. Un remboursement fait directement dans Stripe n’apparaît pas ici : faites-les depuis cet écran.',
     rembourser: 'Rembourser', montant: (r: string) => `Montant (vide : tout le reste, ${r})`, motif: 'Un mot pour l’acheteur (facultatif)',
     restock: 'Remettre les articles en stock (remboursement du reste entier)', rembourse: 'Remboursé', rembourseOk: 'Le remboursement est fait.', rembourseAverti: 'Le remboursement est fait ; l’acheteur est prévenu par courriel.',
+    avis: 'Avis de l’acheteur', masque: 'masqué', masquer: 'Masquer', remontrer: 'Remontrer', motifDuMasque: 'Motif (obligatoire : propos injurieux, hors sujet…)',
+    avisMasque: 'L’avis est masqué ; le site dit combien d’avis la boutique a masqués.', avisRemontre: 'L’avis est de nouveau publié.',
   },
   en: {
     titre: 'Orders', explication: 'The shop’s orders, most recent first. When you mark an order shipped, delivered or cancelled, the buyer is told by email; a note (the tracking number, say) goes with it.',
@@ -37,10 +39,21 @@ const MOTS = {
     paiements: 'Payouts to your bank are in your Stripe dashboard. A refund made directly in Stripe does not show here: make them from this screen.',
     rembourser: 'Refund', montant: (r: string) => `Amount (empty: the whole rest, ${r})`, motif: 'A word for the buyer (optional)',
     restock: 'Put the items back in stock (refund of the whole rest)', rembourse: 'Refunded', rembourseOk: 'The refund is done.', rembourseAverti: 'The refund is done; the buyer is told by email.',
+    avis: 'Buyer’s review', masque: 'hidden', masquer: 'Hide', remontrer: 'Show again', motifDuMasque: 'Reason (required: abusive, off-topic…)',
+    avisMasque: 'The review is hidden; the site says how many reviews the shop has hidden.', avisRemontre: 'The review is published again.',
   },
 } as const;
 
 const AFFICHEES = 200;
+
+/** PURE — les avis que l'acheteur a déposés sur la commande (`lib/vente/les-avis.ts`), relus. */
+const lesAvisDeposes = (v: unknown): { table: string; id: string; ligne: string; note: number; texte: string; masque: string | null }[] => {
+  const avis = v && typeof v === 'object' ? (v as { avis?: unknown }).avis : null;
+  return (Array.isArray(avis) ? avis as Record<string, unknown>[] : [])
+    .filter((a) => typeof a.table === 'string' && typeof a.id === 'string' && typeof a.note === 'number')
+    .map((a) => ({ table: String(a.table), id: String(a.id), ligne: String(a.ligne ?? ''), note: Math.max(1, Math.min(5, Math.round(a.note as number))), texte: String(a.texte ?? ''),
+      masque: a.masque && typeof a.masque === 'object' ? String((a.masque as { motif?: unknown }).motif ?? '') : null }));
+};
 
 /** PURE — un montant en centimes, dans la devise de la commande ; `null` : « — ». */
 const leMontant = (centimes: unknown, devise: unknown, langue: 'fr' | 'en'): string => {
@@ -66,6 +79,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const vues = etat ? toutes.filter((x) => x.etat === etat) : toutes;
   const libelle = (e: unknown) => (typeof e === 'string' ? cycle.libelles?.[e] ?? e : '');
   const message = q.fait === 'averti' ? m.averti : q.fait === 'fait' ? m.fait : q.fait === 'rembourse-averti' ? m.rembourseAverti : q.fait === 'rembourse' ? m.rembourseOk
+    : q.fait === 'avis-masque' ? m.avisMasque : q.fait === 'avis-remontre' ? m.avisRemontre
     : q.erreur === 'geste' ? `${m.refuse} ${q.detail ?? ''}` : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   return (
     <main className="console">
@@ -103,6 +117,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       {x.vente_mode === 'retrait' ? ` · ${m.retrait}` : adresse ? ` · ${m.expedition} : ${adresse}` : ''}
                       {deja > 0 ? <> · <span className="etat rouge">{m.rembourse} {leMontant(deja, x.vente_devise, c.langue)}</span></> : null}
                     </p>
+                    {lesAvisDeposes(x.vente_avis).map((a) => (
+                      <div key={`${a.table}:${a.id}`} style={{ margin: '0.4rem 0', paddingLeft: '0.75rem', borderLeft: '3px solid var(--bordure, #ddd)' }}>
+                        <p style={{ margin: 0 }}><span aria-label={`${a.note} / 5`}>{'★'.repeat(a.note)}{'☆'.repeat(5 - a.note)}</span> <span className="attenue">{m.avis} · {a.ligne}</span>
+                          {a.masque ? <> · <span className="etat rouge">{m.masque} : {a.masque}</span></> : null}</p>
+                        {a.texte ? <p style={{ margin: '0.2rem 0', whiteSpace: 'pre-line' }}>{a.texte}</p> : null}
+                        <form action={masquerOuRemontrerUnAvis.bind(null, id, String(x.id), a.table, a.id)} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                          {a.masque ? <button type="submit" className="discret">{m.remontrer}</button> : (
+                            <details><summary>{m.masquer}</summary>
+                              <label>{m.motifDuMasque}<input name="motif" required minLength={3} maxLength={300} style={{ width: '100%' }} /></label>
+                              <button type="submit">{m.masquer}</button>
+                            </details>
+                          )}
+                        </form>
+                      </div>
+                    ))}
                     {remboursable && (
                       <details style={{ marginTop: '0.4rem' }}>
                         <summary>{m.rembourser}</summary>

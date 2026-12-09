@@ -80,7 +80,7 @@ export default function Chrome({ children }: ChromeProps) {
     // INCIDENT 07/12 (Antoine, le panier de OneBotBike : « c'est fade ») : le panier servi dit les étapes de la commande,
     // montre la quantité en − / + et rassure sous le total.
     const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
-    for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande', 'si je ne termine pas ma commande', 'pay/<projet>/reprendre']) expect(code.includes(t), t).toBe(true);
+    for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande', 'si je ne termine pas ma commande', 'pay/<projet>/reprendre', 'donner-mon-avis']) expect(code.includes(t), t).toBe(true);
   }, 600_000);
 
   // 09/12 (Antoine, OneBotBike : « je dois créer un article par couleur ? ») : un article à variantes (une table vendue
@@ -95,14 +95,14 @@ export default function Chrome({ children }: ChromeProps) {
         champs: [{ nom: 'nom', libelle: 'Couleur', type: 'texte', obligatoire: true }, { nom: 'prix', libelle: 'Prix', type: 'montant' },
           { nom: 'stock', libelle: 'Stock', type: 'entier' }, { nom: 'photo', libelle: 'Photo', type: 'image' }],
         vente: { prix: 'prix', libelle: 'nom', stock: 'stock' } }],
-      vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 0 } } });
+      vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 0 }, avis: true } });
     const arbre = poserLeFige(m);
     arbre.set('src/Chrome.tsx', CHROME);
-    arbre.set('src/pages/index.tsx', "import { useState } from 'react';\nimport { PUBLIC } from '@/lib/acces';\nimport { AjouterAuPanier } from '@/briques/AjouterAuPanier';\nexport const acces = PUBLIC;\nexport default function Accueil() {\n  const [v, choisir] = useState<string>('');\n  return <section><h1>Vélo</h1><p>{v}</p><AjouterAuPanier table=\"velo\" id=\"x\" surChoix={(l) => choisir(String(l?.nom ?? ''))} /></section>;\n}\n");
+    arbre.set('src/pages/index.tsx', "import { useState } from 'react';\nimport { PUBLIC } from '@/lib/acces';\nimport { AjouterAuPanier } from '@/briques/AjouterAuPanier';\nimport { LesAvis } from '@/briques/LesAvis';\nexport const acces = PUBLIC;\nexport default function Accueil() {\n  const [v, choisir] = useState<string>('');\n  return <section><h1>Vélo</h1><p>{v}</p><AjouterAuPanier table=\"velo\" id=\"x\" surChoix={(l) => choisir(String(l?.nom ?? ''))} /><LesAvis table=\"velo\" id=\"x\" /></section>;\n}\n");
     const c = await construireLApp(ceQueLAppTire(arbre, m));
     if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
     const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
-    for (const t of ['data-variantes-de', 'épuisé']) expect(code.includes(t), t).toBe(true);
+    for (const t of ['data-variantes-de', 'épuisé', 'Avis d’acheteurs vérifiés', 'pay/<projet>/avis']) expect(code.includes(t), t).toBe(true);
   }, 600_000);
 
   // 26/11 : un agent (Antoine, « Quatre briques, Claude écrit l'agent ») : son code est typé contre les tables d'app.json,
