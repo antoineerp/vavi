@@ -7,7 +7,9 @@
 import { rejouerLaRecette } from './gestes';
 import { leProjet, ERREURS } from '../le-projet';
 import { magasinS3 } from '@/lib/publication/le-magasin';
-import { leDernierPassage } from '@/lib/mcp/la-recette';
+import { leDernierPassage, lePassageDe } from '@/lib/mcp/la-recette';
+import { leFilet } from '@/lib/parcours/le-filet';
+import { LeFiletMontre } from '../le-filet-montre';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier } from '@/lib/parcours/le-cahier';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
@@ -113,6 +115,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cle = (socle: boolean, nom: string) => `${socle ? 'vavi' : 'claude'}:${nom}`;
   const etapes = new Map([...base.map((x) => [cle(true, x.nom), x.etapes] as const), ...(cahier?.lu ? cahier.parcours.map((x) => [cle(false, x.nom), x.etapes] as const) : [])]);
   const bilan = passage?.etat === 'joue' ? leBilan(passage) : null;
+  const enLigne = p.valeur!.enLigneEmpreinte;
+  const filet = passage?.etat === 'joue' && magasin.lu && enLigne && enLigne !== passage.empreinte && passage.empreinte === p.valeur!.apercuEmpreinte
+    ? leFilet(await lePassageDe(magasin.magasin, id, enLigne).catch(() => null), passage) : null;
   const couverture = passage?.etat === 'joue' && f.lu && m?.lu ? laCouverture(lesGestesDeclares(m.manifeste, f.valeur), passage.parcours) : [];
   const testes = couverture.filter((g) => g.etat === 'teste').length;
   const message = q.fait === 'lancee' ? w.lancee : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
@@ -138,6 +143,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {passage?.etat !== 'en_cours' && <form action={rejouerLaRecette.bind(null, id)}><button type="submit">{w.rejouer}</button></form>}
               {bilan && bilan.casses.length > 0 && <p className="attenue">{w.nonBloquant}</p>}
             </div>
+            {filet && <div className="carte"><LeFiletMontre filet={filet} fr={c.langue === 'fr'} detail date={date} /></div>}
             {couverture.length > 0 && (
               <div className="carte">
                 <h2>{w.couverture}</h2>

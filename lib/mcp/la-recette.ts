@@ -22,8 +22,25 @@ const EN_COURS = new Set<string>();
 /** Un passage resté « en cours » plus longtemps (le serveur a redémarré) ne compte plus comme en cours. */
 const EN_COURS_AU_PLUS_MS = 15 * 60_000;
 
+/** Le passage joué d'UNE version, gardé à part (08/12) : celui de la version en ligne sert de référence au filet (`le-filet.ts`). */
+export const cleDuPassageDe = (projet: string, empreinte: string): string => `${racine(projet)}/${empreinte}/passage.json`;
+
 async function poser(m: Magasin, p: PassageDeLaRecette, projet: string): Promise<void> {
-  await m.poser(cleDuPassage(projet), Buffer.from(JSON.stringify(p)), { type: 'application/json', cache: 'no-store' });
+  const corps = Buffer.from(JSON.stringify(p));
+  await m.poser(cleDuPassage(projet), corps, { type: 'application/json', cache: 'no-store' });
+  if (p.etat === 'joue' && p.empreinte) await m.poser(cleDuPassageDe(projet, p.empreinte), corps, { type: 'application/json', cache: 'no-store' }).catch(() => undefined);
+}
+
+/**
+ * Le passage joué de la version `empreinte` ; `null` : cette version n'a jamais été vérifiée (publiée avant la fin de
+ * sa recette, ou avant le 08/12). Le dernier passage sert s'il est celui de cette version.
+ */
+export async function lePassageDe(m: Magasin, projet: string, empreinte: string, dernier?: PassageDeLaRecette | null): Promise<PassageDeLaRecette | null> {
+  if (dernier?.etat === 'joue' && dernier.empreinte === empreinte) return dernier;
+  const o = await m.lire(cleDuPassageDe(projet, empreinte));
+  if (o === 'absent') return null;
+  const p = JSON.parse(o.octets.toString('utf8')) as PassageDeLaRecette;
+  return p.etat === 'joue' ? p : null;
 }
 
 /** Le dernier passage de la recette d'un projet ; `null` : jamais joué ; une exception : le magasin n'a pas répondu. */

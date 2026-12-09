@@ -14,7 +14,8 @@ import type { Contexte } from '@/lib/mcp/les-gestes';
 import { EXEMPLE_D_APP_JSON } from '@/lib/backend/app/l-exemple-d-app-json';
 import { lArbreLu } from '@/lib/projets/le-gabarit-du-projet';
 import { CHEMIN_DU_CAHIER, leBilan, lireLeCahier } from '@/lib/parcours/le-cahier';
-import { cleDuPassage, jouerLaRecette, leDernierPassage } from '@/lib/mcp/la-recette';
+import { cleDuPassage, jouerLaRecette, leDernierPassage, lePassageDe } from '@/lib/mcp/la-recette';
+import { leFilet, leFiletTient } from '@/lib/parcours/le-filet';
 import { lEchecDeLArrivee, type Parcours } from '@/lib/parcours/le-parcours';
 import { laRecetteDeBase } from '@/lib/parcours/la-recette-de-base';
 import { laCouverture, leGesteDeLaRequete, lesGestesDeclares } from '@/lib/parcours/la-couverture';
@@ -99,6 +100,37 @@ describe('jouer la recette', () => {
     expect((await magasin.lire(p!.parcours[1]!.capture!)) !== 'absent').toBe(true);
     expect(leBilan(p!)).toEqual({ passent: 1, total: 2, casses: ['Voir les évènements'] });
     expect(magasin.ecrits.filter((k) => k === cleDuPassage(id)).length).toBe(2); // « en cours », puis le passage
+  });
+
+  it('08/12 — le filet : ce qui passait sur la version en ligne et casse sur l’aperçu est dit à Claude, avec l’étape ; la même version ne se compare pas', async () => {
+    let casse = false;
+    const { c, id, magasin, projets, empreinte } = await monter({ journeys: [UN, DEUX] }, async (_p, _e, _m, etapes, o) => (casse && o.role && etapes[0]?.action !== 'arrive' ? rouge : vert(etapes.length)));
+    await projets.enregistrerUnBuild(c.compte, id, { empreinte, vert: true, ecarts: [] });
+    const enLigne = await jouerLaRecette(c, id, 'apercu');
+    await projets.publierLApercu(c.compte, id, empreinte);
+    await projets.mettreEnLigne(c.compte, id, empreinte);
+    expect(await lePassageDe(magasin, id, empreinte)).toEqual(enLigne);
+    const etat = async () => { const r = await appelerUnOutil(c, 'get_project_state', { project: id }); if (!r.connu || 'invalide' in r) throw new Error('état'); return (r.rendu as unknown as { acceptance: Record<string, unknown> }).acceptance; };
+    expect((await etat()).since_online).toBeUndefined();
+    // Une nouvelle version, où le parcours du membre casse.
+    projets.etats.get(id)!.fichiers.set('src/pages/nouvelle.tsx', "export const titre = 'Nouvelle';\nexport default function P() { return <p>Nouvelle</p>; }\n");
+    const f = await projets.fichiers(c.compte, id);
+    const arbre = await lArbreLu(f.lu ? f.valeur : new Map(), magasin);
+    if (!arbre.lu) throw new Error('arbre');
+    expect(arbre.empreinte).not.toBe(empreinte);
+    await projets.enregistrerUnBuild(c.compte, id, { empreinte: arbre.empreinte, vert: true, ecarts: [] });
+    casse = true;
+    const apercu = await jouerLaRecette(c, id, 'apercu');
+    const filet = leFilet(enLigne, apercu)!;
+    expect(filet.casses.map((x) => x.nom)).toEqual(['Voir les évènements']);
+    expect(filet.marchentEncore).toBe(filet.marchaient - 1);
+    expect(leFiletTient(filet)).toBe(false);
+    const depuis = (await etat()).since_online as { passed_online: number; still_pass: number; now_broken: { journey: string; step: number; why: string }[]; next: string };
+    expect(depuis.now_broken).toEqual([expect.objectContaining({ journey: 'Voir les évènements', step: 2, why: expect.stringMatching(/not on the page/) })]);
+    expect(depuis.still_pass).toBe(depuis.passed_online - 1);
+    expect(depuis.next).toMatch(/before the person publishes/);
+    // Le passage de la version en ligne reste lisible après celui de l'aperçu.
+    expect((await lePassageDe(magasin, id, empreinte))?.empreinte).toBe(empreinte);
   });
 
   it('un parcours que le navigateur n’a pas pu jouer ne compte pas comme un rouge de l’app', async () => {
