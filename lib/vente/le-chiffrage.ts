@@ -88,15 +88,25 @@ export function lEnvoi(l: Livraison, articlesCentimes: number, d: Destination, c
 export interface Coordonnees {
   readonly nom: string; readonly courriel: string; readonly retrait: boolean;
   readonly adresse: Readonly<Record<string, string>> | null;
+  /** L'adresse de facturation, quand l'acheteur en donne une autre que celle de livraison (ou sans livraison) ; `null` : la même. */
+  readonly facturation: Readonly<Record<string, string>> | null;
 }
 const UN_COURRIEL = /^[^\s@<>()[\]\\,;:"]{1,64}@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/;
 const UN_TELEPHONE = /^\+?[0-9 ().-]{6,30}$/;
-/** Les coordonnées de qui achète, saisies dans l'app : l'adresse n'est exigée que pour un envoi, vers un pays desservi. `string` : le champ refusé. */
+/**
+ * Les coordonnées de qui achète, saisies dans l'app : l'adresse n'est exigée que pour un envoi, vers un pays desservi. `string` : le champ refusé.
+ * Le prénom et le nom (Antoine, 09/12 : obligatoires tous deux) : quand le panier envoie `prenom`, chacun est exigé, et la
+ * commande porte « Prénom Nom » ; un panier d'avant n'envoie que `nom`, le nom complet. `facturation` : une autre adresse que
+ * celle de livraison, entière (rue, code postal, ville, pays de deux lettres, n'importe lequel), ou rien : la même.
+ */
 export function lireLesCoordonnees(brut: unknown, l: Livraison): Coordonnees | string {
   const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
   const o = objet(brut), a = objet(o.adresse);
   const lu = (v: unknown): string => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
-  const nom = lu(o.nom), courriel = lu(o.courriel).toLowerCase(), telephone = lu(o.telephone);
+  const prenom = lu(o.prenom), courriel = lu(o.courriel).toLowerCase(), telephone = lu(o.telephone);
+  if (o.prenom !== undefined && (prenom.length < 1 || prenom.length > 60)) return 'acheteur.prenom';
+  if (o.prenom !== undefined && (lu(o.nom).length < 1 || lu(o.nom).length > 60)) return 'acheteur.nom';
+  const nom = o.prenom !== undefined ? `${prenom} ${lu(o.nom)}` : lu(o.nom);
   if (nom.length < 2 || nom.length > 120) return 'acheteur.nom';
   if (courriel.length > 254 || !UN_COURRIEL.test(courriel)) return 'acheteur.courriel';
   if (telephone && !UN_TELEPHONE.test(telephone)) return 'acheteur.telephone';
@@ -108,11 +118,19 @@ export function lireLesCoordonnees(brut: unknown, l: Livraison): Coordonnees | s
     ...(sirenSaisi ? { siren: leSiren(sirenSaisi)! } : {}), ...(tvaSaisie ? { tva: laTva(tvaSaisie)! } : {}) };
   const retrait = o.retrait === true;
   if (retrait && l.retrait === null) return 'acheteur.retrait';
-  if (l.pays.length === 0 || retrait) return { nom, courriel, retrait, adresse: Object.keys(tel).length ? tel : null };
+  let facturation: Record<string, string> | null = null;
+  if (o.facturation !== undefined && o.facturation !== null) {
+    const f = objet(o.facturation);
+    const c = { line1: lu(f.line1), line2: lu(f.line2), postal_code: lu(f.postal_code), city: lu(f.city), country: lu(f.country).toUpperCase() };
+    for (const k of ['line1', 'postal_code', 'city', 'line2'] as const) if ((k !== 'line2' && !c[k]) || c[k].length > 200) return `acheteur.facturation.${k}`;
+    if (!/^[A-Z]{2}$/.test(c.country)) return 'acheteur.facturation.country';
+    facturation = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
+  }
+  if (l.pays.length === 0 || retrait) return { nom, courriel, retrait, adresse: Object.keys(tel).length ? tel : null, facturation };
   const champs = { line1: lu(a.line1), line2: lu(a.line2), postal_code: lu(a.postal_code), city: lu(a.city), country: lu(a.country).toUpperCase() };
   for (const k of ['line1', 'postal_code', 'city'] as const) if (!champs[k] || champs[k].length > 200) return `acheteur.adresse.${k}`;
   if (!l.pays.includes(champs.country)) return 'acheteur.adresse.country';
-  return { nom, courriel, retrait: false, adresse: { ...Object.fromEntries(Object.entries(champs).filter(([, v]) => v)), ...tel } };
+  return { nom, courriel, retrait: false, adresse: { ...Object.fromEntries(Object.entries(champs).filter(([, v]) => v)), ...tel }, facturation };
 }
 
 /** Le taux d'un article : le sien s'il est un taux que la loi de son pays connaît (0 : exonéré), sinon le normal ; `null` : inconnu. */

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { laTva, leSiren, leXmlFacturX, type VendeurElectronique } from '@/lib/vente/le-factur-x';
 import { lireLesCoordonnees } from '@/lib/vente/le-chiffrage';
 import type { Boutique } from '@/lib/vente/la-boutique';
-import type { CommandeFacturee } from '@/lib/vente/la-facture';
+import { laFacture, type CommandeFacturee } from '@/lib/vente/la-facture';
 
 const XMLLINT = (() => { try { execFileSync('xmllint', ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 const XSD = join(__dirname, '../fixtures/cii-d16b/CrossIndustryInvoice_100pD16B.xsd');
@@ -105,6 +105,17 @@ describe('le XML Factur-X d’une commande payée', () => {
     tientLesRegles(r.xml);
     expect(r.xml).toContain('<ram:CategoryCode>E</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-FR-FRANCHISE</ram:ExemptionReasonCode>');
     expect(r.xml).toContain('<ram:ID schemeID="FC">732829320</ram:ID>');
+  });
+  it('INCIDENT 09/12 — une autre adresse de facturation : la facture, lisible et électronique, porte celle-là, pas celle de livraison', () => {
+    const c = commande({ vente_adresse: { line1: '1 rue', postal_code: '75001', city: 'Paris', country: 'FR', telephone: '0102030405',
+      facturation: { line1: '5 Bahnhofstrasse', postal_code: '8001', city: 'Zürich', country: 'CH' } }, vente_lignes: [{ libelle: 'Bol', centimes: 1200, quantite: 1, taux: 20 }] });
+    const r = leXmlFacturX(boutique(true), VENDEUR, c);
+    if (r.forme !== 'xml') throw new Error(JSON.stringify(r));
+    expect(r.xml).toContain('Zürich');
+    expect(r.xml).not.toContain('Paris');
+    const h = laFacture({ ...boutique(true), vendeur: ['Atelier'] } as unknown as Boutique, c);
+    expect(h).toContain('Zürich');
+    expect(h).not.toContain('Paris');
   });
   it('ce qui manque à la conformité est nommé, rien n’est inventé', () => {
     const r = leXmlFacturX(boutique(true), { ...VENDEUR, tva: null }, commande({ vente_adresse: { telephone: '0102030405' }, vente_lignes: [{ libelle: 'Bol', centimes: 1000, quantite: 1, taux: 20 }] }));

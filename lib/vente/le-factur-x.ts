@@ -8,7 +8,7 @@
  * Ce qu'il remplace : rien ; la boutique ne rendait qu'une page HTML, qu'aucune plateforme agréée ne lit.
  */
 import type { Boutique } from './la-boutique';
-import type { CommandeFacturee } from './la-facture';
+import { lAdresseFacturee, type CommandeFacturee } from './la-facture';
 
 export const GUIDE_EN16931 = 'urn:cen.eu:en16931:2017';
 /** La mention d'une franchise en base (France, art. 293 B du CGI), et son code d'exonération. */
@@ -81,7 +81,7 @@ export type FactureElectronique = { readonly forme: 'xml'; readonly xml: string 
  */
 export function leXmlFacturX(b: Pick<Boutique, 'tva' | 'devise'>, v: VendeurElectronique, c: CommandeFacturee, envoiLibelle = 'Livraison', reglee = true): FactureElectronique {
   const franchise = !b.tva.assujettie;
-  const a = (c.vente_adresse ?? {}) as Record<string, unknown>;
+  const a = lAdresseFacturee(c.vente_adresse) as Record<string, unknown>;
   const acheteur = { nom: texte(a.societe) ?? texte(c.vente_nom), ligne1: texte(a.line1), ligne2: texte(a.line2), cp: texte(a.postal_code), ville: texte(a.city),
     pays: texte(a.country), siren: leSiren(texte(a.siren)), tva: laTva(texte(a.tva)), courriel: texte(c.vente_courriel) };
   const manques: string[] = [];

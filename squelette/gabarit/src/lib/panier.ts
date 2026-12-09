@@ -75,12 +75,15 @@ export const chiffrer = (l: readonly LigneDuPanier[], destination: Destination, 
 
 /** Les coordonnées de qui achète, telles que la plateforme les relit (`lireLesCoordonnees`). */
 export interface Acheteur {
-  readonly nom: string; readonly courriel: string; readonly telephone?: string; readonly retrait?: boolean;
+  /** Le prénom et le nom, exigés tous deux (09/12). */
+  readonly prenom: string; readonly nom: string; readonly courriel: string; readonly telephone?: string; readonly retrait?: boolean;
   /** Une entreprise qui achète : sa facture électronique porte sa raison sociale, son SIREN, son n° de TVA. */
   readonly societe?: string; readonly siren?: string; readonly tva?: string;
   /** L'acheteur a coché lui-même le rappel par courriel de son panier s'il ne termine pas (un seul courriel). */
   readonly rappel?: boolean;
   readonly adresse?: { readonly line1: string; readonly line2?: string; readonly postal_code: string; readonly city: string; readonly country: string };
+  /** Une autre adresse de facturation que celle de livraison ; absente : la même. */
+  readonly facturation?: { readonly line1: string; readonly line2?: string; readonly postal_code: string; readonly city: string; readonly country: string };
 }
 
 /**
