@@ -95,6 +95,14 @@ describe('l’espace du client, à l’hôte du site', () => {
     expect(laDecision(site, `/projets/${P}/messages/csv`, '?vue=spam', o)).toEqual({ faire: 'rediriger', adresse: '/manage/messages/csv?vue=spam' });
     for (const c of ['/manage/csv', '/manage/entrer/csv', '/manage/secrets/csv']) expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });
   });
+  // Antoine, 09/12 : le client relie SON compte Stripe depuis son espace ; Stripe le ramène à l'adresse de son site.
+  it('paiements : l’écran et l’ouverture de l’inscription Stripe gardent leur adresse dans l’espace', () => {
+    expect(laDecision(site, '/manage/paiements', '?stripe=retour', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/paiements` });
+    expect(laDecision(site, '/manage/paiements/stripe', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/paiements/stripe` });
+    expect(laDecision(site, `/projets/${P}/paiements/stripe`, '', o)).toEqual({ faire: 'rediriger', adresse: '/manage/paiements/stripe' });
+    expect(laDecision(site, `/projets/${P}/paiements`, '?erreur=panne', o)).toEqual({ faire: 'rediriger', adresse: '/manage/paiements?erreur=panne' });
+    expect(laDecision(site, '/manage/commandes/stripe', '', o)).toEqual({ faire: 'reecrire', chemin: `/projets/${P}/commandes/stripe` });
+  });
   it('rien d’autre de la console : un écran non ouvert, un autre projet, restent à l’app', () => {
     for (const c of ['/manage/versions', '/manage/secrets', '/manage/a-valider', '/managex', '/projets/autre/gerer', `/projets/${P}`, `/projets/${P}/versions`]) {
       expect(laDecision(site, c, '', o)).toEqual({ faire: 'reecrire', chemin: `/s/${P}${c}` });

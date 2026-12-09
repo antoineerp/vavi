@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHEMIN_DE_LA_MIGRATION_DES_DROITS_DE_GESTION, CHEMIN_DE_LA_MIGRATION_DES_DROITS_DES_INVITES, CHEMIN_DE_LA_MIGRATION_DES_DROITS_ELARGIS, CHEMIN_DE_LA_MIGRATION_DES_INVITES, lAdresseDeLInvite, laMigrationDesDroitsDeGestion, laMigrationDesDroitsDesInvites, laMigrationDesDroitsElargis, laMigrationDesInvites } from '@/lib/projets/les-invites';
+import { CHEMIN_DE_LA_MIGRATION_DES_DROITS_DE_GESTION, CHEMIN_DE_LA_MIGRATION_DES_DROITS_DES_INVITES, CHEMIN_DE_LA_MIGRATION_DES_DROITS_ELARGIS, CHEMIN_DE_LA_MIGRATION_DES_INVITES, lAdresseDeLInvite, laMigrationDesDroitsDeGestion, laMigrationDesDroitsDesInvites, laMigrationDuDroitDesPaiements, CHEMIN_DE_LA_MIGRATION_DU_DROIT_DES_PAIEMENTS, laMigrationDesDroitsElargis, laMigrationDesInvites } from '@/lib/projets/les-invites';
 import { laMigrationDesProjets, laMigrationDeLaMiseEnLigne } from '@/lib/projets/le-sql-des-projets';
 import { laMigrationDeLaCorbeille } from '@/lib/projets/la-corbeille';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from '../aides/un-postgres';
@@ -22,6 +22,7 @@ describe('les invités d’un projet', () => {
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_DROITS_DES_INVITES), 'utf8')).toBe(laMigrationDesDroitsDesInvites());
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_DROITS_ELARGIS), 'utf8')).toBe(laMigrationDesDroitsElargis());
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DES_DROITS_DE_GESTION), 'utf8')).toBe(laMigrationDesDroitsDeGestion());
+    expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DU_DROIT_DES_PAIEMENTS), 'utf8')).toBe(laMigrationDuDroitDesPaiements());
   });
   it('une adresse se lit en minuscules, sans espaces ; ce qui n’en est pas une est refusé', () => {
     expect(lAdresseDeLInvite('  Claire@Boulangerie.FR ')).toBe('claire@boulangerie.fr');
@@ -61,6 +62,12 @@ describe.runIf(POSTGRES_PRESENT)('les invités, sur un PostgreSQL réel', () => 
     expect(pg.service(`update public.vavi_invites set droits = '{messages,donnees,commandes,utilisateurs}' where projet = '${P}';`).ok).toBe(false);
     pg.admin(laMigrationDesDroitsDeGestion()); pg.admin(laMigrationDesDroitsDeGestion());
     expect(pg.service(`update public.vavi_invites set droits = '{messages,donnees,commandes,utilisateurs,a_valider}' where projet = '${P}';`).ok).toBe(true);
+    expect(pg.service(`update public.vavi_invites set droits = '{contenu,versions}' where projet = '${P}';`).ok).toBe(false);
+  });
+  it('le droit des paiements (09/12) : refusé avant sa migration, permis après', () => {
+    expect(pg.service(`update public.vavi_invites set droits = '{commandes,paiements}' where projet = '${P}';`).ok).toBe(false);
+    pg.admin(laMigrationDuDroitDesPaiements()); pg.admin(laMigrationDuDroitDesPaiements());
+    expect(pg.service(`update public.vavi_invites set droits = '{commandes,paiements}' where projet = '${P}';`).ok).toBe(true);
     expect(pg.service(`update public.vavi_invites set droits = '{contenu,versions}' where projet = '${P}';`).ok).toBe(false);
   });
   it('ni l’invitée ni le propriétaire, depuis le navigateur, ne lisent ni n’écrivent la table', () => {

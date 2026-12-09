@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, DELETE ON public.vavi_invites TO service_role;
  * `l-espace-du-client.ts`) : le contenu (textes et photos), les visites, le référencement, la mise en ligne. Avant : le
  * contenu seul, pour tous.
  */
-export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'utilisateurs', 'agents', 'a_valider', 'cles'] as const;
+export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'paiements', 'utilisateurs', 'agents', 'a_valider', 'cles'] as const;
 export type DroitDUnInvite = (typeof DROITS_D_UN_INVITE)[number];
 
 /** PURE — les droits lus (une liste, un champ de formulaire), sans doublon, dans l'ordre de `DROITS_D_UN_INVITE`. */
@@ -65,13 +65,30 @@ ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
   CHECK (droits <@ ARRAY['contenu', 'visites', 'referencement', 'publier', 'agents', 'a_valider', 'cles']::TEXT[]);
 `;
 
-/** Les droits de la gestion (07/12) : la contrainte de la colonne suit `DROITS_D_UN_INVITE`. */
+/** Les droits de la gestion (07/12), tels qu'ils étaient ce jour-là. */
 export const CHEMIN_DE_LA_MIGRATION_DES_DROITS_DE_GESTION = 'supabase/migrations/20261207150000_les_droits_de_gestion_des_invites.sql';
 export const SQL_DES_DROITS_DE_GESTION = String.raw`
 ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
 ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
+  CHECK (droits <@ ARRAY['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'utilisateurs', 'agents', 'a_valider', 'cles']::TEXT[]);
+`;
+
+/**
+ * Le droit « Paiements » (Antoine, 09/12) : le client relie SON compte Stripe depuis son espace, à son adresse, sans passer
+ * par le prestataire ; l'argent de ses ventes va chez lui. La contrainte de la colonne suit `DROITS_D_UN_INVITE`.
+ */
+export const CHEMIN_DE_LA_MIGRATION_DU_DROIT_DES_PAIEMENTS = 'supabase/migrations/20261209150000_le_droit_des_paiements_des_invites.sql';
+export const SQL_DU_DROIT_DES_PAIEMENTS = String.raw`
+ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
+ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
   CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
 `;
+
+/** PURE — le texte de la migration du droit des paiements. */
+export function laMigrationDuDroitDesPaiements(): string {
+  return ['-- LE CLIENT RELIE SON COMPTE STRIPE (09/12) : le droit « paiements » — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/projets/les-invites.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DU_DROIT_DES_PAIEMENTS.trim(), ''].join('\n');
+}
 
 /** PURE — le texte de la migration des droits de gestion. */
 export function laMigrationDesDroitsDeGestion(): string {
