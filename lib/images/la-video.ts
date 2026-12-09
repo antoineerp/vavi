@@ -11,7 +11,9 @@
 import { createHash } from 'node:crypto';
 
 export const CHEMIN_DES_VIDEOS = 'src/videos.json';
-export const TAILLE_MAX_D_UNE_VIDEO = 60 * 1024 * 1024;
+import { TAILLE_MAX_D_UNE_VIDEO } from './la-photo-preparee';
+
+export { TAILLE_MAX_D_UNE_VIDEO };
 export const VIDEOS_MAX = 12;
 export type FormatDUneVideo = { readonly type: 'video/mp4' | 'video/webm'; readonly extension: 'mp4' | 'webm' };
 
@@ -91,4 +93,40 @@ export function leMorceauDemande(range: string | null, taille: number): { readon
   let debut: number, fin: number;
   if (m[1] === '') { debut = Math.max(0, taille - Number(m[2])); fin = taille - 1; } else { debut = Number(m[1]); fin = m[2] === '' ? taille - 1 : Math.min(Number(m[2]), taille - 1); }
   return debut > fin || debut >= taille ? 'hors' : { debut, fin: Math.min(fin, debut + MORCEAU_MAX - 1) };
+}
+
+const u32 = (o: Uint8Array, i: number) => ((o[i]! << 24) >>> 0) + (o[i + 1]! << 16) + (o[i + 2]! << 8) + o[i + 3]!;
+/** Une position ISO 6709 (`+48.8566+002.3522+035.000/`), comme un iPhone l'écrit dans les métadonnées d'une vidéo. */
+const ISO_6709 = /[+-]\d{1,3}\.\d+[+-]\d{1,3}\.\d+(?:[+-]\d+(?:\.\d+)?)?(?:CRS[A-Za-z0-9_]*)?\//g;
+
+/**
+ * La vidéo sans le lieu où elle a été tournée (Antoine, 09/12 : la même promesse que pour une photo, qu'un site sert à
+ * tout le monde). Dans l'en-tête du film (`moov`), la boîte `©xyz` devient une boîte `free` vidée, et une position ISO 6709
+ * (métadonnées d'un iPhone) est effacée, à longueur égale : rien ne bouge dans le fichier, l'image et le son restent octet
+ * pour octet. Un WebM est rendu tel quel (sa caméra n'y écrit pas de lieu). PUR : une copie est rendue.
+ */
+export function sansLeLieu(o: Uint8Array): Uint8Array {
+  const r = new Uint8Array(o);
+  let i = 0;
+  while (i + 8 <= r.length) {
+    let taille = u32(r, i);
+    const type = texte(r, i + 4, 4);
+    if (taille === 1 && i + 16 <= r.length) taille = u32(r, i + 8) * 2 ** 32 + u32(r, i + 12);
+    else if (taille === 0) taille = r.length - i;
+    if (taille < 8) break;
+    if (type === 'moov') {
+      const fin = Math.min(r.length, i + taille);
+      for (let k = i + 8; k + 4 <= fin; k++) {
+        if (r[k] !== 0xa9 || r[k + 1] !== 0x78 || r[k + 2] !== 0x79 || r[k + 3] !== 0x7a) continue; // ©xyz
+        const t = u32(r, k - 4);
+        if (t < 8 || k - 4 + t > fin) continue;
+        r.set([0x66, 0x72, 0x65, 0x65], k); // free
+        r.fill(0, k + 4, k - 4 + t);
+      }
+      const lu = Buffer.from(r.buffer, r.byteOffset + i, fin - i).toString('latin1');
+      for (const m of lu.matchAll(ISO_6709)) r.fill(0x30, i + m.index!, i + m.index! + m[0].length - 1);
+    }
+    i += taille;
+  }
+  return r;
 }

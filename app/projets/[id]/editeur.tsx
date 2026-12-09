@@ -50,10 +50,10 @@ type SectionCliquee = { readonly nom: string; readonly titre?: string; readonly 
 
 /** Une photo cliquée dans l'aperçu : la sienne à la place, sur place (`fournirUnePhoto`), ou une autre de la banque plus bas. */
 const PHOTO = {
-  fr: { titre: 'Remplacer cette photo', fichier: 'Votre photo (JPEG, PNG ou WebP, 8 Mo au plus ; le lieu de la prise de vue est retiré)',
+  fr: { titre: 'Remplacer cette photo', fichier: 'Votre photo (JPEG, PNG ou WebP, 8 Mo au plus) ou votre vidéo (MP4 ou WebM, 60 Mo au plus, lue sans le son, en boucle) ; le lieu de la prise de vue est retiré',
     banque: 'Ou choisir une autre photo de la banque', pasIci: 'Cette image ne se remplace pas ici (elle est écrite dans la page) : montrez-la à Claude.',
     donnee: 'Ce texte vient de vos données :', modifierLigne: (champ: string, table: string) => `Modifier « ${champ} » dans ${table}` },
-  en: { titre: 'Replace this photo', fichier: 'Your photo (JPEG, PNG or WebP, 8 MB at most; where it was taken is removed)',
+  en: { titre: 'Replace this photo', fichier: 'Your photo (JPEG, PNG or WebP, 8 MB at most) or your video (MP4 or WebM, 60 MB at most, played muted, in a loop); where it was taken is removed',
     banque: 'Or pick another bank photo', pasIci: 'This image cannot be replaced here (it is written in the page): show it to Claude.',
     donnee: 'This text comes from your data:', modifierLigne: (champ: string, table: string) => `Edit “${champ}” in ${table}` },
 } as const;
@@ -219,7 +219,7 @@ export function EditeurDeTextes({ id, apercu, t, projet, langue, photos = [], es
         <form action={fournirUnePhoto.bind(null, id, photo.nom)} style={{ marginTop: '0.75rem' }}>
           <strong>{mp.titre}</strong>
           <label htmlFor="photo-cliquee" className="attenue" style={{ display: 'block', fontSize: '0.85rem' }}>{mp.fichier}</label>
-          <ChampPhoto id="photo-cliquee" langue={langue} required auChoix />
+          <ChampPhoto id="photo-cliquee" langue={langue} required auChoix video />
           <div className="ligne">
             <a className="bouton discret" href={`#photo-${photo.nom}`}>{mp.banque}</a>
             <button type="button" className="discret" onClick={() => setPhoto(null)}>{t.annuler}</button>

@@ -124,7 +124,9 @@ export function avecLaPhotoFournie(avant: string | undefined, nom: string, fourn
   if (!fournie) return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: sans }, null, 2)}\n` };
   const alt = fournie.alt.trim().slice(0, 300) || p.alt;
   if (!alt) return { ok: false, detail: 'la photo a besoin d’une description' };
-  return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: { ...sans, fournie: { ...fournie, alt } } }, null, 2)}\n` };
+  // Une vidéo mise à la place garde les proportions de la photo qu'elle remplace : la page les a composées pour elle.
+  const posee = fournie.video ? { ...fournie, largeur: p.largeur, hauteur: p.hauteur } : fournie;
+  return { ok: true, texte: `${JSON.stringify({ ...posees, [nom]: { ...sans, fournie: { ...posee, alt } } }, null, 2)}\n` };
 }
 
 

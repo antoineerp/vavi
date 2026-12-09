@@ -14,7 +14,8 @@ import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUn
 import { changerLaDescriptionFournie, changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLeReglageDeSection, changerLesTraductions } from '@/lib/contenus/le-contenu';
 import { leReglageRelu } from '@/lib/contenus/les-sections';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
-import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo } from '@/lib/images/la-video';
+import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo, sansLeLieu } from '@/lib/images/la-video';
+import { garderLeGabaritCourant } from '@/lib/projets/le-gabarit-du-projet';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { clientDeService } from '@/lib/supabase/service';
@@ -115,10 +116,47 @@ export async function fournirUnePhoto(id: string, nom: string, f: FormData) {
   const envoyee = f.get('photo');
   console.log(`[contenu] ${String(id).slice(0, 8)} photo ${String(nom).slice(0, 60)} reçue : ${envoyee instanceof File ? `${envoyee.type || 'type ?'}, ${Math.round(envoyee.size / 1024)} Ko` : 'aucun fichier'}`);
   if (!ID.test(id) || !NOM_DE_PHOTO.test(nom)) redirect('/projets');
+  if (envoyee instanceof File && envoyee.size > 0) {
+    const debut = new Uint8Array(await envoyee.slice(0, 16).arrayBuffer());
+    if (leFormatDUneVideo(debut) || estUnMov(debut)) return mettreUneVideoALaPlace(id, nom, envoyee, String(f.get('alt') ?? ''));
+  }
   const g = await garderLaPhotoEnvoyee(id, f, 'gerer', true, `photo-${nom}`);
   const r = await changerLaPhotoFournie(g.d, id, nom, { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '') });
   console.log(`[contenu] ${id.slice(0, 8)} photo ${nom} ${r.change ? `fournie, ${g.ko} Ko (version ${r.version}, aperçu ${r.apercu})` : `refusée : ${r.pourquoi}${r.detail ? ` (${r.detail})` : ''}`}`);
   retour(id, r, 'photo', 'gerer', `photo-${nom}`);
+}
+
+/**
+ * Une VIDÉO envoyée à la place d'une photo (Antoine, 09/12 : la photo du haut de l'accueil remplacée par sa vidéo) : MP4 ou
+ * WebM reconnu à ses octets, 60 Mo au plus, sans le lieu du tournage, gardée au magasin comme une vidéo déposée ; `<Photo>`
+ * du gabarit la lit sans le son, en boucle, à la place de la photo, celle de la banque gardée pour y revenir. Le projet
+ * monte au gabarit du jour dans la même version, pour que sa brique sache la lire. Ce qu'il remplace : le refus « la photo
+ * doit être un JPEG, un PNG ou un WebP », et dans le navigateur un message sur les photos HEIC, trompeur pour une vidéo.
+ */
+async function mettreUneVideoALaPlace(id: string, nom: string, video: File, alt: string) {
+  const cible = `photo-${nom}`;
+  const echec = (pourquoi: 'mal_forme' | 'panne', detail: string): never => {
+    console.log(`[contenu] ${id.slice(0, 8)} vidéo à la place de ${nom} refusée : ${detail}`);
+    return retour(id, { change: false, pourquoi, detail }, 'video', 'gerer', cible);
+  };
+  if (video.size > TAILLE_MAX_D_UNE_VIDEO) echec('mal_forme', `la vidéo dépasse ${TAILLE_MAX_D_UNE_VIDEO / 1024 / 1024} Mo : exportez-la plus courte ou moins lourde`);
+  const brute = new Uint8Array(await video.arrayBuffer());
+  const format = leFormatDUneVideo(brute);
+  if (!format) echec('mal_forme', 'un fichier .mov ne se lit que sur Safari : exportez-la en MP4 (sur iPhone, « Plus compatible » dans Réglages › Appareil photo › Formats)');
+  const d = await lesDependances(id, true);
+  const p = await d.projets.lire(d.compte, id);
+  if (!p.lu || !p.valeur) echec('panne', 'le projet ne se lit pas');
+  const magasin = magasinS3();
+  if (!magasin.lu) echec('panne', 'le magasin des fichiers n’est pas configuré');
+  const m = (magasin as Extract<typeof magasin, { lu: true }>).magasin;
+  const octets = sansLeLieu(brute);
+  const fichier = leFichierDeLaVideo(octets, format!);
+  const garde = await m.poser(laCleDeLaVideo(id, fichier), Buffer.from(octets), { type: format!.type, cache: 'public, max-age=31536000, immutable' }).then(() => true, () => false);
+  if (!garde) echec('panne', 'la vidéo n’a pas pu être gardée');
+  const gabarit = await garderLeGabaritCourant(m).catch(() => undefined);
+  const r = await changerLaPhotoFournie(d, id, nom, { source: `${adresseDeLaPlateforme()}/videos/${id}/${fichier}`, largeur: 0, hauteur: 0, alt, video: format!.type }, gabarit);
+  console.log(`[contenu] ${id.slice(0, 8)} vidéo à la place de ${nom} ${r.change ? `fournie, ${Math.round(octets.length / 1024)} Ko (version ${r.version}, aperçu ${r.apercu})` : `refusée : ${r.pourquoi}${r.detail ? ` (${r.detail})` : ''}`}`);
+  retour(id, r, 'video_a_la_place', 'gerer', cible);
 }
 
 /** La description de la photo que la personne a envoyée, changée après l'envoi (la photo part dès qu'elle est choisie). */
@@ -140,9 +178,10 @@ export async function fournirUneVideo(id: string, nom: string, f: FormData) {
   if (!(envoye instanceof File) || envoye.size === 0) echec('choisissez une vidéo');
   const video = envoye as File;
   if (video.size > TAILLE_MAX_D_UNE_VIDEO) echec(`la vidéo dépasse ${TAILLE_MAX_D_UNE_VIDEO / 1024 / 1024} Mo : exportez-la plus courte ou moins lourde`);
-  const octets = new Uint8Array(await video.arrayBuffer());
-  const format = leFormatDUneVideo(octets);
-  if (!format) echec(estUnMov(octets) ? 'un fichier .mov ne se lit que sur Safari : exportez-la en MP4 (sur iPhone, « Plus compatible » dans Réglages › Appareil photo › Formats)' : 'la vidéo doit être un MP4 ou un WebM');
+  const brute = new Uint8Array(await video.arrayBuffer());
+  const format = leFormatDUneVideo(brute);
+  const octets = sansLeLieu(brute);
+  if (!format) echec(estUnMov(brute) ? 'un fichier .mov ne se lit que sur Safari : exportez-la en MP4 (sur iPhone, « Plus compatible » dans Réglages › Appareil photo › Formats)' : 'la vidéo doit être un MP4 ou un WebM');
   const d = await lesDependances(id, true);
   const p = await d.projets.lire(d.compte, id);
   if (!p.lu || !p.valeur) retour(id, { change: false, pourquoi: 'panne' }, 'video', 'gerer');
@@ -199,7 +238,7 @@ async function garderLaPhotoEnvoyee(id: string, f: FormData, ecran: string, imag
   if (photo.size > TAILLE_MAX_D_UNE_PHOTO) echec('la photo dépasse 8 Mo');
   const brute = new Uint8Array(await photo.arrayBuffer());
   const format = leFormatDUnePhoto(brute);
-  if (!format) echec('la photo doit être un JPEG, un PNG ou un WebP');
+  if (!format) echec('ce fichier n’est ni une photo (JPEG, PNG ou WebP) ni une vidéo (MP4 ou WebM)');
   const d = await lesDependances(id, images);
   // Le projet est au compte avant que rien ne soit gardé.
   const p = await d.projets.lire(d.compte, id);

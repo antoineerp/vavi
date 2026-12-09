@@ -5,6 +5,32 @@
 
 /** Le poids d'une photo que vavi garde telle quelle. */
 export const TAILLE_MAX_D_UNE_PHOTO = 8 * 1024 * 1024;
+/** Le poids d'une vidéo que vavi garde (`la-video.ts`). */
+export const TAILLE_MAX_D_UNE_VIDEO = 60 * 1024 * 1024;
+
+const EXTENSION_D_IMAGE = /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif|avif)$/i;
+const EXTENSION_DE_VIDEO = /\.(mp4|m4v|webm|mov|qt|avi|mkv|3gp)$/i;
+
+export type NatureDUnFichierChoisi =
+  | { readonly nature: 'photo' | 'video'; readonly heic?: boolean }
+  | { readonly nature: 'refus'; readonly pourquoi: 'mov' | 'video_trop_lourde' | 'video_ici' | 'ni_photo_ni_video' };
+
+/**
+ * Ce qu'est le fichier choisi dans « Gérer le contenu », d'après son type et son nom, avant tout envoi (Antoine, 09/12 : une
+ * vidéo choisie à la place d'une photo recevait « une photo HEIC d'iPhone, par exemple », trompeur). `videoPermise` : le
+ * champ accepte une vidéo à la place d'une photo (une photo de page, pas le logo). Le serveur relit les octets. PUR.
+ */
+export function laNatureDuFichierChoisi(f: { readonly type: string; readonly nom: string; readonly taille: number }, videoPermise: boolean): NatureDUnFichierChoisi {
+  const type = f.type.toLowerCase();
+  if (type.startsWith('video/') || (!type.startsWith('image/') && EXTENSION_DE_VIDEO.test(f.nom))) {
+    if (!videoPermise) return { nature: 'refus', pourquoi: 'video_ici' };
+    if (type === 'video/quicktime' || /\.(mov|qt)$/i.test(f.nom)) return { nature: 'refus', pourquoi: 'mov' };
+    if (f.taille > TAILLE_MAX_D_UNE_VIDEO) return { nature: 'refus', pourquoi: 'video_trop_lourde' };
+    return { nature: 'video' };
+  }
+  if (type.startsWith('image/') || EXTENSION_D_IMAGE.test(f.nom)) return { nature: 'photo', ...(/hei[cf]/.test(type) || /\.hei[cf]$/i.test(f.nom) ? { heic: true } : {}) };
+  return { nature: 'refus', pourquoi: 'ni_photo_ni_video' };
+}
 
 /** Le plus grand côté d'une photo que le navigateur prépare avant l'envoi : assez pour un écran large, net. */
 export const COTE_D_UNE_PHOTO_PREPAREE = 2560;

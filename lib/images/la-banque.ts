@@ -39,7 +39,11 @@ export interface ImagePosee {
   readonly banque: string;
   readonly lienBanque: string;
   /** La photo que la personne a fournie (« Gérer le contenu », `la-photo-fournie.ts`) : montrée à la place, celle-ci gardée. */
-  readonly fournie?: { readonly source: string; readonly largeur: number; readonly hauteur: number; readonly alt: string };
+  readonly fournie?: {
+    readonly source: string; readonly largeur: number; readonly hauteur: number; readonly alt: string;
+    /** Une vidéo mise à la place de la photo (Antoine, 09/12) : `<Photo>` du gabarit la lit sans le son, en boucle. */
+    readonly video?: 'video/mp4' | 'video/webm';
+  };
 }
 
 export const CHEMIN_DES_IMAGES = 'src/images.json';

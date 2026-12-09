@@ -12,6 +12,7 @@
  */
 import { lireLeManifeste, MOUVEMENTS } from '@/lib/backend/app/manifeste';
 import { empreinteDuFichier } from '@/lib/projets/les-empreintes';
+import { CHEMIN_DU_GABARIT, laVersionFixee, leFichierDuGabarit } from '@/lib/projets/le-gabarit-du-projet';
 import { CHEMIN_DES_IMAGES, lireLesImages, poser, type ImageTrouvee } from '@/lib/images/la-banque';
 import { avecLaDescriptionFournie, avecLaPhotoFournie } from '@/lib/images/la-photo-fournie';
 import { CHEMIN_DES_VIDEOS, avecLeFichierDeLaVideo } from '@/lib/images/la-video';
@@ -154,7 +155,7 @@ export function leReferencementStocke(texte: string | undefined): Referencement 
   } catch { return { pages: {} }; }
 }
 
-async function ecrire(d: DependancesDeLaReecriture, id: string, chemin: string, calculer: (avant: string | undefined) => { ok: true; texte: string } | { ok: false; detail: string }, pourquoi: string): Promise<Changement> {
+async function ecrire(d: DependancesDeLaReecriture, id: string, chemin: string, calculer: (avant: string | undefined) => { ok: true; texte: string } | { ok: false; detail: string }, pourquoi: string, gabarit?: string): Promise<Changement> {
   const p = await d.projets.lire(d.compte, id);
   if (!p.lu || !p.valeur) return { change: false, pourquoi: 'panne' };
   const f = await d.projets.fichiers(d.compte, id);
@@ -162,8 +163,15 @@ async function ecrire(d: DependancesDeLaReecriture, id: string, chemin: string, 
   const avant = f.valeur.get(chemin);
   const r = calculer(avant);
   if (!r.ok) return { change: false, pourquoi: 'mal_forme', detail: r.detail };
-  if (r.texte === avant) return { change: true, version: p.valeur.version, apercu: 'rien_change' };
-  const a = await d.projets.appliquer(d.compte, id, { chantier: null, attendus: { [chemin]: avant === undefined ? null : empreinteDuFichier(avant) }, ecrits: new Map([[chemin, r.texte]]), supprimes: [], pourquoi });
+  // `gabarit` : le projet monte au gabarit du jour dans la même version, quand ce qui est écrit demande une brique plus
+  // récente que celle fixée sur lui (une vidéo à la place d'une photo) ; un fichier de la plateforme, jamais de Claude.
+  // Un projet sans version fixée suit déjà le gabarit du jour.
+  const fixee = laVersionFixee(f.valeur);
+  const monte = gabarit && fixee !== null && fixee !== gabarit ? f.valeur.get(CHEMIN_DU_GABARIT) : undefined;
+  if (r.texte === avant && monte === undefined) return { change: true, version: p.valeur.version, apercu: 'rien_change' };
+  const ecrits = new Map([[chemin, r.texte], ...(monte !== undefined ? [[CHEMIN_DU_GABARIT, leFichierDuGabarit(gabarit!)] as [string, string]] : [])]);
+  const attendus: Record<string, string | null> = { [chemin]: avant === undefined ? null : empreinteDuFichier(avant), ...(monte !== undefined ? { [CHEMIN_DU_GABARIT]: empreinteDuFichier(monte) } : {}) };
+  const a = await d.projets.appliquer(d.compte, id, { chantier: null, attendus, ecrits, supprimes: [], pourquoi: monte !== undefined ? `${pourquoi} (gabarit de la plateforme : version ${gabarit!.slice(0, 12)})` : pourquoi });
   if (!a.lu) return { change: false, pourquoi: 'panne' };
   if (!a.valeur.applique) return { change: false, pourquoi: 'conflit' in a.valeur ? 'conflit' : 'chantier_ouvert' };
   const b = await d.construire(id).catch(() => ({ vert: false as const, detail: 'panne' }));
@@ -242,8 +250,9 @@ export const changerUneImage = (d: DependancesDeLaReecriture, id: string, nom: s
   ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecUneImage(avant, nom, trouvee, alt), `photo ${nom} changée dans la console`);
 
 /** La photo `nom` montre celle que la personne a fournie (déjà gardée au magasin), ou revient à celle de la banque (`null`). */
-export const changerLaPhotoFournie = (d: DependancesDeLaReecriture, id: string, nom: string, fournie: Parameters<typeof avecLaPhotoFournie>[2]): Promise<Changement> =>
-  ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecLaPhotoFournie(avant, nom, fournie), fournie ? `photo ${nom} fournie dans la console` : `photo ${nom} rendue à la banque dans la console`);
+/** Une vidéo à la place (`fournie.video`) : `gabarit`, la version du jour, monte le projet à un `<Photo>` qui sait la lire. */
+export const changerLaPhotoFournie = (d: DependancesDeLaReecriture, id: string, nom: string, fournie: Parameters<typeof avecLaPhotoFournie>[2], gabarit?: string): Promise<Changement> =>
+  ecrire(d, id, CHEMIN_DES_IMAGES, (avant) => avecLaPhotoFournie(avant, nom, fournie), fournie ? `${fournie.video ? 'vidéo mise à la place de la photo' : 'photo'} ${nom} fournie dans la console` : `photo ${nom} rendue à la banque dans la console`, fournie?.video ? gabarit : undefined);
 
 /** La description de la photo fournie `nom`, réécrite par la personne après l'envoi. */
 export const changerLaDescriptionFournie = (d: DependancesDeLaReecriture, id: string, nom: string, alt: string): Promise<Changement> =>
