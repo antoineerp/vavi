@@ -31,11 +31,23 @@ export const enDevise = (langue: string, devise: string) => (centimes: number | 
   try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise }).format(centimes / 100); } catch { return `${(centimes / 100).toFixed(2)} ${devise}`; }
 };
 
+/**
+ * L'adresse que porte la facture : celle de facturation quand l'acheteur en a donné une autre (`facturation`, 09/12), sinon
+ * celle de livraison ; la société, le SIREN et la TVA restent ceux de la commande.
+ */
+export function lAdresseFacturee(adresse: Readonly<Record<string, unknown>> | null | undefined): Readonly<Record<string, unknown>> {
+  const a = adresse ?? {};
+  const f = a.facturation;
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return a;
+  const reste = Object.fromEntries(Object.entries(a).filter(([k]) => !['line1', 'line2', 'postal_code', 'city', 'country', 'facturation'].includes(k)));
+  return { ...reste, ...(f as Record<string, unknown>) };
+}
+
 /** `electronique` : l'adresse relative du XML Factur-X de cette facture, offerte en lien ; absente : aucun lien. */
 export function laFacture(b: Boutique, c: CommandeFacturee, electronique?: string): string {
   const M = lesMots(b.langue);
   const prix = enDevise(b.langue, c.vente_devise ?? b.devise);
-  const a = c.vente_adresse ?? {};
+  const a = lAdresseFacturee(c.vente_adresse);
   const texte = (xs: unknown[]): string[] => xs.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
   const acheteur = texte([a.societe, c.vente_nom, typeof a.siren === 'string' ? `SIREN ${a.siren}` : null, typeof a.tva === 'string' ? `TVA ${a.tva}` : null, a.line1, a.line2, [a.postal_code, a.city].filter((x) => typeof x === 'string').join(' '), a.country, c.vente_courriel]);
   const v = c.vente_tva ?? null;

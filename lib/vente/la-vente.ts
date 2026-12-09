@@ -199,7 +199,7 @@ export async function ouvrirLaVente(d: DependancesDeLaVente, id: string, corps: 
       : 'These dates have just been booked on another platform: choose others. Nothing was charged.'));
   }
   const r = await d.rpc('app_ouvrir_une_commande', { p_schema: o.schema, p_compte: compte ?? o.proprietaire, p_lignes: a.lignes, p_montant: a.montant,
-    p_livraison: a.frais, p_devise: o.boutique.devise, p_courriel: acheteur.courriel, p_nom: acheteur.nom, p_adresse: acheteur.adresse, p_tva: a.tva,
+    p_livraison: a.frais, p_devise: o.boutique.devise, p_courriel: acheteur.courriel, p_nom: acheteur.nom, p_adresse: acheteur.facturation ? { ...(acheteur.adresse ?? {}), facturation: acheteur.facturation } : acheteur.adresse, p_tva: a.tva,
     p_mode: o.boutique.livraison.pays.length > 0 || acheteur.retrait ? (acheteur.retrait ? 'retrait' : 'expedition') : null,
     p_code: p.remise && 'centimes' in p.remise ? p.remise.code : null });
   const vendue = r.error && /« [^»]+ » ne se paie plus[^\n]*/.exec(r.error.message);

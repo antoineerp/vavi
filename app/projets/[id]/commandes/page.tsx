@@ -23,7 +23,7 @@ const MOTS = {
   fr: {
     titre: 'Commandes', explication: 'Les commandes de la boutique, les plus récentes d’abord. Quand vous marquez une commande expédiée, livrée ou annulée, l’acheteur est prévenu par courriel ; une note (le numéro de suivi, par exemple) part avec.',
     toutes: 'Toutes', aucune: 'Aucune commande pour l’instant.', aucuneIci: 'Aucune commande dans cet état.', note: 'Note pour l’acheteur (facultatif : numéro de suivi…)',
-    total: 'Total', livraison: 'dont livraison', facture: 'Facture', retrait: 'Retrait sur place', expedition: 'Livraison', sansNom: 'Acheteur sans nom',
+    total: 'Total', livraison: 'dont livraison', facture: 'Facture', retrait: 'Retrait sur place', expedition: 'Livraison', facturation: 'Facturation', sansNom: 'Acheteur sans nom',
     fait: 'C’est fait.', averti: 'C’est fait ; l’acheteur est prévenu par courriel.', refuse: 'Ce geste n’a pas pu se faire :', plus: (n: number) => `Les ${n} plus récentes sont affichées.`,
     paiements: 'Les virements vers votre banque se voient dans votre tableau de bord Stripe. Un remboursement fait directement dans Stripe n’apparaît pas ici : faites-les depuis cet écran.',
     rembourser: 'Rembourser', montant: (r: string) => `Montant (vide : tout le reste, ${r})`, motif: 'Un mot pour l’acheteur (facultatif)',
@@ -34,7 +34,7 @@ const MOTS = {
   en: {
     titre: 'Orders', explication: 'The shop’s orders, most recent first. When you mark an order shipped, delivered or cancelled, the buyer is told by email; a note (the tracking number, say) goes with it.',
     toutes: 'All', aucune: 'No order yet.', aucuneIci: 'No order in this state.', note: 'Note for the buyer (optional: tracking number…)',
-    total: 'Total', livraison: 'incl. delivery', facture: 'Invoice', retrait: 'Pickup', expedition: 'Delivery', sansNom: 'Unnamed buyer',
+    total: 'Total', livraison: 'incl. delivery', facture: 'Invoice', retrait: 'Pickup', expedition: 'Delivery', facturation: 'Billing', sansNom: 'Unnamed buyer',
     fait: 'Done.', averti: 'Done; the buyer is told by email.', refuse: 'This could not be done:', plus: (n: number) => `The ${n} most recent are shown.`,
     paiements: 'Payouts to your bank are in your Stripe dashboard. A refund made directly in Stripe does not show here: make them from this screen.',
     rembourser: 'Refund', montant: (r: string) => `Amount (empty: the whole rest, ${r})`, motif: 'A word for the buyer (optional)',
@@ -99,14 +99,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {vues.map((x) => {
                 const lignes = Array.isArray(x.vente_lignes) ? (x.vente_lignes as { libelle?: string; quantite?: number }[]) : [];
                 const facture = (x.vente_facture ?? null) as { numero?: string } | null;
-                const adresse = x.vente_adresse && typeof x.vente_adresse === 'object' ? Object.values(x.vente_adresse as Record<string, string>).filter(Boolean).join(', ') : '';
+                const enLigne = (o: unknown): string => (o && typeof o === 'object' && !Array.isArray(o)
+                  ? ['line1', 'line2', 'postal_code', 'city', 'country'].map((k) => (o as Record<string, unknown>)[k]).filter((v): v is string => typeof v === 'string' && v !== '').join(', ') : '');
+                const adresse = enLigne(x.vente_adresse);
+                const facturation = enLigne((x.vente_adresse as { facturation?: unknown } | null)?.facturation);
                 const gestes = (cycle.transitions ?? []).filter((g) => g.nom !== TRANSITION_DU_PAIEMENT && g.de.includes(String(x.etat)));
                 const { deja, reste } = ceQuiResteARembourser(x);
                 const remboursable = (!c.espace || (c.droits as readonly string[]).includes('paiements')) && ETATS_REMBOURSABLES.includes(String(x.etat)) && typeof x.vente_session === 'string' && reste > 0;
                 return (
                   <li key={String(x.id)} style={{ display: 'block' }}>
                     <div className="ligne" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                      <span><strong>{typeof x.vente_nom === 'string' && x.vente_nom ? x.vente_nom : m.sansNom}</strong>{typeof x.vente_courriel === 'string' ? <span className="attenue"> · {x.vente_courriel}</span> : null}
+                      <span><strong>{typeof x.vente_nom === 'string' && x.vente_nom ? x.vente_nom : m.sansNom}</strong>{typeof x.vente_courriel === 'string' ? <span className="attenue"> · {x.vente_courriel}</span> : null}{typeof (x.vente_adresse as { telephone?: unknown } | null)?.telephone === 'string' ? <span className="attenue"> · {String((x.vente_adresse as { telephone: string }).telephone)}</span> : null}
                         <span className="attenue"> · {typeof x.created_at === 'string' ? date(x.created_at) : ''}{facture?.numero ? ` · ${m.facture} ${facture.numero}` : ''}</span></span>
                       <span className={`etat${x.etat === 'payee' ? ' ambre' : x.etat === 'livree' || x.etat === 'expediee' ? ' vert' : x.etat === 'annulee' ? ' rouge' : ''}`}>{libelle(x.etat)}</span>
                     </div>
@@ -115,6 +118,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       {m.total} : <strong>{leMontant(x.vente_montant_centimes, x.vente_devise, c.langue)}</strong>
                       {typeof x.vente_livraison_centimes === 'number' && x.vente_livraison_centimes > 0 ? ` (${m.livraison} ${leMontant(x.vente_livraison_centimes, x.vente_devise, c.langue)})` : ''}
                       {x.vente_mode === 'retrait' ? ` · ${m.retrait}` : adresse ? ` · ${m.expedition} : ${adresse}` : ''}
+                      {facturation ? ` · ${m.facturation} : ${facturation}` : ''}
                       {deja > 0 ? <> · <span className="etat rouge">{m.rembourse} {leMontant(deja, x.vente_devise, c.langue)}</span></> : null}
                     </p>
                     {lesAvisDeposes(x.vente_avis).map((a) => (

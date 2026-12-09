@@ -93,6 +93,19 @@ describe('ce que l’acheteur saisit', () => {
     expect(lireLesCoordonnees({ ...base, retrait: true }, B.livraison)).toMatchObject({ retrait: true, adresse: null });
     expect(lireLesCoordonnees({ nom: 'A', courriel: 'x' }, B.livraison)).toBe('acheteur.nom');
   });
+  it('INCIDENT 09/12 — le prénom et le nom sont exigés tous deux, et l’adresse de facturation se donne à part', () => {
+    const ici = { courriel: 'ada@exemple.fr', adresse: { line1: '1 rue', postal_code: '75001', city: 'Paris', country: 'FR' } };
+    expect(lireLesCoordonnees({ ...ici, prenom: 'Ada', nom: 'Lovelace' }, B.livraison)).toMatchObject({ nom: 'Ada Lovelace', facturation: null });
+    expect(lireLesCoordonnees({ ...ici, prenom: '', nom: 'Lovelace' }, B.livraison)).toBe('acheteur.prenom');
+    expect(lireLesCoordonnees({ ...ici, prenom: 'Ada', nom: ' ' }, B.livraison)).toBe('acheteur.nom');
+    const f = { line1: '5 Bahnhofstrasse', postal_code: '8001', city: 'Zürich', country: 'ch' };
+    expect(lireLesCoordonnees({ ...ici, prenom: 'Ada', nom: 'Lovelace', facturation: f }, B.livraison))
+      .toMatchObject({ adresse: { city: 'Paris' }, facturation: { city: 'Zürich', country: 'CH' } });
+    expect(lireLesCoordonnees({ ...ici, prenom: 'Ada', nom: 'Lovelace', facturation: { ...f, city: '' } }, B.livraison)).toBe('acheteur.facturation.city');
+    expect(lireLesCoordonnees({ ...ici, prenom: 'Ada', nom: 'Lovelace', facturation: { ...f, country: 'Suisse' } }, B.livraison)).toBe('acheteur.facturation.country');
+    expect(lireLesCoordonnees({ courriel: 'ada@exemple.fr', prenom: 'Ada', nom: 'Lovelace', retrait: true, facturation: f }, B.livraison))
+      .toMatchObject({ retrait: true, facturation: { city: 'Zürich' } });
+  });
   it('le retour du paiement reste une page de ce projet servie par vavi : une autre adresse ramène à l’accueil du site', () => {
     expect(leRetour(`https://vavi.test/s/${P}/panier`, 'https://vavi.test', P, true)).toBe(`https://vavi.test/s/${P}/panier?payment=success`);
     expect(leRetour('https://pirate.test/s/x', 'https://vavi.test', P, false)).toBe(`https://vavi.test/s/${P}/`);

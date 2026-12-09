@@ -58,6 +58,14 @@ describe('la page de paiement intégrée au site', () => {
     expect(entetes['stripe-account']).toBe('acct_proprio1');
     expect(entetes['stripe-version']).toBe(VERSION_STRIPE_INTEGREE);
   });
+  it('INCIDENT 09/12 — Link ne passe plus devant : la page intégrée ne le montre jamais, la carte et Klarna se voient d’emblée', async () => {
+    const m = unMonde('pk_test_abc');
+    await ouvrir(m.d, true);
+    expect(m.envois[0]!.corps.get('wallet_options[link][display]')).toBe('never');
+    const h = unMonde(null);
+    await ouvrir(h.d, true);
+    expect(h.envois[0]!.corps.has('wallet_options[link][display]')).toBe(false);
+  });
   it('sans clé publique, ou non demandée : la page hébergée par Stripe, comme avant', async () => {
     for (const [cle, demandee] of [[null, true], ['pk_test_abc', false], ['pk_test_abc', undefined]] as const) {
       const m = unMonde(cle);

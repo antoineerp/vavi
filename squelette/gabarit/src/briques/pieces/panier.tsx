@@ -46,6 +46,9 @@ export default function Panier() {
   const [code, setCode] = useState('');
   const [retire, setRetire] = useState(false);
   const [integre, setIntegre] = useState<Exclude<PaiementOuvert, { url: string }> | null>(null);
+  // Une autre adresse de facturation que celle de livraison (ou, sans livraison, une adresse de facturation) : décochée, la même.
+  const [autreFacturation, setAutreFacturation] = useState(false);
+  const [paysFacture, setPaysFacture] = useState<string>(APP.vente?.livraison.pays[0] ?? 'FR');
 
   useEffect(() => { if (paye) panier.vider(); }, [paye]);
   // Le lien du courriel de rappel : les articles du panier reviennent, puis le lien s'efface de l'adresse.
@@ -100,8 +103,9 @@ export default function Panier() {
     const lu = (k: string): string => String(f.get(k) ?? '').trim();
     const expedie = chiffre.donnee.livraison.adresse && !retrait;
     const acheteur: Acheteur = {
-      nom: lu('nom'), courriel: lu('courriel'), ...(lu('telephone') ? { telephone: lu('telephone') } : {}), ...(lu('societe') ? { societe: lu('societe') } : {}), ...(lu('siren') ? { siren: lu('siren') } : {}), ...(lu('tva') ? { tva: lu('tva') } : {}), ...(retrait ? { retrait: true } : {}), ...(rappel ? { rappel: true } : {}),
+      prenom: lu('prenom'), nom: lu('nom'), courriel: lu('courriel'), ...(lu('telephone') ? { telephone: lu('telephone') } : {}), ...(lu('societe') ? { societe: lu('societe') } : {}), ...(lu('siren') ? { siren: lu('siren') } : {}), ...(lu('tva') ? { tva: lu('tva') } : {}), ...(retrait ? { retrait: true } : {}), ...(rappel ? { rappel: true } : {}),
       ...(expedie ? { adresse: { line1: lu('line1'), ...(lu('line2') ? { line2: lu('line2') } : {}), postal_code: lu('postal_code'), city: lu('city'), country: pays } } : {}),
+      ...(autreFacturation ? { facturation: { line1: lu('f_line1'), ...(lu('f_line2') ? { line2: lu('f_line2') } : {}), postal_code: lu('f_postal_code'), city: lu('f_city'), country: paysFacture } } : {}),
     };
     setEnvoi({ enCours: true, refus: null });
     const r = await payer(lignes, acheteur, `${window.location.origin}${window.location.pathname}`, code);
@@ -112,6 +116,7 @@ export default function Panier() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const etape = integre ? 2 : 0;
+  const expedieIci = (p: PanierChiffre): boolean => Boolean(p.livraison.adresse) && !retrait;
 
   const photoDe = (table: string, id: string, option?: string): NomDImage | null => {
     const nom = lignes.find((x) => x.table === table && x.id === id && x.option === option)?.photo;
@@ -180,7 +185,10 @@ export default function Panier() {
           )}
           <form id="vavi-commande" onSubmit={(e) => void envoyer(e)} className="space-y-5 rounded-lg border border-bordure bg-surface p-5 sm:p-8">
             <h2 className="titre-bloc">{L.vosCoordonnees}</h2>
-            {champ(L.nomComplet, <Input name="nom" required minLength={2} maxLength={120} autoComplete="name" />)}
+            <div className="grid gap-5 sm:grid-cols-2">
+              {champ(L.prenom, <Input name="prenom" required maxLength={60} autoComplete="given-name" />)}
+              {champ(L.nom, <Input name="nom" required maxLength={60} autoComplete="family-name" />)}
+            </div>
             <div className="grid gap-5 sm:grid-cols-2">
               {champ(L.courriel, <Input name="courriel" type="email" required defaultValue={compte?.email ?? ''} autoComplete="email" />)}
               {champ(`${L.telephone} (${L.facultatif})`, <Input name="telephone" type="tel" maxLength={30} autoComplete="tel" />)}
@@ -220,6 +228,36 @@ export default function Panier() {
                   </>
                 )}
               </fieldset></div>
+            ) : null}
+            {chiffre?.forme === 'donnee' ? (
+              <fieldset className="space-y-5 border-t border-bordure pt-5">
+                {expedieIci(chiffre.donnee) ? <legend className="sr-only">{L.adresseDeFacturation}</legend> : null}
+                <label className="flex items-center gap-2 text-sm">
+                  {expedieIci(chiffre.donnee) ? (
+                    <><input type="checkbox" checked={!autreFacturation} onChange={(e) => setAutreFacturation(!e.target.checked)} className="size-4 accent-primary" />
+                      <span><strong className="font-medium">{L.adresseDeFacturation}</strong> : {L.facturationIdentique}</span></>
+                  ) : (
+                    <><input type="checkbox" checked={autreFacturation} onChange={(e) => setAutreFacturation(e.target.checked)} className="size-4 accent-primary" />
+                      <span>{L.ajouterFacturation} ({L.facultatif})</span></>
+                  )}
+                </label>
+                {autreFacturation ? (
+                  <>
+                    <p className="titre-bloc">{L.adresseDeFacturation}</p>
+                    {champ(L.adresse, <Input name="f_line1" required maxLength={200} autoComplete="billing address-line1" />)}
+                    {champ(`${L.adresseLigne2} (${L.facultatif})`, <Input name="f_line2" maxLength={200} autoComplete="billing address-line2" />)}
+                    <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
+                      {champ(L.codePostal, <Input name="f_postal_code" required maxLength={20} autoComplete="billing postal-code" />)}
+                      {champ(L.ville, <Input name="f_city" required maxLength={120} autoComplete="billing address-level2" />)}
+                    </div>
+                    {champ(L.pays, (
+                      <select value={paysFacture} onChange={(e) => setPaysFacture(e.target.value)} autoComplete="billing country" className="h-11 w-full rounded-md border border-input bg-surface px-3">
+                        {lesPays(langue).map(([code, nom]) => <option key={code} value={code}>{nom}</option>)}
+                      </select>
+                    ))}
+                  </>
+                ) : null}
+              </fieldset>
             ) : null}
             <label className="flex items-start gap-3 border-t border-bordure pt-5 text-sm">
               <input type="checkbox" required checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
@@ -276,6 +314,17 @@ function PaiementIntegre({ p, enEchec }: { readonly p: Exclude<PaiementOuvert, {
     return () => { actif = false; retirer?.(); };
   }, [p]);
   return <div ref={ici} className="min-h-[32rem] overflow-hidden rounded-lg border border-bordure bg-surface" />;
+}
+
+/** Les pays d'une adresse de facturation (ISO 3166-1), nommés dans la langue de l'app et rangés par nom. */
+const CODES_DES_PAYS = ('AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI '
+  + 'CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT '
+  + 'GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC '
+  + 'MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW '
+  + 'PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY '
+  + 'UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW').split(' ');
+function lesPays(langue: string): ReadonlyArray<readonly [string, string]> {
+  return CODES_DES_PAYS.map((c) => [c, nomDuPays(c, langue)] as const).sort((a, b) => a[1].localeCompare(b[1], langue));
 }
 
 /** Le nom d'un pays dans la langue de l'app ; son code quand le navigateur ne le connaît pas. */

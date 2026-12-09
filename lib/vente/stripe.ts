@@ -6,7 +6,7 @@
  *     du panier de la boutique (`ui_mode: embedded_page`, montée par Stripe.js dans le site ; Antoine, 07/12) quand la
  *     clé publique de vavi est posée, sinon la page hébergée par Stripe (la redirection d'avant). Les moyens de paiement
  *     ne sont jamais nommés ici : Stripe montre ceux que le marchand a activés dans SON tableau de bord (carte, Klarna,
- *     Apple Pay…), selon le montant, la devise et le pays de l'acheteur ;
+ *     Apple Pay…), selon le montant, la devise et le pays de l'acheteur ; Link seul est retiré de la page intégrée (09/12) ;
  *   · `verifierLaSignature` — le webhook n'est cru que signé : HMAC-SHA256 sur les OCTETS REÇUS, horodatage borné
  *     (le rejeu), toutes les signatures `v1` essayées (la rotation du secret), comparaison à temps constant.
  * Le SDK Stripe exigerait une instance par clé ; un HMAC suffit, et se lit en vingt lignes.
@@ -73,6 +73,11 @@ export async function ouvrirUneSessionStripe(appel: AppelStripe, cle: string, co
   const corps = s.integree ? new URLSearchParams({ mode: 'payment', ui_mode: 'embedded_page', return_url: s.retourOk })
     : new URLSearchParams({ mode: 'payment', success_url: s.retourOk, cancel_url: s.retourAnnule });
   if (s.courriel) corps.set('customer_email', s.courriel);
+  // Link jamais montré dans la page intégrée (Antoine, 09/12) : l'adresse de l'acheteur, déjà saisie au panier, ouvrait Link en
+  // premier, qui demandait un code ; l'acheteur devait cliquer « Payer sans Link » pour voir la carte et Klarna. Ce paramètre
+  // existe depuis l'API 2025-04-30.basil : la page intégrée l'appelle à sa version (`VERSION_STRIPE_INTEGREE`), la page
+  // hébergée à la version du compte de vavi, qui peut le précéder : elle ne l'envoie pas.
+  if (s.integree) corps.set('wallet_options[link][display]', 'never');
   s.articles.forEach((a, i) => {
     corps.set(`line_items[${i}][price_data][currency]`, s.devise.toLowerCase());
     corps.set(`line_items[${i}][price_data][unit_amount]`, String(a.centimes));
