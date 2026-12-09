@@ -152,7 +152,7 @@ export const Table = z.object({
     categorie: Identifiant.optional().describe('le champ (texte ou choix) de la catégorie de l’article, qu’un code de remise peut viser (`vente.remise.cible`)'),
     options: Identifiant.optional().describe('le champ texte qui liste, séparées par des virgules, les variantes que l’acheteur choisit avant de mettre l’article au panier'),
     payee: Identifiant.optional().describe('une ligne qui ne se vend qu’une fois : la transition de son cycle, sans rôle (`par: []`), que la base fait quand sa commande est payée ; elle ne s’achète que depuis les états d’où part cette transition, puis plus jamais'),
-  }).optional().describe('chaque ligne de cette table est un article à vendre, qui s’achète sans compte ; une ligne qu’un `visiteur` envoie se vend aussi quand la base en pose le prix (un champ calculé)'),
+  }).optional().describe('chaque ligne de cette table est un article à vendre, qui s’achète sans compte ; une ligne qu’un `visiteur` envoie se vend aussi quand la base en pose le prix (un champ calculé). Des VARIANTES qui ont chacune leur prix, leur stock ou leur photo (une couleur, une taille, une contenance) : une table `rattachee` à la table de l’article (`parent`), elle aussi `vente` (son `libelle` nomme la variante, « Rouge » ; son prix vide : celui de l’article ; son stock est le sien ; un champ `image` pour sa photo) ; un article qui a des variantes ne s’achète que par l’une d’elles'),
   periode: z.object({
     debut: Identifiant.describe('le champ date où la ligne commence'),
     fin: Identifiant.describe('le champ date où elle finit'),

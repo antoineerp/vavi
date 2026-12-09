@@ -19,7 +19,7 @@ import { lireLeManifeste } from '@/lib/backend/app/manifeste';
 import type { AppelDeLaBase } from '@/lib/relais/poser-la-base';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { laBoutique, lesMots, type Boutique } from './la-boutique';
-import { chiffrer, laDestination, lePanierMontre, lesArticlesAPayer, lireLeCode, lireLesCoordonnees, lireLesLignes, type ArticleLu, type Refus, type RemiseLue } from './le-chiffrage';
+import { chiffrer, laDestination, lePanierMontre, lesArticlesAPayer, lireLeCode, lireLesCoordonnees, lireLesLignes, type ArticleLu, type LigneAchetee, type Refus, type RemiseLue, type VariantesLues } from './le-chiffrage';
 import { lePaiementDeLEvenement, ouvrirUneSessionStripe, verifierLaSignature, type AppelStripe } from './stripe';
 import { laFacture, type CommandeFacturee } from './la-facture';
 import { leXmlFacturX, type FactureElectronique } from './le-factur-x';
@@ -76,12 +76,22 @@ type Panier = Extract<ReturnType<typeof chiffrer>, { forme: 'chiffre' }>['panier
 async function chiffrerEnBase(d: DependancesDeLaVente, o: Ouverte, corps: Record<string, unknown>): Promise<Panier | Refus> {
   const lignes = lireLesLignes(corps.lignes);
   if (typeof lignes === 'string') return refus(400, lignes);
+  const variantes = await lesVariantesEnBase(d, o, lignes);
+  if ('forme' in variantes) return variantes;
+  // Les articles à lire : ceux du panier, et l'article de chaque variante (son nom, son prix quand elle n'a pas le sien).
+  const aLire = new Map<string, Set<string>>();
+  const lire = (table: string, id: string) => aLire.set(table, (aLire.get(table) ?? new Set()).add(id));
+  for (const l of lignes) {
+    lire(l.table, l.id);
+    const a = o.boutique.articles.get(l.table), mere = variantes.meres.get(l.table)?.get(l.id);
+    if (a?.mere && mere) lire(a.mere, mere);
+  }
   const lues = new Map<string, readonly ArticleLu[]>();
-  for (const table of new Set(lignes.map((l) => l.table))) {
+  for (const [table, ids] of aLire) {
     const a = o.boutique.articles.get(table);
     if (!a) continue;
     const r = await d.rpc('app_articles_a_vendre', { p_schema: o.schema, p_table: table, p_prix: a.prix, p_libelle: a.libelle, p_stock: a.stock ?? null,
-      p_tva: a.tva ?? null, p_poids: a.poids ?? null, p_options: a.options ?? null, p_categorie: a.categorie ?? null, p_ids: [...new Set(lignes.filter((l) => l.table === table).map((l) => l.id))] });
+      p_tva: a.tva ?? null, p_poids: a.poids ?? null, p_options: a.options ?? null, p_categorie: a.categorie ?? null, p_ids: [...ids] });
     if (r.error) { d.journal(`[vente] ${o.schema} — les articles de ${table} : ${r.error.message}`); return refus(503, 'try again in a moment'); }
     lues.set(table, (r.data ?? []) as ArticleLu[]);
   }
@@ -95,8 +105,31 @@ async function chiffrerEnBase(d: DependancesDeLaVente, o: Ouverte, corps: Record
     if (r.error) { d.journal(`[vente] ${o.schema} — le code de remise : ${r.error.message}`); return refus(503, 'try again in a moment'); }
     remise = ((r.data ?? []) as RemiseLue[])[0] ?? null;
   }
-  const c = chiffrer(o.boutique, lignes, lues, code, remise);
+  const c = chiffrer(o.boutique, lignes, lues, code, remise, variantes);
   return c.forme === 'chiffre' ? c.panier : c;
+}
+
+/**
+ * Ce que la base dit des variantes du panier : l'article de chaque variante achetée, et les articles achetés qui ont des
+ * variantes (ils ne s'achètent que par l'une d'elles). Une table de variantes : une table vendue rattachée à une autre.
+ */
+async function lesVariantesEnBase(d: DependancesDeLaVente, o: Ouverte, lignes: readonly LigneAchetee[]): Promise<VariantesLues | Refus> {
+  const meres = new Map<string, Map<string, string>>(), declinees = new Set<string>();
+  for (const a of o.boutique.articles.values()) {
+    if (!a.mere) continue;
+    const ids = lignes.filter((l) => l.table === a.table).map((l) => l.id), deLaMere = lignes.filter((l) => l.table === a.mere).map((l) => l.id);
+    if (ids.length === 0 && deLaMere.length === 0) continue;
+    const r = await d.rpc('app_les_variantes', { p_schema: o.schema, p_table: a.table, p_mere: `${a.mere}_id`, p_ids: [...new Set(ids)], p_meres: [...new Set(deLaMere)] });
+    if (r.error) { d.journal(`[vente] ${o.schema} — les variantes de ${a.table} : ${r.error.message}`); return refus(503, 'try again in a moment'); }
+    const lues = new Map<string, string>();
+    for (const v of (r.data ?? []) as { id?: unknown; mere?: unknown }[]) {
+      if (typeof v.id !== 'string' || typeof v.mere !== 'string') continue;
+      lues.set(v.id, v.mere);
+      if (deLaMere.includes(v.mere)) declinees.add(`${a.mere}:${v.mere}`);
+    }
+    meres.set(a.table, lues);
+  }
+  return { meres, declinees };
 }
 
 /** POST /api/pay/<projet>/panier — `{ lignes, destination, code }` : le panier au prix de la base. */

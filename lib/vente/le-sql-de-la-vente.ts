@@ -23,6 +23,7 @@ const colonne = (p: string) => `CASE WHEN ${p} IS NULL THEN 'NULL' ELSE format('
 /** Les fonctions, avec leur signature : chacune n'est exécutable que par la plateforme. */
 export const FONCTIONS_DE_LA_VENTE = [
   'app_articles_a_vendre(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT[])',
+  'app_les_variantes(TEXT, TEXT, TEXT, TEXT[], TEXT[])',
   'app_remise_du_code(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT)',
   'app_commandes_du_courriel(TEXT, TEXT)',
   'app_ouvrir_une_commande(TEXT, UUID, JSONB, INTEGER, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT)',
@@ -59,6 +60,19 @@ BEGIN
   END IF;
   RETURN QUERY EXECUTE format('SELECT t.id::text, t.%I::numeric, t.%I::text, (%s)::numeric, (%s)::numeric, (%s)::numeric, (%s)::text, (%s)::text FROM %I.%I t WHERE t.id::text = ANY($1)',
     p_prix, p_libelle, ${colonne('p_stock')}, ${colonne('p_tva')}, ${colonne('p_poids')}, ${colonne('p_options')}, ${colonne('p_categorie')}, p_schema, p_table) USING p_ids;
+END $$;
+
+-- Les variantes d'une table rattachée à l'article qu'elle décline (sa colonne <mère>_id) : celles du panier (p_ids) et
+-- celles des articles du panier (p_meres), chacune avec son article.
+CREATE OR REPLACE FUNCTION public.app_les_variantes(p_schema TEXT, p_table TEXT, p_mere TEXT, p_ids TEXT[], p_meres TEXT[])
+RETURNS TABLE (id TEXT, mere TEXT)
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  IF ${schemaRefuse()} OR ${champRefuse('p_table')} OR ${champRefuse('p_mere')} THEN
+    RAISE EXCEPTION 'vente : identifiant refusé' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY EXECUTE format('SELECT t.id::text, t.%I::text FROM %I.%I t WHERE t.id::text = ANY($1) OR t.%I::text = ANY($2)',
+    p_mere, p_schema, p_table, p_mere) USING coalesce(p_ids, '{}'::text[]), coalesce(p_meres, '{}'::text[]);
 END $$;
 
 -- Le code de remise saisi (sans tenir compte de la casse), encore actif et pas échu : ce qu'il retire, ses conditions (minimum,

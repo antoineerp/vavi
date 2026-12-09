@@ -26,7 +26,10 @@ export interface TableDeLApp {
     /** Les états où la ligne se modifie et se supprime encore ; ailleurs, la base la refuse : seuls ses gestes la font avancer. */
     readonly modifiable?: readonly string[] };
   /** Chaque ligne se vend ; `options` : le champ qui liste les variantes que l'acheteur choisit. */
-  readonly vente?: { readonly options?: string };
+  readonly vente?: { readonly options?: string; readonly libelle: string; readonly stock?: string };
+  /** Une table `rattachee` vit sous une ligne de `parent` (sa colonne `<parent>_id`) ; vendue sous une table vendue : ses variantes. */
+  readonly appartenance?: string;
+  readonly parent?: string;
   /** Les lignes d'exemple, champ par champ ; une date en jours depuis aujourd'hui, une référence par la valeur qui nomme sa ligne. */
   readonly exemples?: readonly Readonly<Record<string, unknown>>[];
 }

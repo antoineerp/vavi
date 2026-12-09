@@ -83,6 +83,28 @@ export default function Chrome({ children }: ChromeProps) {
     for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande']) expect(code.includes(t), t).toBe(true);
   }, 600_000);
 
+  // 09/12 (Antoine, OneBotBike : « je dois créer un article par couleur ? ») : un article à variantes (une table vendue
+  // rattachée à la sienne) se construit ; <AjouterAuPanier> lit ses variantes, leur photo, et rend la choisie à la page.
+  it('un article à variantes se met au panier par sa variante', async () => {
+    const m = unManifeste({ nature: 'boutique', nom: 'Essai variantes', fonctions: { panier: true },
+      roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
+      tables: [{ nom: 'velo', libelle: 'Vélos', appartenance: 'publique', lecture: ['visiteur', 'gerant'], ecriture: ['gerant'],
+        champs: [{ nom: 'nom', libelle: 'Nom', type: 'texte', obligatoire: true }, { nom: 'prix', libelle: 'Prix', type: 'montant', obligatoire: true }],
+        vente: { prix: 'prix', libelle: 'nom' } },
+      { nom: 'couleur', libelle: 'Couleur', appartenance: 'rattachee', parent: 'velo', lecture: ['visiteur', 'gerant'], ecriture: ['gerant'],
+        champs: [{ nom: 'nom', libelle: 'Couleur', type: 'texte', obligatoire: true }, { nom: 'prix', libelle: 'Prix', type: 'montant' },
+          { nom: 'stock', libelle: 'Stock', type: 'entier' }, { nom: 'photo', libelle: 'Photo', type: 'image' }],
+        vente: { prix: 'prix', libelle: 'nom', stock: 'stock' } }],
+      vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 0 } } });
+    const arbre = poserLeFige(m);
+    arbre.set('src/Chrome.tsx', CHROME);
+    arbre.set('src/pages/index.tsx', "import { useState } from 'react';\nimport { PUBLIC } from '@/lib/acces';\nimport { AjouterAuPanier } from '@/briques/AjouterAuPanier';\nexport const acces = PUBLIC;\nexport default function Accueil() {\n  const [v, choisir] = useState<string>('');\n  return <section><h1>Vélo</h1><p>{v}</p><AjouterAuPanier table=\"velo\" id=\"x\" surChoix={(l) => choisir(String(l?.nom ?? ''))} /></section>;\n}\n");
+    const c = await construireLApp(ceQueLAppTire(arbre, m));
+    if (!c.construite) throw new Error(JSON.stringify(c.ecarts));
+    const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
+    for (const t of ['data-variantes-de', 'épuisé']) expect(code.includes(t), t).toBe(true);
+  }, 600_000);
+
   // 26/11 : un agent (Antoine, « Quatre briques, Claude écrit l'agent ») : son code est typé contre les tables d'app.json,
   // assemblé pour node dans `dist/_agents/`, et tourne ; son erreur dit la ligne de `src/agents/<nom>.ts`.
   it('un agent se construit dans dist/_agents, tourne, et son erreur nomme sa ligne', async () => {
