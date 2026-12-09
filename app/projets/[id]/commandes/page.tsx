@@ -14,7 +14,8 @@ import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { laCommande, TABLE_DE_LA_COMMANDE, TRANSITION_DU_PAIEMENT } from '@/lib/backend/app/la-commande';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { donneesSurSupabase, type Ligne } from '@/lib/donnees/sur-supabase';
-import { faireUnGeste } from './gestes';
+import { faireUnGeste, rembourser } from './gestes';
+import { ceQuiResteARembourser, ETATS_REMBOURSABLES } from '@/lib/vente/le-remboursement';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,14 +25,18 @@ const MOTS = {
     toutes: 'Toutes', aucune: 'Aucune commande pour l’instant.', aucuneIci: 'Aucune commande dans cet état.', note: 'Note pour l’acheteur (facultatif : numéro de suivi…)',
     total: 'Total', livraison: 'dont livraison', facture: 'Facture', retrait: 'Retrait sur place', expedition: 'Livraison', sansNom: 'Acheteur sans nom',
     fait: 'C’est fait.', averti: 'C’est fait ; l’acheteur est prévenu par courriel.', refuse: 'Ce geste n’a pas pu se faire :', plus: (n: number) => `Les ${n} plus récentes sont affichées.`,
-    paiements: 'Les paiements eux-mêmes (remboursements, virements) se voient dans votre tableau de bord Stripe.',
+    paiements: 'Les virements vers votre banque se voient dans votre tableau de bord Stripe. Un remboursement fait directement dans Stripe n’apparaît pas ici : faites-les depuis cet écran.',
+    rembourser: 'Rembourser', montant: (r: string) => `Montant (vide : tout le reste, ${r})`, motif: 'Un mot pour l’acheteur (facultatif)',
+    restock: 'Remettre les articles en stock (remboursement du reste entier)', rembourse: 'Remboursé', rembourseOk: 'Le remboursement est fait.', rembourseAverti: 'Le remboursement est fait ; l’acheteur est prévenu par courriel.',
   },
   en: {
     titre: 'Orders', explication: 'The shop’s orders, most recent first. When you mark an order shipped, delivered or cancelled, the buyer is told by email; a note (the tracking number, say) goes with it.',
     toutes: 'All', aucune: 'No order yet.', aucuneIci: 'No order in this state.', note: 'Note for the buyer (optional: tracking number…)',
     total: 'Total', livraison: 'incl. delivery', facture: 'Invoice', retrait: 'Pickup', expedition: 'Delivery', sansNom: 'Unnamed buyer',
     fait: 'Done.', averti: 'Done; the buyer is told by email.', refuse: 'This could not be done:', plus: (n: number) => `The ${n} most recent are shown.`,
-    paiements: 'The payments themselves (refunds, payouts) are in your Stripe dashboard.',
+    paiements: 'Payouts to your bank are in your Stripe dashboard. A refund made directly in Stripe does not show here: make them from this screen.',
+    rembourser: 'Refund', montant: (r: string) => `Amount (empty: the whole rest, ${r})`, motif: 'A word for the buyer (optional)',
+    restock: 'Put the items back in stock (refund of the whole rest)', rembourse: 'Refunded', rembourseOk: 'The refund is done.', rembourseAverti: 'The refund is done; the buyer is told by email.',
   },
 } as const;
 
@@ -60,7 +65,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const etat = q.etat && cycle.etats.includes(q.etat) ? q.etat : null;
   const vues = etat ? toutes.filter((x) => x.etat === etat) : toutes;
   const libelle = (e: unknown) => (typeof e === 'string' ? cycle.libelles?.[e] ?? e : '');
-  const message = q.fait === 'averti' ? m.averti : q.fait === 'fait' ? m.fait
+  const message = q.fait === 'averti' ? m.averti : q.fait === 'fait' ? m.fait : q.fait === 'rembourse-averti' ? m.rembourseAverti : q.fait === 'rembourse' ? m.rembourseOk
     : q.erreur === 'geste' ? `${m.refuse} ${q.detail ?? ''}` : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
   return (
     <main className="console">
@@ -82,6 +87,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 const facture = (x.vente_facture ?? null) as { numero?: string } | null;
                 const adresse = x.vente_adresse && typeof x.vente_adresse === 'object' ? Object.values(x.vente_adresse as Record<string, string>).filter(Boolean).join(', ') : '';
                 const gestes = (cycle.transitions ?? []).filter((g) => g.nom !== TRANSITION_DU_PAIEMENT && g.de.includes(String(x.etat)));
+                const { deja, reste } = ceQuiResteARembourser(x);
+                const remboursable = (!c.espace || (c.droits as readonly string[]).includes('paiements')) && ETATS_REMBOURSABLES.includes(String(x.etat)) && typeof x.vente_session === 'string' && reste > 0;
                 return (
                   <li key={String(x.id)} style={{ display: 'block' }}>
                     <div className="ligne" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -94,7 +101,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       {m.total} : <strong>{leMontant(x.vente_montant_centimes, x.vente_devise, c.langue)}</strong>
                       {typeof x.vente_livraison_centimes === 'number' && x.vente_livraison_centimes > 0 ? ` (${m.livraison} ${leMontant(x.vente_livraison_centimes, x.vente_devise, c.langue)})` : ''}
                       {x.vente_mode === 'retrait' ? ` · ${m.retrait}` : adresse ? ` · ${m.expedition} : ${adresse}` : ''}
+                      {deja > 0 ? <> · <span className="etat rouge">{m.rembourse} {leMontant(deja, x.vente_devise, c.langue)}</span></> : null}
                     </p>
+                    {remboursable && (
+                      <details style={{ marginTop: '0.4rem' }}>
+                        <summary>{m.rembourser}</summary>
+                        <form action={rembourser.bind(null, id, String(x.id))} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '0.4rem' }}>
+                          <label style={{ flex: '0 1 14rem' }}>{m.montant(leMontant(reste, x.vente_devise, c.langue))}<input name="montant" inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" style={{ width: '100%' }} /></label>
+                          <label style={{ flex: '1 1 16rem' }}>{m.motif}<input name="motif" maxLength={500} style={{ width: '100%' }} /></label>
+                          <label className="ligne" style={{ gap: '0.4rem' }}><input type="checkbox" name="restock" value="oui" />{m.restock}</label>
+                          <button type="submit">{m.rembourser}</button>
+                        </form>
+                      </details>
+                    )}
                     {gestes.length > 0 && (
                       <form action={faireUnGeste.bind(null, id, String(x.id), gestes[0]!.nom)} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '0.4rem' }}>
                         <label style={{ flex: '1 1 16rem' }}>{m.note}<input name="note" maxLength={500} style={{ width: '100%' }} /></label>
