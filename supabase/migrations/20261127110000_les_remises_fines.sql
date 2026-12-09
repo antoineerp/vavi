@@ -34,6 +34,19 @@ BEGIN
     p_prix, p_libelle, CASE WHEN p_stock IS NULL THEN 'NULL' ELSE format('t.%I', p_stock) END, CASE WHEN p_tva IS NULL THEN 'NULL' ELSE format('t.%I', p_tva) END, CASE WHEN p_poids IS NULL THEN 'NULL' ELSE format('t.%I', p_poids) END, CASE WHEN p_options IS NULL THEN 'NULL' ELSE format('t.%I', p_options) END, CASE WHEN p_categorie IS NULL THEN 'NULL' ELSE format('t.%I', p_categorie) END, p_schema, p_table) USING p_ids;
 END $$;
 
+-- Les variantes d'une table rattachée à l'article qu'elle décline (sa colonne <mère>_id) : celles du panier (p_ids) et
+-- celles des articles du panier (p_meres), chacune avec son article.
+CREATE OR REPLACE FUNCTION public.app_les_variantes(p_schema TEXT, p_table TEXT, p_mere TEXT, p_ids TEXT[], p_meres TEXT[])
+RETURNS TABLE (id TEXT, mere TEXT)
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  IF p_schema IS NULL OR p_schema !~ '^app_[a-z0-9_]{1,59}$' OR p_table IS NULL OR p_table !~ '^[a-z_][a-z0-9_]{0,62}$' OR p_mere IS NULL OR p_mere !~ '^[a-z_][a-z0-9_]{0,62}$' THEN
+    RAISE EXCEPTION 'vente : identifiant refusé' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY EXECUTE format('SELECT t.id::text, t.%I::text FROM %I.%I t WHERE t.id::text = ANY($1) OR t.%I::text = ANY($2)',
+    p_mere, p_schema, p_table, p_mere) USING coalesce(p_ids, '{}'::text[]), coalesce(p_meres, '{}'::text[]);
+END $$;
+
 -- Le code de remise saisi (sans tenir compte de la casse), encore actif et pas échu : ce qu'il retire, ses conditions (minimum,
 -- usages au plus, première commande, cible) et les commandes payées qui l'ont déjà employé. Aucune ligne : il ne vaut pas.
 CREATE OR REPLACE FUNCTION public.app_remise_du_code(p_schema TEXT, p_table TEXT, p_champ TEXT, p_code TEXT,
@@ -155,6 +168,8 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.app_articles_a_vendre(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.app_articles_a_vendre(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT[]) TO service_role;
+REVOKE ALL ON FUNCTION public.app_les_variantes(TEXT, TEXT, TEXT, TEXT[], TEXT[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.app_les_variantes(TEXT, TEXT, TEXT, TEXT[], TEXT[]) TO service_role;
 REVOKE ALL ON FUNCTION public.app_remise_du_code(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.app_remise_du_code(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION public.app_commandes_du_courriel(TEXT, TEXT) FROM PUBLIC, anon, authenticated;

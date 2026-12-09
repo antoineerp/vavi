@@ -173,20 +173,49 @@ export interface Panier {
 const nombre = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
+ * Les variantes lues en base : pour chaque table de variantes, l'article (`<mere>_id`) de chaque variante achetée ; et les
+ * articles du panier qui ont des variantes (`table:id`), qui ne s'achètent que par l'une d'elles.
+ */
+export interface VariantesLues {
+  readonly meres: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  readonly declinees: ReadonlySet<string>;
+}
+export const SANS_VARIANTES: VariantesLues = { meres: new Map(), declinees: new Set() };
+
+/** Ce qu'une variante ne dit pas (son prix, son taux, son poids, sa catégorie vides), elle le tient de son article. PUR. */
+export function laVarianteLue(variante: ArticleLu, article: ArticleLu, table: string): ArticleLu {
+  const vide = (v: unknown) => v === null || v === undefined || v === '';
+  const nom = (x: ArticleLu) => (typeof x.libelle === 'string' && x.libelle ? x.libelle : '');
+  return {
+    ...variante, libelle: [nom(article) || table, nom(variante)].filter(Boolean).join(' — '),
+    prix: vide(variante.prix) ? article.prix : variante.prix, tva: vide(variante.tva) ? article.tva : variante.tva,
+    poids: vide(variante.poids) ? article.poids : variante.poids, categorie: vide(variante.categorie) ? article.categorie : variante.categorie,
+  };
+}
+
+/**
  * Chiffrer les lignes contre la base. `lues` : les articles lus, par table ; `remise` : la ligne du code lue en base
- * (`undefined` : aucun code saisi ; `null` : aucun code ne vaut).
+ * (`undefined` : aucun code saisi ; `null` : aucun code ne vaut) ; `variantes` : ce que la base dit des variantes.
  */
 export function chiffrer(b: Boutique, lignes: readonly LigneAchetee[], lues: ReadonlyMap<string, readonly ArticleLu[]>,
-  code: string | null, remise: RemiseLue | null | undefined): { readonly forme: 'chiffre'; readonly panier: Panier } | Refus {
+  code: string | null, remise: RemiseLue | null | undefined, variantes: VariantesLues = SANS_VARIANTES): { readonly forme: 'chiffre'; readonly panier: Panier } | Refus {
   const fr = b.langue === 'fr';
   const chiffrees: LigneChiffree[] = [], retirees: LigneAchetee[] = [];
   let poidsKg = 0, sansPoids: string | null = null;
   const categories: (string | null)[] = [];
   for (const l of lignes) {
-    if (!b.articles.has(l.table)) return refus(400, fr ? `« ${l.table} » ne se vend pas.` : `“${l.table}” is not for sale.`);
-    const r = lues.get(l.table)?.find((x) => String(x.id) === l.id);
+    const a = b.articles.get(l.table);
+    if (!a) return refus(400, fr ? `« ${l.table} » ne se vend pas.` : `“${l.table}” is not for sale.`);
+    const brute = lues.get(l.table)?.find((x) => String(x.id) === l.id);
+    const mereId = a.mere ? variantes.meres.get(l.table)?.get(l.id) : undefined;
+    const article = a.mere && mereId ? lues.get(a.mere)?.find((x) => String(x.id) === mereId) : undefined;
+    // Une variante dont l'article n'existe plus en base est partie avec lui.
+    const r = brute && a.mere ? (article ? laVarianteLue(brute, article, a.mere) : undefined) : brute;
     if (!r) { retirees.push(l); continue; }
     const libelle = typeof r.libelle === 'string' && r.libelle ? r.libelle : l.table;
+    if (variantes.declinees.has(`${l.table}:${l.id}`)) {
+      return refus(409, fr ? `« ${libelle} » : choisissez d’abord une variante.` : `“${libelle}”: choose a variant first.`);
+    }
     const prix = nombre(r.prix);
     const centimes = prix === null ? NaN : Math.round(prix * 100);
     if (!Number.isFinite(centimes) || centimes <= 0) return refus(409, fr ? `« ${libelle} » n'a pas encore de prix.` : `“${libelle}” has no price yet.`);
@@ -199,7 +228,7 @@ export function chiffrer(b: Boutique, lignes: readonly LigneAchetee[], lues: Rea
     if (proposees.length > 0 && (!l.option || !proposees.includes(l.option))) {
       return refus(409, fr ? `« ${libelle} » : choisissez une option (${proposees.join(', ')}).` : `“${libelle}”: choose an option (${proposees.join(', ')}).`);
     }
-    if (b.articles.get(l.table)!.poids) {
+    if (a.poids || (a.mere && b.articles.get(a.mere)?.poids)) {
       const p = nombre(r.poids);
       if (p === null || p < 0) sansPoids ??= libelle; else poidsKg += p * l.quantite;
     }
@@ -234,7 +263,8 @@ export function laRemiseDuCode(b: Boutique, code: string, r: RemiseLue | null, l
   const minimum = nombre(r.minimum);
   if (minimum !== null && articlesCentimes < Math.round(minimum * 100)) return non(M.remiseMinimum.replace('{montant}', enDevise(b.langue, b.devise)(Math.round(minimum * 100))));
   const cibles = lesOptions(typeof r.cible === 'string' ? r.cible : null).map(norme);
-  const sur = lignes.flatMap((l, i) => (cibles.length === 0 || cibles.includes(norme(l.table)) || (categories[i] && cibles.includes(norme(categories[i]!))) ? [i] : []));
+  const visee = (t: string) => cibles.includes(norme(t)) || Boolean(b.articles.get(t)?.mere && cibles.includes(norme(b.articles.get(t)!.mere!)));
+  const sur = lignes.flatMap((l, i) => (cibles.length === 0 || visee(l.table) || (categories[i] && cibles.includes(norme(categories[i]!))) ? [i] : []));
   if (sur.length === 0) return non(M.remiseSansArticle);
   const base = sur.reduce((t, i) => t + lignes[i]!.centimes * lignes[i]!.quantite, 0);
   const c = ceQueRetireLeCode(base, { pourcentage: nombre(r.pourcentage), montant: nombre(r.montant) });

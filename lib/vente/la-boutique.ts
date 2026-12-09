@@ -14,6 +14,13 @@ import { laTva, leSiren, type VendeurElectronique } from './le-factur-x';
 export interface Article {
   readonly table: string; readonly prix: string; readonly libelle: string;
   readonly stock?: string; readonly tva?: string; readonly poids?: string; readonly categorie?: string; readonly options?: string;
+  /**
+   * Une table de VARIANTES (une couleur, une taille, chacune son prix, son stock, sa photo) : une table qui se vend, rattachée
+   * à une table qui se vend (`parent`). `mere` : la table de l'article qu'elle décline ; sa colonne `<mere>_id` le désigne.
+   */
+  readonly mere?: string;
+  /** Les tables qui déclinent cet article : quand l'article a des variantes en base, on n'achète que l'une d'elles. */
+  readonly variantes?: readonly string[];
 }
 export interface Livraison {
   /** Les pays où les articles s'envoient ; vide : rien ne s'envoie. */
@@ -52,7 +59,13 @@ export function laBoutique(m: Manifeste): Boutique | null {
   if (!m.fonctions.panier || !m.vente) return null;
   const v = m.vente;
   const articles = new Map<string, Article>();
-  for (const t of m.tables) if (t.vente) articles.set(t.nom, { table: t.nom, ...t.vente });
+  const vendues = new Set(m.tables.filter((t) => t.vente).map((t) => t.nom));
+  for (const t of m.tables) {
+    if (!t.vente) continue;
+    const mere = t.appartenance === 'rattachee' && t.parent && vendues.has(t.parent) ? t.parent : undefined;
+    const variantes = m.tables.filter((x) => x.vente && x.appartenance === 'rattachee' && x.parent === t.nom).map((x) => x.nom);
+    articles.set(t.nom, { table: t.nom, ...t.vente, ...(mere ? { mere } : {}), ...(variantes.length > 0 ? { variantes } : {}) });
+  }
   const e = m.editeur;
   const offerte = v.livraison.offerteDes === null ? null : centimes(v.livraison.offerteDes);
   return {
