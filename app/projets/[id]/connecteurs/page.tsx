@@ -8,7 +8,7 @@
  */
 import Link from 'next/link';
 import { MODELES_DE_CONNECTEURS, FORMES_D_ACCES, leConnecteurPrepare } from '@/lib/connecteurs/l-acces';
-import { duTexteDuClient, FOURNISSEURS, FOURNISSEURS_CONNUS, laRedirection, MODELES_OAUTH, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
+import { duTexteDuClient, FOURNISSEURS, type NomDeFournisseur, FOURNISSEURS_CONNUS, laRedirection, MODELES_OAUTH, RETOUR_DE_LA_LIAISON, secretDuClient } from '@/lib/connecteurs/l-autorisation';
 import { LA_VALIDATION_GOOGLE, uneEtape } from '@/lib/consignes/la-console';
 import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
@@ -121,6 +121,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const relies = await c.base.from('vavi_comptes_relies').select('nom').eq('projet', id).returns<{ nom: string }[]>();
   const parNom = new Map<string, number>();
   for (const x of relies.error ? [] : relies.data) parNom.set(x.nom, (parNom.get(x.nom) ?? 0) + 1);
+  // Le « Relier » d'un compte sans client posé : le client à coller s'ouvre sous CETTE ligne.
+  const demandeSousSaLigne = MODELES_OAUTH.find((x) => x.id === q.pour && x.fournisseur === q.client && !clients.has(x.fournisseur))?.id ?? null;
+  const leClient = (f: NomDeFournisseur) => (
+          <details key={f} id={`client-${f}`} open={!clients.has(f)} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
+            <summary style={{ cursor: 'pointer' }}><strong>{m.client(FOURNISSEURS[f].libelle)}</strong>{clients.has(f) && <span className="attenue"> · {m.clientPose}</span>}</summary>
+            {!clients.has(f) && <p role="status">{m.bientot(FOURNISSEURS[f].libelle)}</p>}
+            <p className="attenue">{m.clientAide[f]}</p>
+            <p className="attenue">{m.clientEtapes[f]} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
+            {lesClients.get(f) && <p className="attenue">{m.redirectionUtilisee(laRedirection(lesClients.get(f)!, plateforme))}</p>}
+            <form action={poserLeClient.bind(null, id, f)} autoComplete="off">
+              {domaine && (
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.redirection}
+                  <select name="domaine" defaultValue={lesClients.get(f)?.domaine === domaine ? domaine : ''} style={{ width: '100%' }}>
+                    <option value="">{m.surVavi(`${plateforme}${RETOUR_DE_LA_LIAISON}`)}</option>
+                    <option value={domaine}>{m.surDomaine(`https://${domaine}${RETOUR_DE_LA_LIAISON}`)}</option>
+                  </select>
+                </label>
+              )}
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientId}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="id" required style={{ width: '100%' }} /></label>
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientSecret}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="secret" type="password" required style={{ width: '100%' }} /></label>
+              <button type="submit">{m.poser}</button>
+            </form>
+            {clients.has(f) && <form action={retirerLeClient.bind(null, id, f)} style={{ marginTop: '0.5rem' }}><button type="submit">{m.clientRetirer}</button></form>}
+          </details>
+  );
   return (
     <main className="console">
       <h1>{m.titre}</h1>
@@ -200,36 +225,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <li key={x.id}>
                 <span><strong>{x.nom}</strong> <span className="attenue">— {x.aide[c.langue]}{parNom.get(x.nomDansLApp) ? ` · ${m.parSesUtilisateurs(parNom.get(x.nomDansLApp)!)}` : ''}</span></span>
                 {ouvert ? <form action={relierUnCompte.bind(null, id, x.id)}><button type="submit">{dejaBranche.has(x.nomDansLApp) ? m.reconnecter : m.relier(x.nom)}</button></form>
-                  : <Link className="bouton discret petit" href={`/projets/${id}/connecteurs?client=${x.fournisseur}#client-${x.fournisseur}`} scroll={false}>{m.relier(x.nom)}</Link>}
+                  // 09/12 (Antoine : « j'ai cliqué sur Relier la page, il ne se passe rien ») : `scroll={false}` empêchait d'aller
+                  // à l'ancre, et le client à coller s'ouvrait en bas de la carte, hors de la vue. Il s'ouvre sous la ligne
+                  // cliquée, et la page y va.
+                  : <Link className="bouton discret petit" href={`/projets/${id}/connecteurs?client=${x.fournisseur}&pour=${x.id}#client-${x.fournisseur}`}>{m.relier(x.nom)}</Link>}
+                {demandeSousSaLigne === x.id && <div style={{ flexBasis: '100%' }}>{leClient(x.fournisseur)}</div>}
               </li>
             );
           })}
         </ul>
         {/* Le client d'un fournisseur ne se montre qu'à qui en a besoin (Antoine, 02/12 : « supprimer cette zone ID lorsqu'on
-            n'en a pas besoin ») : déjà posé, ou demandé par le bouton « Relier » d'un de ses comptes. */}
-        {FOURNISSEURS_CONNUS.filter((f) => clients.has(f) || q.client === f).map((f) => (
-          <details key={f} id={`client-${f}`} open={!clients.has(f)} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
-            <summary style={{ cursor: 'pointer' }}><strong>{m.client(FOURNISSEURS[f].libelle)}</strong>{clients.has(f) && <span className="attenue"> · {m.clientPose}</span>}</summary>
-            {!clients.has(f) && <p role="status">{m.bientot(FOURNISSEURS[f].libelle)}</p>}
-            <p className="attenue">{m.clientAide[f]}</p>
-            <p className="attenue">{m.clientEtapes[f]} <code>{`${plateforme}${RETOUR_DE_LA_LIAISON}`}</code>{domaine && <> · <code>{`https://${domaine}${RETOUR_DE_LA_LIAISON}`}</code></>} (<a href={FOURNISSEURS[f].console} target="_blank" rel="noreferrer">console</a>)</p>
-            {lesClients.get(f) && <p className="attenue">{m.redirectionUtilisee(laRedirection(lesClients.get(f)!, plateforme))}</p>}
-            <form action={poserLeClient.bind(null, id, f)} autoComplete="off">
-              {domaine && (
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.redirection}
-                  <select name="domaine" defaultValue={lesClients.get(f)?.domaine === domaine ? domaine : ''} style={{ width: '100%' }}>
-                    <option value="">{m.surVavi(`${plateforme}${RETOUR_DE_LA_LIAISON}`)}</option>
-                    <option value={domaine}>{m.surDomaine(`https://${domaine}${RETOUR_DE_LA_LIAISON}`)}</option>
-                  </select>
-                </label>
-              )}
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientId}<input autoComplete="off" data-1p-ignore data-lpignore="true" name="id" required style={{ width: '100%' }} /></label>
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{m.clientSecret}<input autoComplete="new-password" data-1p-ignore data-lpignore="true" name="secret" type="password" required style={{ width: '100%' }} /></label>
-              <button type="submit">{m.poser}</button>
-            </form>
-            {clients.has(f) && <form action={retirerLeClient.bind(null, id, f)} style={{ marginTop: '0.5rem' }}><button type="submit">{m.clientRetirer}</button></form>}
-          </details>
-        ))}
+            n'en a pas besoin ») : déjà posé, ou demandé par le bouton « Relier » d'un de ses comptes — alors SOUS la ligne
+            cliquée (09/12). */}
+        {FOURNISSEURS_CONNUS.filter((f) => clients.has(f) || (q.client === f && !demandeSousSaLigne)).map(leClient)}
         <details style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }}>
           <summary style={{ cursor: 'pointer' }}><strong>{m.valider(FOURNISSEURS.google.libelle)}</strong></summary>
           <p className="attenue">{m.validerAide(FOURNISSEURS.google.libelle)}</p>
