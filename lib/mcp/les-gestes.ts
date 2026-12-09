@@ -56,6 +56,9 @@ import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
 import { CHEMIN_DES_VIDEOS, TAILLE_MAX_D_UNE_VIDEO, VIDEOS_MAX, avecLeFichierDeLaVideo, avecLesVideosDeclarees, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo, lireLesVideos } from '@/lib/images/la-video';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
+import { OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
+import { leGenreDuFichier, leNomEtLeType } from '@/lib/capacites/le-fichier-d-une-adresse';
+import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { FORMES_D_ACCES, lienDUnConnecteurACle } from '@/lib/connecteurs/l-acces';
 import { cheminDeLAgent } from '@/lib/backend/app/les-agents';
 import type { Course } from '@/lib/agents/le-moteur';
@@ -116,6 +119,17 @@ export interface Contexte {
   readonly portee?: Portee;
   /** Pour lier au branchement vide le projet que `create_project` crée. */
   readonly branchements?: Pick<Branchements, 'lier'>;
+  /** Les lignes des apps (`attach_files`) ; absent : l'outil renvoie au dépôt dans la console. */
+  readonly lignes?: LignesDuProjet;
+}
+
+/** Les lignes d'une app, pour `attach_files` : désigner une ligne par ses valeurs, y ranger un fichier sous la RLS du propriétaire. */
+export interface LignesDuProjet {
+  /** Les identifiants des lignes de `table` dont chaque champ nommé vaut la valeur donnée (au plus quelques-unes). */
+  trouver(projet: string, table: string, egal: Readonly<Record<string, string>>): Promise<{ readonly lu: true; readonly valeur: readonly string[] } | { readonly lu: false; readonly pourquoi: string }>;
+  /** `joindreUnePiece` : la base décide, le fichier va au seau privé sous le chemin de SA ligne. */
+  joindre(projet: string, compte: string, cible: CibleDUnePiece, fichier: { readonly nom: string; readonly octets: Uint8Array; readonly type: string | null }):
+    Promise<{ readonly lu: true; readonly valeur: { readonly nom: string; readonly taille: number } } | { readonly lu: false; readonly pourquoi: string }>;
 }
 
 export type Rendu = { readonly ok: true; readonly [champ: string]: unknown } | Refus;
@@ -877,6 +891,67 @@ export async function poserDesVideos(c: Contexte, a: { project: string; work_ses
   return fait({ version: w.valeur.version, videos: dits,
     ...(sansFichier.length ? { waiting_for_a_file: sansFichier, tell_the_person: 'Say in their words that the page shows the waiting photo until they drop their video file in the console, « Gérer le contenu » › Vidéos (MP4, 60 MB at most).' } : {}),
     next: 'Show each video with `<Video nom="…" />` (an opening video: `<Video nom="…" ouverture className="…" />`) from `@/briques/Video`, then run `build_preview`.' });
+}
+
+/**
+ * Un fichier rangé dans le champ `fichier` ou `image` d'une ligne (INCIDENT 09/12, OneBotBike : Claude renvoyait la personne
+ * déposer les manuels PDF elle-même, « vavi ne me laisse pas déposer de fichier » ; Antoine : « vavi ne doit pas empêcher de
+ * déposer des fichiers »). Avec une adresse : lu par la porte de sortie (https, aucune adresse interne), reconnu à ses octets,
+ * rangé sous la déclaration de la personne par le chemin des pièces jointes (la base décide). Sans adresse (un fichier joint
+ * à la conversation, que Claude ne peut pas transmettre) : le lien de la console où la personne le dépose. Réparé, jamais
+ * refusé (D2) : chaque fichier dit ce qui lui est arrivé.
+ */
+export async function deposerDesFichiers(c: Contexte, a: { project: string; rights?: string; files: readonly { table: string; column: string; row?: string; where?: Readonly<Record<string, string>>; url?: string; name?: string }[] }): Promise<Rendu> {
+  const p = await leProjet(c, a.project);
+  if (!p.ok) return p.refus;
+  const f = await lesFichiers(c, a.project);
+  if (!f.ok) return f.refus;
+  const m = leManifesteStocke(f.valeur.get('app.json'));
+  if (!m.lu) return refuser('app_json_refuse', `app.json does not hold: ${m.erreurs.join(' | ')}`, { fichier: 'app.json' });
+  if (!p.valeur.basePoseeLe) return refuser('app_json_refuse', 'The database of this app is not laid out yet.', { fichier: 'app.json', geste: 'Declare the table and its `fichier` field with `configure_backend` first.' });
+  const droits = (a.rights ?? '').trim();
+  const mo = OCTETS_D_UNE_PIECE / 1024 / 1024;
+  const versLaConsole = (table: string, ligne?: string): string => `${c.adresse}/projets/${a.project}/donnees?${new URLSearchParams({ table, ...(ligne ? { ligne } : {}) })}`;
+  const dits: Record<string, unknown>[] = [];
+  for (const x of a.files.slice(0, 8)) {
+    const dit = (etat: string, plus: Record<string, unknown> = {}) => dits.push({ table: x.table, column: x.column, ...(x.url ? { url: x.url } : {}), result: etat, ...plus });
+    const t = m.manifeste.tables.find((y) => y.nom === x.table);
+    const champ = t?.champs.find((y) => y.nom === x.column);
+    if (!t || !champ || (champ.type !== 'fichier' && champ.type !== 'image')) {
+      const permis = m.manifeste.tables.flatMap((y) => y.champs.filter((z) => z.type === 'fichier' || z.type === 'image').map((z) => `${y.nom}.${z.nom}`));
+      dit(`not taken: ${!t ? `no table « ${x.table} »` : `« ${x.table}.${x.column} » is not a \`fichier\` or \`image\` field`}`, { file_fields: permis,
+        next: permis.length ? 'Name one of `file_fields`.' : 'Add a field of type `fichier` (or `image`) to the table with `configure_backend`, then call again.' });
+      continue;
+    }
+    let ligne = x.row && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x.row) ? x.row.toLowerCase() : null;
+    if (!ligne && x.where && Object.keys(x.where).length && c.lignes) {
+      const r = await c.lignes.trouver(a.project, x.table, x.where);
+      if (!r.lu) { dit(`not taken: the rows could not be read (${r.pourquoi})`); continue; }
+      if (r.valeur.length !== 1) {
+        dit(`not taken: ${r.valeur.length === 0 ? 'no row' : `${r.valeur.length} rows`} of « ${x.table} » match ${JSON.stringify(x.where)}`, { next: 'Name the row by other values that only it has (an exact value of one of its fields), or give `row`.', console: versLaConsole(x.table) });
+        continue;
+      }
+      ligne = r.valeur[0]!;
+    }
+    if (!ligne) { dit('not taken: name the row with `row` (its id) or `where` (exact values of its fields)', { console: versLaConsole(x.table) }); continue; }
+    const depot = versLaConsole(x.table, ligne);
+    if (!x.url) { dit('waiting for the person', { drop_here: depot, tell_the_person: `A file attached in this conversation does not reach vavi: give them this link, where they choose the file on their computer and press « Enregistrer » (${mo} MB at most).` }); continue; }
+    if (droits.length < 10) { dit('not taken: no declaration of rights (ask the person whether the file is theirs or that they may publish it, then call again with their words in `rights`)', { drop_here: depot }); continue; }
+    if (!c.lignes) { dit('not taken: this vavi server cannot store files of rows yet', { drop_here: depot }); continue; }
+    const s = await fetchSortantEnOctets(x.url, { hotesAutorises: [], toutHotePublic: true, tailleMaxOctets: OCTETS_D_UNE_PIECE, delaiMs: 120_000, transport: c.sortie, resolveur: c.resolveur })
+      .catch((e: unknown) => `the site did not answer: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
+    const raison = typeof s === 'string' ? s : 'raison' in s ? `refused by vavi's gate: ${s.detail}` : !s.ok ? `the site answered ${s.statut}` : s.coupe ? `larger than ${mo} MB` : null;
+    if (raison || typeof s === 'string' || 'raison' in s) { dit(`not taken (${raison})`, { drop_here: depot }); continue; }
+    const genre = leGenreDuFichier(s.octets);
+    if (genre === null || genre === 'page_web') { dit(`not taken (${genre === null ? 'the file is empty' : 'the address gives a web page, not the file: give the direct address of the file itself, the one its « download » link points to'})`, { drop_here: depot }); continue; }
+    if (champ.type === 'image' && !genre.image) { dit('not taken (an `image` field takes a JPEG, PNG or WebP image)', { drop_here: depot }); continue; }
+    const nt = leNomEtLeType(x.url, genre, x.name);
+    const j = await c.lignes.joindre(a.project, c.compte, { table: x.table, id: ligne, colonne: x.column }, { nom: nt.nom, octets: s.octets, type: nt.type });
+    if (!j.lu) { dit(`not taken (${j.pourquoi})`, { drop_here: depot }); continue; }
+    console.info(`[MCP] ${a.project.slice(0, 8)} fichier rangé dans ${x.table}.${x.column} (${s.octets.length} octets, droits : « ${droits.slice(0, 80)} »)`);
+    dit('file set', { name: j.valeur.nom, size_mb: Math.round(j.valeur.taille / 1024 / 1024 * 10) / 10, row: ligne, see: depot });
+  }
+  return fait({ files: dits, next: 'The file is in the row now, in the preview and on the published site alike: nothing to publish for it. The page that shows the row reads its field `{ nom, taille }` and downloads it with `recevoirDeLaPlateforme(\'pieces/<projet>\', { geste: \'ouvrir\', table, id, colonne })`; a visitor opens it when everyone may read the table. Tell the person, in their words, what was set and what still waits for them.' });
 }
 
 /**

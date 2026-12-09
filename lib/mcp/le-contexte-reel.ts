@@ -48,6 +48,11 @@ import { nommerLeSite } from '@/lib/domaines/les-noms';
 import { envoyerSansCompte } from '@/lib/relais/l-envoi-sans-compte';
 import { agirPourUnCompte } from '@/lib/relais/agir-pour-un-compte';
 import { sansLesChampsDuJugement } from '@/lib/formulaires/le-jugement';
+import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
+import { joindreUnePiece, SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
+import { lesLignesDesignees } from '@/lib/capacites/le-fichier-d-une-adresse';
+import { donneesSurSupabase } from '@/lib/donnees/sur-supabase';
+import type { LignesDuProjet } from './les-gestes';
 
 const REFUS_PRECEDENTS = new Map<string, Refus>();
 const LANGUES_DES_COMPTES = new Map<string, string>();
@@ -99,6 +104,49 @@ function lesGestesDeLaCopie(base: ReturnType<typeof clientDeService>, cle: NonNu
   };
 }
 
+/**
+ * Les lignes des apps pour `attach_files` (09/12) : une ligne désignée par ses valeurs (lue par le chemin de la console),
+ * un fichier rangé par le chemin des pièces jointes (`joindreUnePiece`, la base décide sous la RLS du propriétaire), dans
+ * le seau privé des pièces, créé s'il manque.
+ */
+function lesLignesReelles(base: ReturnType<typeof clientDeService>): LignesDuProjet {
+  const seau = () => base.storage.from(SEAU_DES_PIECES);
+  const pieces: DependancesDesPieces = {
+    schema: async (projet) => { const s = schemaDuProjet(projet); return s ? { lu: true, valeur: s } : { lu: false, pourquoi: 'projet inconnu' }; },
+    base: (c, s, f, a) => plateformePour(base, c, s, f, a),
+    async deposer(chemin, octets, type) {
+      const envoyer = () => seau().upload(chemin, octets, { contentType: type || 'application/octet-stream', upsert: false });
+      let { error } = await envoyer();
+      if (error && /bucket.*not.*found|not.*found.*bucket/i.test(error.message)) {
+        await base.storage.createBucket(SEAU_DES_PIECES, { public: false });
+        ({ error } = await envoyer());
+      }
+      return error ? error.message : null;
+    },
+    async lire(chemin) {
+      const { data, error } = await seau().download(chemin);
+      if (error) return /not.?found|404|400/i.test(error.message) ? { lu: true, valeur: null } : { lu: false, pourquoi: error.message };
+      return { lu: true, valeur: new Uint8Array(await data.arrayBuffer()) };
+    },
+    async supprimer(chemins) {
+      if (chemins.length === 0) return null;
+      const { error } = await seau().remove([...chemins]);
+      return error ? error.message : null;
+    },
+  };
+  const donnees = donneesSurSupabase(base);
+  return {
+    async trouver(projet, table, egal) {
+      const schema = schemaDuProjet(projet);
+      if (!schema) return { lu: false, pourquoi: 'projet inconnu' };
+      const premiere = Object.values(egal).find((v) => v.trim()) ?? '';
+      const l = await donnees.lire(schema, table, { cherche: premiere.trim().slice(0, 200), limite: 200 });
+      return l.lu ? { lu: true, valeur: lesLignesDesignees(l.valeur.lignes, egal) } : l;
+    },
+    joindre: (projet, compte, cible, fichier) => joindreUnePiece(projet, compte, cible, fichier, pieces),
+  };
+}
+
 /** `portee` : le seul projet qu'un branchement lié ouvre (`la-portee.ts`) ; absente, tous les projets du compte. */
 export async function leContexteReel(compte: string, portee?: Portee): Promise<ContexteDuServeur> {
   const base = clientDeService();
@@ -143,6 +191,7 @@ export async function leContexteReel(compte: string, portee?: Portee): Promise<C
     outils: {
       compte, projets, base, magasin: magasin.lu ? magasin.magasin : null,
       ...(portee ? { portee, branchements: lesBranchementsReels() } : {}),
+      lignes: lesLignesReelles(base),
       construire: (arbre, b) => enFile('build', () => construireLApp(arbre, b)),
       preRendre: (projet, dist, m) => enFile('pré-rendu', async () => {
         const publique = configurationPublique(process.env);

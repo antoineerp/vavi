@@ -37,6 +37,12 @@ describe('la porte des capacités', () => {
     expect(await ouvrirLaPorte(porte(), P, 'courriel', 'session-autre', PL)).toMatchObject({ ouverte: false, statut: 403 });
     expect(await ouvrirLaPorte(porte(), P, 'courriel', 'session-ada', PL)).toMatchObject({ ouverte: true, compte: ADA });
   });
+  it('INCIDENT 09/12 — ouvrir la pièce d’une ligne s’offre au visiteur (la base décide) ; joindre exige toujours un membre', async () => {
+    expect(await ouvrirLaPorte(porte(), P, 'pieces_lues', null, PL)).toMatchObject({ ouverte: true, compte: null });
+    expect(await ouvrirLaPorte(porte(), P, 'pieces_lues', 'session-autre', PL)).toMatchObject({ ouverte: true, compte: null });
+    expect(await ouvrirLaPorte(porte(), P, 'pieces_lues', 'session-ada', PL)).toMatchObject({ ouverte: true, compte: ADA });
+    expect(await ouvrirLaPorte(porte(), P, 'pieces', null, PL)).toMatchObject({ ouverte: false, statut: 401 });
+  });
   it('un lieu s’ouvre au visiteur ; le plafond du projet et celui du compte tiennent', async () => {
     const d = porte();
     expect(await ouvrirLaPorte(d, P, 'lieu', null, PL)).toMatchObject({ ouverte: true, compte: null });
