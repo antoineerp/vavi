@@ -208,12 +208,18 @@ export async function ouvrirLaVente(d: DependancesDeLaVente, id: string, corps: 
     d.journal(`[vente] ${o.schema} — commande non ouverte : ${r.error?.message ?? 'aucun identifiant rendu'}`);
     return non(refus(503, fr ? 'La commande n’a pas pu être enregistrée ; rien n’a été encaissé, réessayez.' : 'The order could not be saved; nothing was charged, try again.'));
   }
+  const retourAnnule = leRetour(corps.cancelUrl, adresse, id, false, domaine, nom);
+  // L'acheteur a coché le rappel de son panier (jamais par défaut) : la commande garde son consentement (les-paniers-abandonnes.ts).
+  if ((corps.acheteur as { rappel?: unknown } | undefined)?.rappel === true) {
+    const n = await d.rpc('app_noter_le_rappel', { p_schema: o.schema, p_id: r.data, p_projet: id, p_retour: retourAnnule });
+    if (n.error) d.journal(`[vente] ${o.schema} — le rappel du panier n'est pas noté : ${n.error.message}`);
+  }
   const integree = laClePubliqueQuiVa(corps.integree, d.clePublique, encaisse.cle);
   if (corps.integree === true && !integree && d.clePublique) d.journal(`[vente] ${o.schema} — clé publique de Stripe d'un autre mode que la clé secrète : page hébergée`);
   const s = await ouvrirUneSessionStripe(d.stripe, encaisse.cle, encaisse.compte, {
     devise: o.boutique.devise, articles: a.items, courriel: acheteur.courriel, integree: integree !== null,
     metadonnees: { vavi_projet: id, vavi_commande: r.data, vavi_montant: String(a.montant), vavi_devise: o.boutique.devise },
-    retourOk: leRetour(corps.successUrl, adresse, id, true, domaine, nom), retourAnnule: leRetour(corps.cancelUrl, adresse, id, false, domaine, nom),
+    retourOk: leRetour(corps.successUrl, adresse, id, true, domaine, nom), retourAnnule,
   });
   if (!s.ouverte) { d.journal(`[vente] ${o.schema} — Stripe a refusé la session : ${s.pourquoi}`); return non(refus(502, fr ? 'Le paiement n’a pas pu s’ouvrir ; réessayez.' : 'Payment could not open; try again.')); }
   return { statut: 200, corps: 'secret' in s ? { secret: s.secret, cle: integree, compte: encaisse.compte } : { url: s.url } };

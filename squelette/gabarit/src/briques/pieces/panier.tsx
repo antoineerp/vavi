@@ -20,7 +20,7 @@ import { APP } from '../../lib/app';
 import { langueCourante } from '../../lib/langue';
 import { libellesPour } from '../../lib/libelles';
 import { useSession } from '../../lib/session';
-import { chiffrer, enDevise, panier, payer, usePanier, type Acheteur, type PaiementOuvert, type PanierChiffre } from '../../lib/panier';
+import { chiffrer, enDevise, panier, payer, reprendre, usePanier, type Acheteur, type PaiementOuvert, type PanierChiffre } from '../../lib/panier';
 import { monterLePaiement } from '../../lib/paiement-integre';
 import type { Resultat } from '../../lib/resultat';
 import { Patience } from '../etats';
@@ -42,11 +42,24 @@ export default function Panier() {
   const [chiffre, setChiffre] = useState<Resultat<PanierChiffre> | null>(null);
   const [envoi, setEnvoi] = useState<{ readonly enCours: boolean; readonly refus: string | null }>({ enCours: false, refus: null });
   const [cgv, setCgv] = useState(false);
+  const [rappel, setRappel] = useState(false);
   const [code, setCode] = useState('');
   const [retire, setRetire] = useState(false);
   const [integre, setIntegre] = useState<Exclude<PaiementOuvert, { url: string }> | null>(null);
 
   useEffect(() => { if (paye) panier.vider(); }, [paye]);
+  // Le lien du courriel de rappel : les articles du panier reviennent, puis le lien s'efface de l'adresse.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const code = u.searchParams.get('reprendre');
+    if (!code) return;
+    u.searchParams.delete('reprendre');
+    window.history.replaceState(null, '', u.toString());
+    void reprendre(code).then((r) => {
+      if (r.forme !== 'donnee') return;
+      for (const l of r.donnee.lignes) if (!panier.contient(l.table, l.id, l.option)) panier.ajouter(l.table, l.id, l.quantite, l.option);
+    });
+  }, []);
   useEffect(() => {
     if (lignes.length === 0) { setChiffre(null); return; }
     let actuel = true;
@@ -87,7 +100,7 @@ export default function Panier() {
     const lu = (k: string): string => String(f.get(k) ?? '').trim();
     const expedie = chiffre.donnee.livraison.adresse && !retrait;
     const acheteur: Acheteur = {
-      nom: lu('nom'), courriel: lu('courriel'), ...(lu('telephone') ? { telephone: lu('telephone') } : {}), ...(lu('societe') ? { societe: lu('societe') } : {}), ...(lu('siren') ? { siren: lu('siren') } : {}), ...(lu('tva') ? { tva: lu('tva') } : {}), ...(retrait ? { retrait: true } : {}),
+      nom: lu('nom'), courriel: lu('courriel'), ...(lu('telephone') ? { telephone: lu('telephone') } : {}), ...(lu('societe') ? { societe: lu('societe') } : {}), ...(lu('siren') ? { siren: lu('siren') } : {}), ...(lu('tva') ? { tva: lu('tva') } : {}), ...(retrait ? { retrait: true } : {}), ...(rappel ? { rappel: true } : {}),
       ...(expedie ? { adresse: { line1: lu('line1'), ...(lu('line2') ? { line2: lu('line2') } : {}), postal_code: lu('postal_code'), city: lu('city'), country: pays } } : {}),
     };
     setEnvoi({ enCours: true, refus: null });
@@ -211,6 +224,10 @@ export default function Panier() {
             <label className="flex items-start gap-3 border-t border-bordure pt-5 text-sm">
               <input type="checkbox" required checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
               <span>{L.accepterLesCgv} <Link to="/conditions-de-vente" className="underline underline-offset-4">{L.lesCgv}</Link></span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" checked={rappel} onChange={(e) => setRappel(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+              <span>{L.rappelDuPanier}</span>
             </label>
           </form>
         </section>

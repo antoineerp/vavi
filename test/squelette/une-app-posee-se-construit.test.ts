@@ -80,7 +80,7 @@ export default function Chrome({ children }: ChromeProps) {
     // INCIDENT 07/12 (Antoine, le panier de OneBotBike : « c'est fade ») : le panier servi dit les étapes de la commande,
     // montre la quantité en − / + et rassure sous le total.
     const code = [...c.dist.entries()].filter(([f]) => f.endsWith('.js')).map(([, v]) => v.toString()).join('\n');
-    for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande']) expect(code.includes(t), t).toBe(true);
+    for (const t of ['Étapes de la commande', 'Un de plus', 'vavi-commande', 'si je ne termine pas ma commande', 'pay/<projet>/reprendre']) expect(code.includes(t), t).toBe(true);
   }, 600_000);
 
   // 09/12 (Antoine, OneBotBike : « je dois créer un article par couleur ? ») : un article à variantes (une table vendue

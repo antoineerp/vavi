@@ -28,6 +28,8 @@ export const COLONNES_DE_LA_VENTE: ReadonlyArray<{ readonly nom: string; readonl
   { nom: 'vente_jeton', sql: 'text', ts: 'string | null' },
   { nom: 'vente_code', sql: 'text', ts: 'string | null' },
   /** Les remboursements faits depuis la console, par Stripe : chacun son identifiant Stripe, son montant, sa date, son motif. */
+  /** Le rappel d'un panier abandonné que l'acheteur a demandé : son consentement daté, la page du panier, son jeton, son envoi. */
+  { nom: 'vente_rappel', sql: 'jsonb', ts: 'Readonly<{ consenti_le?: string; envoye_le?: string }> | null' },
   { nom: 'vente_remboursements', sql: 'jsonb', ts: 'ReadonlyArray<{ readonly id: string; readonly centimes: number; readonly le: string; readonly motif: string | null }> | null' },
 ];
 
