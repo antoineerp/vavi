@@ -78,6 +78,12 @@ function UneCommande({ c }: { readonly c: LigneDeCommande }) {
           {L.facture} {c.vente_facture.numero}
         </a>
       ) : null}
+      {APP.vente?.avis === true && c.vente_jeton && ['payee', 'expediee', 'livree'].includes(c.etat) ? (
+        <a className="ml-4 text-sm underline underline-offset-4" target="_blank" rel="noreferrer"
+          href={`${base}/api/pay/${encodeURIComponent(projetServi())}/donner-mon-avis?commande=${encodeURIComponent(c.id)}&jeton=${encodeURIComponent(c.vente_jeton)}`}>
+          {L.donnerMonAvis}
+        </a>
+      ) : null}
       <GestesDeLaCommande id={c.id} />
     </li>
   );

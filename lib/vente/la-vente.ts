@@ -55,9 +55,9 @@ export type Reponse = { readonly statut: number; readonly corps: Record<string, 
 const non = (r: Refus): Reponse => ({ statut: r.statut, corps: { error: r.raison } });
 const refus = (statut: number, raison: string): Refus => ({ forme: 'refus', statut, raison });
 
-interface Ouverte { readonly boutique: Boutique; readonly schema: string; readonly proprietaire: string }
+export interface Ouverte { readonly boutique: Boutique; readonly schema: string; readonly proprietaire: string }
 
-async function laBoutiqueDuProjet(d: DependancesDeLaVente, id: string): Promise<Ouverte | Refus> {
+export async function laBoutiqueDuProjet(d: DependancesDeLaVente, id: string): Promise<Ouverte | Refus> {
   const schema = schemaDuProjet(id);
   if (!schema) return refus(404, 'unknown project');
   const p = await d.leProjet(id);

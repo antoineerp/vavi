@@ -78,6 +78,8 @@ export const APP = { ...manifeste, tables: [...manifeste.tables, ...TABLES_DE_LA
         readonly tranches?: readonly { readonly jusqua: number; readonly prix: number }[] }[] };
     /** Présente : le panier propose un code de remise, que la plateforme lit en base. */
     readonly remise?: { readonly table: string };
+    /** Vrai : les acheteurs d'une commande payée notent ce qu'ils ont acheté ; `<LesAvis>` montre leurs avis. */
+    readonly avis?: boolean;
   };
   /** Les écrans que la demande veut, dans l'ordre du cadrage, et le parcours de qui l'app sert d'abord. */
   readonly ecrans?: readonly { readonly nom: string; readonly titre: string; readonly pour: readonly string[] }[];

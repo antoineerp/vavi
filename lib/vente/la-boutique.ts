@@ -46,6 +46,8 @@ export interface Boutique {
   readonly articles: ReadonlyMap<string, Article>;
   readonly pays: string; readonly devise: string; readonly tva: RegimeDeTva; readonly livraison: Livraison;
   readonly remise: Remise | null; readonly langue: string;
+  /** Les avis d'acheteurs vérifiés : une invitation par commande payée (`les-avis.ts`). */
+  readonly avis: boolean;
   /** Le vendeur, tel que la facture le dit : le nom légal de l'éditeur, sinon celui de l'app. */
   readonly vendeur: readonly string[];
   /** Le vendeur tel que la facture électronique le dit : ses identifiants relus (SIREN de l'immatriculation, n° de TVA). */
@@ -76,7 +78,7 @@ export function laBoutique(m: Manifeste): Boutique | null {
       zones: v.livraison.zones.map((z) => ({ nom: z.nom, pays: z.pays, fraisCentimes: centimes(z.prix ?? v.livraison.prix),
         offerteDesCentimes: z.offerteDes === undefined ? offerte : z.offerteDes === null ? null : centimes(z.offerteDes),
         tranches: [...z.tranches].sort((a, b) => a.jusqua - b.jusqua).map((t) => ({ jusquaKg: t.jusqua, fraisCentimes: centimes(t.prix) })) })) },
-    remise: v.remise ?? null,
+    remise: v.remise ?? null, avis: v.avis === true,
     vendeur: [e?.nom ?? m.nom, e?.adresse, e?.immatriculation, e?.tva ? `TVA ${e.tva}` : undefined, e?.courriel, e?.telephone].filter((x): x is string => Boolean(x)),
     electronique: { nom: e?.nom ?? m.nom, adresse: e?.adresse ?? null, pays: v.pays, siren: leSiren(e?.immatriculation), tva: laTva(e?.tva), courriel: e?.courriel ?? null },
   };
