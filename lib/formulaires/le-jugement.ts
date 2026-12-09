@@ -21,8 +21,15 @@ export const DUREE_DE_LA_PREUVE_S = 400 * 24 * 3600;
 /** Un plafond par adresse d'envoi (son empreinte, jamais l'adresse), par heure ; celui du projet ne compte pas le spam. */
 export const PLAFOND_PAR_ADRESSE_PAR_HEURE = 8;
 export const PLAFOND_PAR_PROJET_PAR_HEURE = 100;
-/** Le seul chemin qui reçoit la preuve : elle ne voyage pas sur les autres appels. */
+/** Le chemin du formulaire de contact, qui reçoit la preuve. */
 export const CHEMIN_DE_LA_PREUVE = '/api/forms/submit';
+/**
+ * Les seuls chemins qui reçoivent la preuve : le formulaire et le dépôt d'une ligne sans compte (`/api/depot/<projet>`,
+ * une réservation). Elle ne voyage pas sur les autres appels. INCIDENT 09/12 (tournage d'une démo) : la preuve n'allait
+ * qu'au formulaire ; une réservation de visiteur, sans phrase dans ses champs (« Atelier modelage »), était refusée comme
+ * envoyée « sans avoir ouvert la page ».
+ */
+export const CHEMINS_DE_LA_PREUVE = [CHEMIN_DE_LA_PREUVE, '/api/depot'] as const;
 
 export type MotifSpam = 'leurre-rempli' | 'trop-rapide' | 'texte-aleatoire' | 'sans-visite' | 'visite-trop-recente';
 export type Verdict = { readonly spam: false } | { readonly spam: true; readonly motif: MotifSpam; readonly detail: string };
