@@ -14,7 +14,7 @@ import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lAppDeLHote, leDomaineDesApps } from '@/lib/publication/les-adresses-des-apps';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { leBuildDesigne } from '@/lib/projets/les-projets';
-import { CHEMIN_DE_LA_PREUVE, DUREE_DE_LA_PREUVE_S, emettreLaPreuve, nomDeLaPreuve } from '@/lib/formulaires/le-jugement';
+import { CHEMINS_DE_LA_PREUVE, DUREE_DE_LA_PREUVE_S, emettreLaPreuve, nomDeLaPreuve } from '@/lib/formulaires/le-jugement';
 import { secretDeLaPreuve } from './les-formulaires-reels';
 import { leSiteDuProprietaireEstServi } from './les-abonnements-reels';
 import { laCarteDesDomainesReelle } from './les-domaines-reels';
@@ -76,7 +76,8 @@ export async function servirUnProjet(requete: Request, brut: string, chemin: rea
   // Chaque page servie porte la preuve de sa visite (l'heure, signée), que seul l'envoi d'un formulaire reçoit.
   const secret = secretDeLaPreuve();
   if (secret && r.statut === 200 && r.type.startsWith('text/html')) {
-    entetes.append('set-cookie', `${nomDeLaPreuve(id)}=${await emettreLaPreuve(id, Date.now(), secret)}; Path=${CHEMIN_DE_LA_PREUVE}; Max-Age=${DUREE_DE_LA_PREUVE_S}; HttpOnly; Secure; SameSite=Lax`);
+    const preuve = await emettreLaPreuve(id, Date.now(), secret);
+    for (const chemin of CHEMINS_DE_LA_PREUVE) entetes.append('set-cookie', `${nomDeLaPreuve(id)}=${preuve}; Path=${chemin}; Max-Age=${DUREE_DE_LA_PREUVE_S}; HttpOnly; Secure; SameSite=Lax`);
   }
   return new Response(new Uint8Array(r.corps), { status: r.statut, headers: entetes });
 }
