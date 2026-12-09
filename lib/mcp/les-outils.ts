@@ -161,6 +161,21 @@ export const DEFINITIONS = {
     description: 'Declares the videos of the app (src/videos.json, which you never write): an opening video at the top of a page, a film of the product, a tutorial. A page shows one with `<Video nom="…" ouverture />` from `@/briques/Video` (`ouverture`: plays by itself, muted, looping, without controls; otherwise the visitor starts it). With `url`, vavi downloads the file from the person\'s site under their declaration of rights (quote them in `rights`), checks it is a real MP4 or WebM and serves it. Without `url`, the video waits for its file, which the owner drops in the console (« Gérer le contenu » › Vidéos); until then its `poster` photo shows in its place, so the page is never empty: tell the person. A YouTube or Vimeo link the person gives is not a file: embed its player (`https://www.youtube-nocookie.com/embed/<id>`) in an iframe instead.',
     geste: (c, a) => g.poserDesVideos(c, a),
   }),
+  attach_files: def({
+    title: 'Put a file in a row', lecture: false,
+    entree: z.object({ project: projet,
+      rights: z.string().min(10).max(500).optional().describe('Required with any `url`: the person\'s own words, quoted, saying the file is theirs or that they may publish it.'),
+      files: z.array(z.object({
+        table: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/).describe('The table of app.json.'),
+        column: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/).describe('Its field of type `fichier` (any file) or `image` (JPEG, PNG, WebP).'),
+        row: z.string().max(64).optional().describe('The id of the row, if you know it.'),
+        where: z.record(z.string().max(500)).optional().describe('Otherwise, exact values of its fields that only this row has, e.g. { "langue": "Français" }.'),
+        url: z.string().url().max(2000).optional().describe('The direct https address of the file (15 MB at most). Leave it out for a file attached in the conversation: it cannot reach vavi, and the result gives the console link where the person drops it.'),
+        name: z.string().max(200).optional().describe('The file name the visitor downloads, e.g. Manuel-ONEBOT-S9-FR.pdf.'),
+      })).min(1).max(8) }),
+    description: 'Puts a file (a PDF manual, a price list, a photo) in the `fichier` or `image` field of a row of the app\'s data, never refuse the person for it. With `url`, vavi downloads it (https only), checks what it really is and stores it privately with the row, under the person\'s declaration of rights (quote them in `rights`); the database decides, as for the app itself. A file attached in the conversation cannot be sent through a tool: call without `url` and give the person the `drop_here` link, where they choose the file and press « Enregistrer ». Data is live: no publish needed for it.',
+    geste: (c, a) => g.deposerDesFichiers(c, a),
+  }),
   try_agent: def({
     title: 'Try an agent', lecture: false,
     entree: z.object({ project: projet, name: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/).describe('The agent of app.json `agents`.'),

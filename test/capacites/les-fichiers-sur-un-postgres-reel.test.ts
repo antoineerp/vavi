@@ -10,6 +10,7 @@ import { laMigrationDesPieces } from '@/lib/capacites/le-sql-des-capacites';
 import { SQL_DES_PIECES_ORPHELINES } from '@/lib/capacites/les-pieces-orphelines';
 import { unManifeste } from '../aides/un-manifeste';
 import { demarrer, POSTGRES_PRESENT, type UnPostgres } from '../aides/un-postgres';
+import { VISITEUR_SANS_COMPTE } from '@/lib/capacites/la-porte';
 
 const P = '1b0ac0c1-0000-4000-8000-000000000001';
 const S = schemaDuProjet(P)!;
@@ -18,7 +19,10 @@ const COLLEGUE = 'bbbbbbbb-0000-4000-8000-00000000000b';
 const M = unManifeste({ nature: 'app', fonctions: { coffre: true },
   roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }, { nom: 'salarie', libelle: 'Salarié', obtenu: 'invitation' }],
   tables: [{ nom: 'depense', libelle: 'Dépenses', appartenance: 'personnelle', lecture: ['gerant', 'salarie'], ecriture: ['gerant', 'salarie'],
-    champs: [{ nom: 'objet', libelle: 'Objet', type: 'texte' }, { nom: 'justificatif', libelle: 'Justificatif', type: 'fichier' }] }] });
+    champs: [{ nom: 'objet', libelle: 'Objet', type: 'texte' }, { nom: 'justificatif', libelle: 'Justificatif', type: 'fichier' }] },
+  // Une table que tous lisent (INCIDENT 09/12, OneBotBike : le manuel PDF de la page SAV).
+  { nom: 'manuel', libelle: 'Manuels', appartenance: 'publique', lecture: ['visiteur', 'gerant'], ecriture: ['gerant'],
+    champs: [{ nom: 'titre', libelle: 'Titre', type: 'texte' }, { nom: 'fichier', libelle: 'Fichier PDF', type: 'fichier' }] }] });
 
 const pour = (compte: string, fonction: string, args: Record<string, unknown>) =>
   `select public.plateforme_pour('${compte}', '${S}', '${fonction}', '${JSON.stringify(args).replace(/'/g, "''")}'::jsonb);`;
@@ -54,6 +58,15 @@ grant usage on schema storage to service_role; grant select on storage.objects t
     expect(pg.service(pour(MOI, 'piece_de_la_ligne', { p_table: 'depense', p_id: ligne, p_colonne: 'justificatif' })).sortie).toMatch(/taxi\.pdf/);
     expect(pg.service(pour(COLLEGUE, 'piece_de_la_ligne', { p_table: 'depense', p_id: ligne, p_colonne: 'justificatif' })).sortie).toBe('');
     expect(pg.service(pour(MOI, 'piece_de_la_ligne', { p_table: 'depense', p_id: ligne, p_colonne: 'objet' })).ok).toBe(false);
+  });
+  it('INCIDENT 09/12 — le visiteur sans compte ouvre la pièce d’une table que tous lisent, et celle-là seule', () => {
+    const manuel = pg.admin(`insert into ${S}.manuel (titre, owner_id) values ('Manuel FR', '${MOI}') returning id;`);
+    const piece = { chemin: `${P}/manuel/${manuel}/${'b'.repeat(24)}`, nom: 'manuel.pdf', type: 'application/pdf', taille: 9 };
+    expect(pg.service(pour(MOI, 'piece_joindre', { p_table: 'manuel', p_id: manuel, p_colonne: 'fichier', p_piece: piece })).ok).toBe(true);
+    expect(pg.service(pour(VISITEUR_SANS_COMPTE, 'piece_de_la_ligne', { p_table: 'manuel', p_id: manuel, p_colonne: 'fichier' })).sortie).toMatch(/manuel\.pdf/);
+    expect(pg.service(pour(VISITEUR_SANS_COMPTE, 'piece_de_la_ligne', { p_table: 'depense', p_id: ligne, p_colonne: 'justificatif' })).sortie).toBe('');
+    const joint = pg.service(pour(VISITEUR_SANS_COMPTE, 'piece_joindre', { p_table: 'manuel', p_id: manuel, p_colonne: 'fichier', p_piece: { ...piece, nom: 'x' } }));
+    expect(joint.ok).toBe(false);
   });
   it('le navigateur n’atteint ni les fonctions des pièces, ni ce que la base cite', () => {
     expect(pg.comme(MOI, `select ${S}.piece_de_la_ligne('depense', '${ligne}', 'justificatif');`).sortie).toMatch(/réservée à la plateforme/);

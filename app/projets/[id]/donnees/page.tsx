@@ -5,7 +5,8 @@
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { enTexte, leNomDUneLigne, seModifie, type Colonne, type TableDeLaConsole } from '@/lib/donnees/les-donnees';
+import { enTexte, estUnFichier, leNomDuFichier, leNomDUneLigne, seModifie, type Colonne, type TableDeLaConsole } from '@/lib/donnees/les-donnees';
+import { OCTETS_D_UNE_PIECE } from '@/lib/capacites/les-pieces-jointes';
 import { FONCTION_ABSENTE, type Ligne } from '@/lib/donnees/sur-supabase';
 import { leProjet } from './le-projet';
 import { enregistrer, importer, restaurer, supprimer } from './gestes';
@@ -147,7 +148,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <tr key={String(l.id)}>
                       <td>{seModifie(t, l) && <input type="checkbox" form="selection" name="ids" value={String(l.id)} aria-label={m.cocher(leNomDUneLigne(t, l))} />}</td>
                       {t.cycle && <td><span className="etat">{t.cycle.libelles[String(l.etat)] ?? String(l.etat ?? '—')}</span></td>}
-                      {t.colonnes.map((c) => <td key={c.nom}>{laCellule(c, l[c.nom], references, p.langue)}</td>)}
+                      {t.colonnes.map((c) => <td key={c.nom}>{estUnFichier(c) && leNomDuFichier(l[c.nom])
+                        ? <a href={lienDuFichier(id, t.nom, String(l.id), c.nom)}>{laCellule(c, l[c.nom], references, p.langue)}</a>
+                        : laCellule(c, l[c.nom], references, p.langue)}</td>)}
                       <td className="attenue">{enTexte({ type: 'date_heure' }, l.created_at, p.langue)}</td>
                       <td>{seModifie(t, l) ? <span className="ligne" style={{ flexWrap: 'nowrap' }}>
                         <Link href={lien({ ligne: String(l.id), page: String(page) })}>{m.modifier}</Link>
@@ -217,7 +220,9 @@ function LeFormulaire({ id, t, ligne, defauts = {}, depuis, references, m, langu
         {t.colonnes.map((c) => (
           <div key={c.nom} style={{ margin: '0.6rem 0' }}>
             <label htmlFor={`c-${c.nom}`}>{c.libelle}{c.obligatoire && c.ecrivable ? ' *' : ''}</label>
-            {!c.ecrivable ? <p className="attenue">{ligne ? enTexte(c, ligne[c.nom], langue) : '—'} · {m.nonEcrit}</p>
+            {estUnFichier(c) && ligne && !seModifie(t, ligne) ? <p className="attenue">{leNomDuFichier(ligne[c.nom]) ?? m.fichierAucun}</p>
+              : estUnFichier(c) ? <LeChampDuFichier id={id} table={t.nom} ligne={ligneId} c={c} valeur={ligne?.[c.nom]} m={m} />
+              : !c.ecrivable ? <p className="attenue">{ligne ? enTexte(c, ligne[c.nom], langue) : '—'} · {m.nonEcrit}</p>
               : c.type === 'booleen' ? <input id={`c-${c.nom}`} type="checkbox" name={c.nom} defaultChecked={ligne?.[c.nom] === true} />
               : c.type === 'texte_long' ? <textarea id={`c-${c.nom}`} name={c.nom} defaultValue={valeur(c)} rows={4} required={c.obligatoire} />
               : c.type === 'choix' ? <select id={`c-${c.nom}`} name={c.nom} defaultValue={valeur(c)} required={c.obligatoire}><option value="">{m.choisir}</option>{(c.valeurs ?? []).map((v) => <option key={v} value={v}>{v}</option>)}</select>
@@ -233,6 +238,29 @@ function LeFormulaire({ id, t, ligne, defauts = {}, depuis, references, m, langu
         <input type="hidden" name="seule" value={ligneId} />
         <details><summary>{m.supprimer}</summary><button type="submit" className="discret" style={{ marginTop: '0.5rem' }}>{m.supprimerQ}</button></details>
       </form>}
+    </div>
+  );
+}
+
+/** L'adresse où la console ouvre le fichier d'une ligne (`./fichier/route.ts`). */
+const lienDuFichier = (id: string, table: string, ligne: string, colonne: string): string =>
+  `/projets/${id}/donnees/fichier?${new URLSearchParams({ table, ligne, colonne })}`;
+
+/**
+ * Le fichier d'une ligne dans son formulaire (Antoine, 09/12 : « vavi ne doit pas empêcher de déposer des fichiers ») :
+ * celui déposé, à ouvrir ou retirer, et le champ où en choisir un autre ; il part avec « Enregistrer ».
+ */
+function LeChampDuFichier({ id, table, ligne, c, valeur, m }: { id: string; table: string; ligne: string | null; c: Colonne; valeur: unknown; m: Mots }) {
+  const nom = leNomDuFichier(valeur);
+  const mo = OCTETS_D_UNE_PIECE / 1024 / 1024;
+  return (
+    <div>
+      {nom && ligne ? <p className="ligne" style={{ margin: '0.25rem 0' }}>
+        <span>{m.fichierActuel} <a href={lienDuFichier(id, table, ligne, c.nom)}>{nom}</a></span>
+        <label className="ligne attenue"><input type="checkbox" name={`retirer.${c.nom}`} /> {m.fichierRetirer}</label>
+      </p> : <p className="attenue" style={{ margin: '0.25rem 0' }}>{m.fichierAucun}</p>}
+      <input id={`c-${c.nom}`} name={c.nom} type="file" accept={c.type === 'image' ? 'image/jpeg,image/png,image/webp' : undefined} />
+      <p className="attenue" style={{ margin: '0.25rem 0' }}>{c.type === 'image' ? m.fichierAideImage(mo) : m.fichierAide(mo)}</p>
     </div>
   );
 }

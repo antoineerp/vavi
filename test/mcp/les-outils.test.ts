@@ -492,6 +492,42 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect((c.magasin as ReturnType<typeof unMagasinEnMemoire>).ecrits.some((k) => k.startsWith(`videos/${project}/`))).toBe(true);
     expect((await refus('apply_changes', { project, work_session, why: 'écrire les vidéos', changes: [{ path: 'src/videos.json', content: '{}' }] })).code).toBe('fichier_du_cadre');
   });
+  it('INCIDENT 09/12 — attach_files range un fichier dans la ligne nommée par ses valeurs ; sans adresse, le lien de la console où la personne le dépose', async () => {
+    const app = JSON.parse(derive('app.json', unManifeste({ nature: 'site', nom: 'Le vélo', roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }], tables: [{ nom: 'manuels', libelle: 'Manuels', appartenance: 'publique',
+      lecture: ['visiteur'], ecriture: ['gerant'], champs: [{ nom: 'langue', libelle: 'Langue', type: 'texte' }, { nom: 'fichier', libelle: 'Fichier PDF', type: 'fichier' }] }] })));
+    const p = await ok('create_project', { app_json: app });
+    const project = String(p.project);
+    const LIGNE = '11111111-2222-4333-8444-555555555555';
+    const ranges: { cible: unknown; nom: string; type: string | null; taille: number; compte: string }[] = [];
+    Object.assign(c, { resolveur: async () => ['93.184.216.34'],
+      sortie: (async (u: string) => new Response(u.endsWith('.html') ? '<!doctype html><html></html>' : '%PDF-1.7 manuel', { status: 200 })) as typeof fetch,
+      lignes: {
+        trouver: async (_p: string, _t: string, egal: Record<string, string>) => ({ lu: true, valeur: egal.langue === 'Français' ? [LIGNE] : egal.langue === 'Tous' ? [LIGNE, LIGNE] : [] }),
+        joindre: async (_p: string, compte: string, cible: unknown, f: { nom: string; type: string | null; octets: Uint8Array }) => {
+          ranges.push({ cible, nom: f.nom, type: f.type, taille: f.octets.length, compte }); return { lu: true, valeur: { nom: f.nom, taille: f.octets.length } };
+        },
+      } });
+    const r = await ok('attach_files', { project, rights: 'Antoine : « ce sont mes manuels »', files: [
+      { table: 'manuels', column: 'fichier', where: { langue: 'Français' }, url: 'https://onebot.fr/docs/manuel-fr.pdf' },
+      { table: 'manuels', column: 'fichier', where: { langue: 'Anglais' } },
+      { table: 'manuels', column: 'fichier', where: { langue: 'Tous' }, url: 'https://onebot.fr/x.pdf' },
+      { table: 'manuels', column: 'fichier', row: LIGNE, url: 'https://onebot.fr/page.html' },
+      { table: 'manuels', column: 'langue', row: LIGNE, url: 'https://onebot.fr/x.pdf' },
+      { table: 'manuels', column: 'fichier', row: LIGNE },
+    ] });
+    const dits = r.files as Record<string, unknown>[];
+    expect(dits[0]).toMatchObject({ result: 'file set', name: 'manuel-fr.pdf', row: LIGNE });
+    expect(ranges).toEqual([{ cible: { table: 'manuels', id: LIGNE, colonne: 'fichier' }, nom: 'manuel-fr.pdf', type: 'application/pdf', taille: 15, compte: MOI }]);
+    expect(String(dits[1]!.result)).toMatch(/no row/);
+    expect(String(dits[2]!.result)).toMatch(/2 rows/);
+    expect(String(dits[3]!.result)).toMatch(/web page, not the file/);
+    expect(dits[4]).toMatchObject({ file_fields: ['manuels.fichier'] });
+    expect(dits[5]).toMatchObject({ result: 'waiting for the person', drop_here: `https://vavi.test/projets/${project}/donnees?table=manuels&ligne=${LIGNE}` });
+    // Sans les mots de la personne sur ses droits, rien n'est lu : le lien de dépôt est rendu.
+    const sans = await ok('attach_files', { project, files: [{ table: 'manuels', column: 'fichier', row: LIGNE, url: 'https://onebot.fr/manuel.pdf' }] });
+    expect(String((sans.files as Record<string, unknown>[])[0]!.result)).toMatch(/no declaration of rights/);
+    expect(ranges).toHaveLength(1);
+  });
   it('26/11 — try_agent fait tourner l’agent du build vert sur une copie, et rend son résultat, son journal, son erreur avec sa ligne', async () => {
     const app = { ...APP_JSON,
       agents: [{ nom: 'tri', libelle: 'Tri', dit: 'Classe les demandes chaque matin.', reveil: { type: 'horaire', cadence: 'quotidien', heure: 7 } }] };

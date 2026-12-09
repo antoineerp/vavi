@@ -6,7 +6,9 @@
  * cycle. Le résultat revient à la page par son adresse.
  */
 import { redirect } from 'next/navigation';
-import { lesLignesDuTexte, relireLaSaisie, type LigneDuTexte } from '@/lib/donnees/les-donnees';
+import { lesFichiersDeLaSaisie, lesLignesDuTexte, relireLaSaisie, type LigneDuTexte } from '@/lib/donnees/les-donnees';
+import { joindreUnePiece, retirerUnePiece } from '@/lib/capacites/les-pieces-jointes';
+import { lesPiecesReelles } from '@/app/_partage/les-fichiers-reels';
 import { lesLignesAImporter } from '@/lib/donnees/l-import';
 import { leProjet } from './le-projet';
 
@@ -27,16 +29,39 @@ export async function enregistrer(id: string, table: string, ligne: string | nul
   if (!t) retour(id, { erreur: 'table' });
   const saisie: Record<string, string> = {};
   for (const [k, v] of formulaire.entries()) if (typeof v === 'string') saisie[k] = v;
+  // Les fichiers choisis (une colonne `fichier` ou `image`) : déposés après la ligne, par le chemin des pièces jointes.
+  const fichiers = lesFichiersDeLaSaisie(t!, formulaire.entries(), (v): v is File => v instanceof File);
   const r = relireLaSaisie(t!, saisie, ligne === null);
   const vue = laVue(depuis);
-  if (!r.ok) retour(id, { table, ...vue, ...(ligne ? { ligne } : { nouvelle: '1' }), erreur: 'saisie', champ: r.champ, pourquoi: r.pourquoi });
-  if (!r.ok) return;
-  const e = await p.donnees.ecrire(p.schema, table, ligne, r.valeurs, p.compte, t!.cycle ? t!.cycle.ouverts : null);
-  // Le champ que la base nomme, dit par son libellé.
-  if (!e.lu) retour(id, { table, ...vue, ...(ligne ? { ligne } : { nouvelle: '1' }), erreur: 'base', pourquoi: t!.colonnes.reduce((a, c) => a.replace(`« ${c.nom} »`, `« ${c.libelle} »`), e.pourquoi) });
-  if (e.lu && !e.valeur) retour(id, { table, ...vue, erreur: 'figee' });
+  // Une ligne sans autre champ écrivable que ses fichiers : rien d'autre à écrire.
+  const seulementDesFichiers = !r.ok && r.pourquoi === 'aucune valeur' && ligne !== null && (fichiers.deposes.length + fichiers.retires.length) > 0;
+  if (!r.ok && !seulementDesFichiers) retour(id, { table, ...vue, ...(ligne ? { ligne } : { nouvelle: '1' }), erreur: 'saisie', champ: r.champ, pourquoi: r.pourquoi });
+  let ecrite = ligne;
+  if (r.ok) {
+    const e = await p.donnees.ecrire(p.schema, table, ligne, r.valeurs, p.compte, t!.cycle ? t!.cycle.ouverts : null);
+    // Le champ que la base nomme, dit par son libellé.
+    if (!e.lu) retour(id, { table, ...vue, ...(ligne ? { ligne } : { nouvelle: '1' }), erreur: 'base', pourquoi: t!.colonnes.reduce((a, c) => a.replace(`« ${c.nom} »`, `« ${c.libelle} »`), e.pourquoi) });
+    if (e.lu && !e.valeur) retour(id, { table, ...vue, erreur: 'figee' });
+    if (e.lu && e.valeur && typeof e.valeur.id === 'string') ecrite = e.valeur.id;
+  }
+  // INCIDENT 09/12 (OneBotBike, « Manuels ») : la console n'offrait aucun moyen de déposer le fichier d'une ligne, et Claude
+  // renvoyait la personne vers elle. La pièce passe par le même chemin que celle de l'app : la base décide (sous la RLS du
+  // propriétaire), le fichier va au seau privé sous le chemin de SA ligne.
+  if (ecrite && (fichiers.deposes.length || fichiers.retires.length)) {
+    const pieces = lesPiecesReelles();
+    for (const d of fichiers.deposes) {
+      const j = await joindreUnePiece(id, p.compte, { table, id: ecrite, colonne: d.colonne },
+        { nom: d.fichier.name || 'fichier', octets: new Uint8Array(await d.fichier.arrayBuffer()), type: d.fichier.type || null }, pieces);
+      if (!j.lu) retour(id, { table, ...vue, ligne: ecrite, erreur: 'piece', pourquoi: j.pourquoi });
+      console.log(`[donnees] ${id.slice(0, 8)} ${table} fichier déposé dans ${d.colonne} (${d.fichier.size} octets)`);
+    }
+    for (const colonne of fichiers.retires) {
+      const j = await retirerUnePiece(id, p.compte, { table, id: ecrite, colonne }, pieces);
+      if (!j.lu) retour(id, { table, ...vue, ligne: ecrite, erreur: 'piece', pourquoi: j.pourquoi });
+    }
+  }
   console.log(`[donnees] ${id.slice(0, 8)} ${table} ${ligne ? 'modifiée' : 'ajoutée'}`);
-  retour(id, { table, ...vue, fait: ligne ? 'modifiee' : 'ajoutee' });
+  retour(id, { table, ...vue, fait: fichiers.deposes.length ? 'fichier' : ligne ? 'modifiee' : 'ajoutee' });
 }
 
 /**

@@ -49,6 +49,39 @@ export function lesTablesDeLaConsole(m: Manifeste): readonly TableDeLaConsole[] 
   });
 }
 
+/** PURE — une colonne `fichier` ou `image` : la base y garde une pièce jointe, déposée par le chemin des pièces, jamais saisie. */
+export const estUnFichier = (c: Pick<Colonne, 'type'>): boolean => c.type === 'fichier' || c.type === 'image';
+
+/** PURE — le nom d'une pièce jointe lue dans sa colonne (`{ chemin, nom, type, taille }`) ; `null` : aucune. */
+export function leNomDuFichier(v: unknown): string | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.chemin !== 'string' || !o.chemin) return null;
+  const nom = typeof o.nom === 'string' && o.nom.trim() ? o.nom.trim() : 'fichier';
+  return typeof o.taille === 'number' && o.taille > 0 ? `${nom} (${laTaille(o.taille)})` : nom;
+}
+
+const laTaille = (o: number): string => (o >= 1024 * 1024 ? `${(o / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(o / 1024))} Ko`);
+
+/**
+ * PURE — les fichiers choisis dans le formulaire d'une ligne (Antoine, 09/12 : « vavi ne doit pas empêcher de déposer des
+ * fichiers ») : chaque colonne `fichier` ou `image` de la table reçoit le fichier choisi sous son nom, ou se vide si
+ * `retirer.<colonne>` est coché. Un champ de fichier laissé vide ne change rien.
+ */
+export function lesFichiersDeLaSaisie<F extends { readonly size: number; readonly name: string }>(
+  t: Pick<TableDeLaConsole, 'colonnes'>, entrees: Iterable<readonly [string, unknown]>, estUnFichierRecu: (v: unknown) => v is F,
+): { readonly deposes: readonly { readonly colonne: string; readonly fichier: F }[]; readonly retires: readonly string[] } {
+  const colonnes = new Set(t.colonnes.filter(estUnFichier).map((c) => c.nom));
+  const deposes: { colonne: string; fichier: F }[] = [];
+  const retires: string[] = [];
+  for (const [k, v] of entrees) {
+    if (colonnes.has(k) && estUnFichierRecu(v) && v.size > 0 && !deposes.some((d) => d.colonne === k)) deposes.push({ colonne: k, fichier: v });
+    const r = /^retirer\.(.+)$/.exec(k)?.[1];
+    if (r && colonnes.has(r) && (v === 'on' || v === 'oui') && !retires.includes(r)) retires.push(r);
+  }
+  return { deposes, retires: retires.filter((r) => !deposes.some((d) => d.colonne === r)) };
+}
+
 /** PURE — la ligne change-t-elle encore (hors cycle, toujours) ? */
 export const seModifie = (t: TableDeLaConsole, ligne: Readonly<Record<string, unknown>>): boolean =>
   !t.cycle || (typeof ligne.etat === 'string' && t.cycle.ouverts.includes(ligne.etat));
@@ -94,7 +127,7 @@ export function leNomDUneLigne(t: TableDeLaConsole, ligne: Readonly<Record<strin
 export function enTexte(c: Pick<Colonne, 'type'>, v: unknown, langue: 'fr' | 'en'): string {
   if (v === null || v === undefined || v === '') return '—';
   if (c.type === 'booleen') return v ? (langue === 'fr' ? 'oui' : 'yes') : (langue === 'fr' ? 'non' : 'no');
-  if (c.type === 'image' || c.type === 'fichier') return langue === 'fr' ? 'fichier' : 'file';
+  if (estUnFichier(c)) return leNomDuFichier(v) ?? (langue === 'fr' ? 'fichier' : 'file');
   if (c.type === 'date_heure' && typeof v === 'string') return new Date(v).toLocaleString(langue === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Europe/Paris' });
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);

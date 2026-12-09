@@ -39,9 +39,17 @@ export const refus = (statut: Refus['statut'], error: string, detail?: string): 
  * les colonnes `fichier` d'app.json, que la base tient), toujours derrière un compte membre ; l'IA (`fonctions.ia`), qui
  * dépense sur la clé du propriétaire, aussi.
  */
-export type Service = Capacite | 'pieces' | 'ia';
+export type Service = Capacite | 'pieces' | 'pieces_lues' | 'ia';
 
-export const derriereUnCompte = (c: Service): boolean => c === 'pieces' || c === 'ia' || CAPACITES_DERRIERE_UN_COMPTE.includes(c);
+/**
+ * `pieces_lues` : OUVRIR la pièce d'une ligne. La base seule décide qui la voit (`piece_de_la_ligne`, la règle de lecture
+ * de sa table) : un visiteur sans compte ouvre celle d'une table lue par tous (INCIDENT 09/12, OneBotBike : le manuel PDF
+ * de la page SAV, table lue par « tous », restait fermé au visiteur, la porte exigeant un compte membre).
+ */
+export const derriereUnCompte = (c: Service): boolean => c === 'pieces' || c === 'ia' || (c !== 'pieces_lues' && CAPACITES_DERRIERE_UN_COMPTE.includes(c));
+
+/** Le compte au nom duquel la base répond à un visiteur sans compte : aucun rôle, aucune ligne à lui ; il ne voit que ce que tous voient. */
+export const VISITEUR_SANS_COMPTE = '00000000-0000-0000-0000-000000000000';
 
 /** Le jeton d'une requête : `Authorization: Bearer …`. */
 export const leJeton = (entete: string | null): string | null => /^Bearer\s+(\S+)$/i.exec(entete ?? '')?.[1] ?? null;
@@ -51,7 +59,7 @@ export async function ouvrirLaPorte(d: DependancesDeLaPorte, projet: string, cap
   const m = await d.leManifeste(projet);
   if (!m.lu) return refus(503, 'base indisponible');
   if (!m.valeur) return refus(404, 'projet inconnu');
-  if (capacite !== 'pieces' && !m.valeur.fonctions[capacite]) return refus(404, `cette app ne déclare pas la fonction ${capacite}`, `déclarez \`fonctions.${capacite}\` dans app.json`);
+  if (capacite !== 'pieces' && capacite !== 'pieces_lues' && !m.valeur.fonctions[capacite]) return refus(404, `cette app ne déclare pas la fonction ${capacite}`, `déclarez \`fonctions.${capacite}\` dans app.json`);
   let compte: string | null = jeton ? await d.laPersonne(jeton) : null;
   if (derriereUnCompte(capacite)) {
     if (!compte) return refus(401, 'connectez-vous d’abord');

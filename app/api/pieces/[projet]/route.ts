@@ -9,19 +9,24 @@ import { laPorte, leCorpsJson, reponse } from '@/app/_partage/les-capacites-reel
 import { lesOrphelinesReelles, lesPiecesReelles, unFichier } from '@/app/_partage/les-fichiers-reels';
 import { joindreUnePiece, lireLaCible, ouvrirUnePiece, retirerUnePiece, OCTETS_D_UNE_PIECE } from '@/lib/capacites/les-pieces-jointes';
 import { effacerLesPiecesOrphelinesSiDu } from '@/lib/capacites/les-pieces-orphelines';
+import { VISITEUR_SANS_COMPTE } from '@/lib/capacites/la-porte';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(requete: Request, { params }: { params: Promise<{ projet: string }> }) {
   const { projet } = await params;
-  const porte = await laPorte(requete, projet, 'pieces', { fenetreS: 600, parProjet: 2000, parCompte: 120 });
+  const multipart = (requete.headers.get('content-type') ?? '').includes('multipart/form-data');
+  const json = multipart ? {} : await leCorpsJson(requete);
+  // OUVRIR s'offre aussi au visiteur sans compte : la base décide qui voit la ligne (`pieces_lues`, la-porte.ts).
+  const ouvrir = !multipart && json.geste === 'ouvrir';
+  const porte = await laPorte(requete, projet, ouvrir ? 'pieces_lues' : 'pieces', { fenetreS: 600, parProjet: 2000, parCompte: 120 });
   if (!porte.ouverte) return reponse(porte.statut, porte.corps);
-  const compte = porte.compte!;
+  const compte = porte.compte ?? VISITEUR_SANS_COMPTE;
   const d = lesPiecesReelles();
   // Ce que plus aucune ligne ne cite part du seau, au plus toutes les 30 min : jamais sur le chemin de la réponse.
   void effacerLesPiecesOrphelinesSiDu(lesOrphelinesReelles());
 
-  if ((requete.headers.get('content-type') ?? '').includes('multipart/form-data')) {
+  if (multipart) {
     const forme = await requete.formData().catch(() => null);
     const f = forme?.get('fichier');
     if (!forme || !f || typeof f === 'string') return reponse(400, { error: 'le formulaire porte le fichier dans « fichier »' });
@@ -32,7 +37,7 @@ export async function POST(requete: Request, { params }: { params: Promise<{ pro
     return r.lu ? reponse(200, r.valeur) : reponse(409, { error: r.pourquoi });
   }
 
-  const corps = await leCorpsJson(requete);
+  const corps = json;
   const cible = lireLaCible(corps);
   if (!cible.lu) return reponse(400, { error: cible.pourquoi });
   if (corps.geste === 'ouvrir') {
