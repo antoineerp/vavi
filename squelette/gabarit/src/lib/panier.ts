@@ -46,6 +46,7 @@ export const panier = {
   changer(table: string, id: string, quantite: number, option?: string): void { poser(lignes.map((l) => (meme(l, table, id, option) ? { ...l, quantite } : l))); },
   retirer(table: string, id: string, option?: string): void { poser(lignes.filter((l) => !meme(l, table, id, option))); },
   vider(): void { poser([]); },
+  contient(table: string, id: string, option?: string): boolean { return lignes.some((l) => meme(l, table, id, option)); },
 };
 
 /** Les lignes du panier, à jour dans chaque composant qui les lit. */
@@ -77,6 +78,8 @@ export interface Acheteur {
   readonly nom: string; readonly courriel: string; readonly telephone?: string; readonly retrait?: boolean;
   /** Une entreprise qui achète : sa facture électronique porte sa raison sociale, son SIREN, son n° de TVA. */
   readonly societe?: string; readonly siren?: string; readonly tva?: string;
+  /** L'acheteur a coché lui-même le rappel par courriel de son panier s'il ne termine pas (un seul courriel). */
+  readonly rappel?: boolean;
   readonly adresse?: { readonly line1: string; readonly line2?: string; readonly postal_code: string; readonly city: string; readonly country: string };
 }
 
@@ -89,6 +92,13 @@ export type PaiementOuvert = { readonly url: string } | { readonly secret: strin
 /** Ouvre le paiement : la plateforme crée la commande au prix de la base ; `page` relie le paiement à la visite. */
 export const payer = (l: readonly LigneDuPanier[], acheteur: Acheteur, retour: string, code: string): Promise<Resultat<PaiementOuvert>> =>
   appelerLaPlateforme<PaiementOuvert>('pay/<projet>/checkout', { lignes: l, acheteur, successUrl: retour, cancelUrl: retour, integree: true, page: pageCourante(), ...(code ? { code } : {}) });
+
+/**
+ * Le panier rappelé par courriel : le lien porte `reprendre=<commande>.<jeton>` ; la plateforme rend ses articles (le jeton
+ * fait foi), qui reviennent au panier. Le prix reste lu en base, comme pour tout panier.
+ */
+export const reprendre = (code: string): Promise<Resultat<{ readonly lignes: readonly LigneDuPanier[] }>> =>
+  appelerLaPlateforme<{ readonly lignes: readonly LigneDuPanier[] }>('pay/<projet>/reprendre', { reprendre: code });
 
 /** Un montant en centimes, dans la devise et la langue de l'app. */
 export function enDevise(centimes: number, devise: string, langue: string): string {
