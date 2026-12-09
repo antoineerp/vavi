@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { leCompteACreer, leCompteDuProjet, lEtatDuCompte, lInscription, lireLEtat, type ComptesRelies } from '@/lib/stripe-connect/le-compte';
+import { laCleDeCreation, leCompteACreer, leCompteDuProjet, lEtatDuCompte, lInscription, lireLEtat, type ComptesRelies } from '@/lib/stripe-connect/le-compte';
 import { CHEMIN_DE_LA_MIGRATION_DE_STRIPE_CONNECT, laMigrationDeStripeConnect } from '@/lib/stripe-connect/le-sql-de-stripe-connect';
 import type { AppelStripe } from '@/lib/vente/stripe';
 
@@ -38,7 +38,19 @@ describe('le compte Stripe du propriétaire', () => {
     expect(await leCompteDuProjet({ appel: s.appel, cle: 'sk_vavi', comptes }, P, PRE)).toEqual({ lu: true, valeur: 'acct_1ABCdef' });
     expect(await leCompteDuProjet({ appel: s.appel, cle: 'sk_vavi', comptes }, P, PRE)).toEqual({ lu: true, valeur: 'acct_1ABCdef' });
     expect(s.appels).toHaveLength(1);
-    expect(s.appels[0]!.headers['idempotency-key']).toBe(`vavi-compte-${P}`);
+    expect(s.appels[0]!.headers['idempotency-key']).toMatch(new RegExp(`^vavi-compte-${P}-\\d+$`));
+  });
+  it('09/12 — un refus d’hier n’est pas rejoué : un nouvel essai plus tard porte une autre clé d’idempotence, un double clic la même', async () => {
+    const s = unStripe({});
+    const comptes = desComptes();
+    const hier = Date.parse('2026-12-08T17:00:00Z');
+    await leCompteDuProjet({ appel: s.appel, cle: 'sk_vavi', comptes }, P, PRE, hier);
+    await leCompteDuProjet({ appel: s.appel, cle: 'sk_vavi', comptes }, P, PRE, hier + 2_000);
+    await leCompteDuProjet({ appel: s.appel, cle: 'sk_vavi', comptes }, P, PRE, Date.parse('2026-12-09T09:18:00Z'));
+    const cles = s.appels.map((x) => x.headers['idempotency-key']);
+    expect(cles[0]).toBe(cles[1]);
+    expect(cles[2]).not.toBe(cles[0]);
+    expect(laCleDeCreation(P, hier)).toBe(cles[0]);
   });
   it('un refus de Stripe est dit, et rien n’est gardé', async () => {
     const s = unStripe({});
