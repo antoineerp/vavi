@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { laCleDeCreation, leCompteACreer, leCompteDuProjet, lEtatDuCompte, lInscription, lireLEtat, type ComptesRelies } from '@/lib/stripe-connect/le-compte';
+import { laCleDeCreation, lesRetoursDeStripe, leCompteACreer, leCompteDuProjet, lEtatDuCompte, lInscription, lireLEtat, type ComptesRelies } from '@/lib/stripe-connect/le-compte';
 import { CHEMIN_DE_LA_MIGRATION_DE_STRIPE_CONNECT, laMigrationDeStripeConnect } from '@/lib/stripe-connect/le-sql-de-stripe-connect';
 import type { AppelStripe } from '@/lib/vente/stripe';
 
@@ -73,5 +73,17 @@ describe('le compte Stripe du propriétaire', () => {
   });
   it('la migration est exactement celle que sa source écrit', () => {
     expect(readFileSync(join(__dirname, '../..', CHEMIN_DE_LA_MIGRATION_DE_STRIPE_CONNECT), 'utf8')).toBe(laMigrationDeStripeConnect());
+  });
+});
+
+// Antoine, 09/12 : le client relie SON compte depuis son espace ; Stripe le ramène sur son site, jamais à la console.
+describe('où Stripe ramène', () => {
+  it('la console pour le propriétaire ; l’espace du client, à l’adresse de son site, pour l’invité', () => {
+    expect(lesRetoursDeStripe(P, 'https://www.vavi.dev', false, 'boutique.fr')).toEqual({ retour: `https://www.vavi.dev/projets/${P}/paiements?stripe=retour`, reprise: `https://www.vavi.dev/projets/${P}/paiements/stripe` });
+    expect(lesRetoursDeStripe(P, 'https://www.vavi.dev', true, 'Boutique.fr')).toEqual({ retour: 'https://boutique.fr/manage/paiements?stripe=retour', reprise: 'https://boutique.fr/manage/paiements/stripe' });
+    expect(lesRetoursDeStripe(P, 'https://www.vavi.dev', true, 'x/y@z')).toMatchObject({ retour: `https://www.vavi.dev/projets/${P}/paiements?stripe=retour` });
+  });
+  it('le compte est prérempli à l’adresse de qui ouvre l’inscription', () => {
+    expect(leCompteACreer({ courriel: 'client@boutique.fr', pays: 'fr', site: 'https://boutique.fr', nom: 'Boutique' }, P).get('email')).toBe('client@boutique.fr');
   });
 });

@@ -67,6 +67,12 @@ describe('les droits d’un invité', () => {
     expect(lEcranDeLEspace('versions')).toBeNull();
     expect(lesDroitsLus(['utilisateurs', 'messages', 'commandes', 'donnees'])).toEqual(['messages', 'donnees', 'commandes', 'utilisateurs']);
   });
+  // Antoine, 09/12 : le client relie lui-même SON compte Stripe, à son adresse.
+  it('« paiements » est un droit ; il ouvre l’écran des paiements de l’espace', () => {
+    expect(lesDroitsLus(['paiements', 'commandes'])).toEqual(['commandes', 'paiements']);
+    expect(lEcranDeLEspace('paiements')).toBe('paiements');
+    expect(ECRANS_DE_L_ESPACE.paiements.droit).toBe('paiements');
+  });
 });
 
 describe('le courriel au nom du site', () => {

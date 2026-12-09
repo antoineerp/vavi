@@ -15,8 +15,8 @@ import { laBoutique } from '@/lib/vente/la-boutique';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
 
 const MOTS = {
-  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', messages: 'Messages', donnees: 'Données', planning: 'Planning', commandes: 'Commandes', utilisateurs: 'Comptes', valider: 'À valider', agents: 'Agents', cles: 'Clés', connecteurs: 'Connecteurs', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
-  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', messages: 'Messages', donnees: 'Data', planning: 'Schedule', commandes: 'Orders', utilisateurs: 'Accounts', valider: 'To approve', agents: 'Agents', cles: 'Keys', connecteurs: 'Connectors', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
+  fr: { contenu: 'Textes et photos', visites: 'Visites', referencement: 'Référencement', messages: 'Messages', donnees: 'Données', planning: 'Planning', commandes: 'Commandes', paiements: 'Paiements', utilisateurs: 'Comptes', valider: 'À valider', agents: 'Agents', cles: 'Clés', connecteurs: 'Connecteurs', accueil: 'Accueil', sortir: 'Se déconnecter', avec: 'Espace géré par' },
+  en: { contenu: 'Texts and photos', visites: 'Visits', referencement: 'Search (SEO)', messages: 'Messages', donnees: 'Data', planning: 'Schedule', commandes: 'Orders', paiements: 'Payments', utilisateurs: 'Accounts', valider: 'To approve', agents: 'Agents', cles: 'Keys', connecteurs: 'Connectors', accueil: 'Home', sortir: 'Sign out', avec: 'Space managed by' },
 } as const;
 
 /**
@@ -33,7 +33,7 @@ export function lesEcransQuiServent(m: Manifeste | null): ReadonlySet<EcranDeLEs
   const tout = Object.keys(ECRANS_DE_L_ESPACE) as EcranDeLEspace[];
   const non = new Set<EcranDeLEspace>([
     ...(m.tables.length === 0 ? ['donnees' as const] : []), ...(m.tables.some((t) => t.periode) ? [] : ['planning' as const]),
-    ...(laBoutique(m) === null ? ['commandes' as const] : []), ...(m.roles.length === 0 ? ['utilisateurs' as const] : []),
+    ...(laBoutique(m) === null ? ['commandes' as const, 'paiements' as const] : []), ...(m.roles.length === 0 ? ['utilisateurs' as const] : []),
     ...(agents ? [] : ['agents' as const]), ...(agents || m.fonctions.courriel || m.fonctions.sms ? [] : ['valider' as const]),
   ]);
   return new Set(tout.filter((e) => !non.has(e)));

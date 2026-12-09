@@ -97,6 +97,7 @@ export const ECRANS_DE_L_ESPACE = {
   donnees: { ecran: 'donnees', droit: 'donnees' },
   planning: { ecran: 'planning', droit: 'donnees' },
   commandes: { ecran: 'commandes', droit: 'commandes' },
+  paiements: { ecran: 'paiements', droit: 'paiements' },
   utilisateurs: { ecran: 'utilisateurs', droit: 'utilisateurs' },
   valider: { ecran: 'a-valider', droit: 'a_valider' },
   agents: { ecran: 'agents', droit: 'agents' },
@@ -110,7 +111,7 @@ export const lEcranDeLEspace = (ecran: string): EcranDeLEspace | null =>
   (Object.entries(ECRANS_DE_L_ESPACE).find(([, e]) => e.ecran === ecran)?.[0] as EcranDeLEspace | undefined) ?? null;
 
 export function leCheminDeLEspace(projet: string, chemin: string): { readonly faire: 'reecrire' | 'rediriger'; readonly chemin: string } | null {
-  const m = /^\/manage(?:\/([a-z]+)(\/csv)?)?\/?$/.exec(chemin);
+  const m = /^\/manage(?:\/([a-z]+)(\/csv|\/stripe)?)?\/?$/.exec(chemin);
   if (m) {
     const ici = m[1] ?? '', csv = m[2] ?? '';
     if (!csv && (ici === '' || ici === 'entrer' || ici === 'sortir')) return { faire: 'reecrire', chemin: `/espace/${projet}${ici ? `/${ici}` : ''}` };
@@ -121,7 +122,7 @@ export function leCheminDeLEspace(projet: string, chemin: string): { readonly fa
   // middleware) : demandé par le navigateur, il y renvoie, à son adresse.
   const interne = /^\/espace\/([0-9a-f-]{36})(\/[a-z]+)?\/?$/.exec(chemin);
   if (interne && interne[1] === projet) return { faire: 'rediriger', chemin: `/manage${interne[2] ?? ''}` };
-  const retour = /^\/projets\/([0-9a-f-]{36})\/([a-z-]+)(\/csv)?\/?$/.exec(chemin);
+  const retour = /^\/projets\/([0-9a-f-]{36})\/([a-z-]+)(\/csv|\/stripe)?\/?$/.exec(chemin);
   if (retour && retour[1] === projet) {
     const ici = lEcranDeLEspace(retour[2]!);
     if (ici) return { faire: 'rediriger', chemin: `/manage/${ici}${retour[3] ?? ''}` };

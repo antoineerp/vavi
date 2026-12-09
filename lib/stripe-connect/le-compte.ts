@@ -103,3 +103,13 @@ export async function lEtatDuCompte(d: Omit<DependancesDeConnect, 'comptes'>, co
   const e = r.ok ? lireLEtat(x) : null;
   return e ? { lu: true, valeur: e } : { lu: false, pourquoi: erreur(x) };
 }
+
+/**
+ * PURE — où Stripe ramène : la console, ou dans l'espace du client, le site à l'adresse où il est entré (`hote` : l'hôte de
+ * la demande, que la session de l'espace tient déjà ; mal formé, la console).
+ */
+export function lesRetoursDeStripe(id: string, plateforme: string, espace: boolean, hote: string | null): { readonly retour: string; readonly reprise: string } {
+  const site = espace && hote && /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(hote) ? `https://${hote.toLowerCase()}` : null;
+  return site ? { retour: `${site}/manage/paiements?stripe=retour`, reprise: `${site}/manage/paiements/stripe` }
+    : { retour: `${plateforme}/projets/${id}/paiements?stripe=retour`, reprise: `${plateforme}/projets/${id}/paiements/stripe` };
+}
