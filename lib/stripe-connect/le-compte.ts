@@ -58,12 +58,21 @@ export function leCompteACreer(p: Prerempli, projet: string): URLSearchParams {
   return c;
 }
 
+/**
+ * La clé d'idempotence de la création (incident du 09/12) : Stripe garde 24 heures la réponse de la PREMIÈRE requête
+ * d'une clé, refus compris, et la rejoue à chaque requête de même clé. Une clé fixe par projet rejouait donc le refus
+ * d'hier (« complete your platform profile ») même une fois le profil rempli. La clé change à chaque fenêtre de
+ * 10 minutes : un double clic ne crée qu'un compte, un nouvel essai plus tard est vraiment rejoué. PURE.
+ */
+export const FENETRE_D_IDEMPOTENCE_MS = 10 * 60_000;
+export const laCleDeCreation = (projet: string, maintenant: number): string => `vavi-compte-${projet}-${Math.floor(maintenant / FENETRE_D_IDEMPOTENCE_MS)}`;
+
 /** Le compte relié du projet, créé chez Stripe s'il n'existe pas encore (une seule fois par projet). */
-export async function leCompteDuProjet(d: DependancesDeConnect, projet: string, p: Prerempli): Promise<Issue<string>> {
+export async function leCompteDuProjet(d: DependancesDeConnect, projet: string, p: Prerempli, maintenant: number = Date.now()): Promise<Issue<string>> {
   const deja = await d.comptes.lire(projet);
   if (!deja.lu) return deja;
   if (deja.valeur) return { lu: true, valeur: deja.valeur };
-  const r = await d.appel(`${API}/accounts`, { method: 'POST', headers: { ...entetes(d.cle), 'idempotency-key': `vavi-compte-${projet}` }, body: leCompteACreer(p, projet).toString() });
+  const r = await d.appel(`${API}/accounts`, { method: 'POST', headers: { ...entetes(d.cle), 'idempotency-key': laCleDeCreation(projet, maintenant) }, body: leCompteACreer(p, projet).toString() });
   const x = (await r.json().catch(() => ({}))) as { id?: unknown };
   if (!r.ok || typeof x.id !== 'string' || !COMPTE.test(x.id)) return { lu: false, pourquoi: erreur(x) };
   const g = await d.comptes.garder(projet, x.id);
