@@ -7,7 +7,8 @@
  */
 import { redirect } from 'next/navigation';
 import { laConsoleDuGeste } from '@/app/_partage/la-console';
-import { lesCommandesReelles } from '@/app/_partage/la-vente-reelle';
+import { leRemboursementReel, lesCommandesReelles } from '@/app/_partage/la-vente-reelle';
+import { rembourserUneCommande } from '@/lib/vente/le-remboursement';
 import { faireUnGesteSurLaCommande } from '@/lib/vente/les-commandes';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -23,4 +24,20 @@ export async function faireUnGeste(id: string, commande: string, geste: string, 
   const corps = r.corps as { etat?: string; averti?: boolean };
   console.log(`[commandes] ${id.slice(0, 8)} « ${geste} » sur ${commande.slice(0, 8)}`);
   return retour(id, { fait: corps.averti ? 'averti' : 'fait', etat: corps.etat ?? '' });
+}
+
+/**
+ * Rembourser une commande payée, en tout ou en partie (Antoine, 09/12) : Stripe rembourse sur le compte relié, la commande
+ * le garde, l'acheteur est prévenu ; « remettre en stock » pour le reste entier. Le montant se saisit en unités (12,50).
+ */
+export async function rembourser(id: string, commande: string, formulaire: FormData) {
+  if (!ID.test(id) || !ID.test(commande)) redirect('/projets');
+  // De l'argent rendu : dans l'espace du client, le droit « Paiements » (PR 271), pas seulement « Commandes ».
+  await laConsoleDuGeste(id, `/projets/${id}/commandes`, 'paiements');
+  const saisi = String(formulaire.get('montant') ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  const centimes = saisi === '' ? undefined : Number.isFinite(Number(saisi)) ? Math.round(Number(saisi) * 100) : NaN;
+  const r = await rembourserUneCommande(leRemboursementReel(), id, { id: commande, centimes, motif: String(formulaire.get('motif') ?? ''), restock: formulaire.get('restock') === 'oui' });
+  if (r.statut !== 200) return retour(id, { erreur: 'geste', detail: String((r.corps as { error?: unknown }).error ?? r.statut).slice(0, 300) });
+  console.log(`[commandes] ${id.slice(0, 8)} remboursement de ${String(r.corps.rembourse)} sur ${commande.slice(0, 8)}`);
+  return retour(id, { fait: r.corps.averti ? 'rembourse-averti' : 'rembourse' });
 }

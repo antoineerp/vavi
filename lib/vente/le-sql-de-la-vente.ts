@@ -30,6 +30,7 @@ export const FONCTIONS_DE_LA_VENTE = [
   'app_confirmer_une_vente(TEXT, TEXT, TEXT, INTEGER, TEXT)',
   'app_completer_une_commande(TEXT, TEXT, TEXT, TEXT, JSONB, TEXT)',
   'app_decompter_le_stock(TEXT, TEXT, TEXT, TEXT, INTEGER)',
+  'app_rembourser_une_commande(TEXT, TEXT, TEXT, INTEGER, TEXT)',
   'app_facturer_une_commande(TEXT, TEXT)',
   'app_lire_une_commande(TEXT, TEXT)',
 ] as const;
@@ -152,14 +153,33 @@ BEGIN
   RETURN v;
 END $$;
 
--- Le stock décompté, jamais sous zéro.
+-- Un remboursement fait chez Stripe, inscrit sur la commande une fois (par son identifiant Stripe) : Stripe est la vérité
+-- de l'argent, la commande en garde la trace. Rend la liste des remboursements ; NULL : aucune commande.
+CREATE OR REPLACE FUNCTION public.app_rembourser_une_commande(p_schema TEXT, p_id TEXT, p_remboursement TEXT, p_centimes INTEGER, p_motif TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE v JSONB; trouvee BOOLEAN;
+BEGIN
+  IF ${schemaRefuse()} OR coalesce(p_remboursement, '') = '' OR coalesce(p_centimes, 0) <= 0 THEN
+    RAISE EXCEPTION 'vente : remboursement refusé' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_schema || ' remboursement ' || p_id, 0));
+  EXECUTE format('SELECT true, coalesce(vente_remboursements, ''[]''::jsonb) FROM %I.${C} WHERE id::text = $1', p_schema) INTO trouvee, v USING p_id;
+  IF trouvee IS NULL THEN RETURN NULL; END IF;
+  IF v @> jsonb_build_array(jsonb_build_object('id', p_remboursement)) THEN RETURN v; END IF;
+  v := v || jsonb_build_array(jsonb_build_object('id', p_remboursement, 'centimes', p_centimes, 'le', now(), 'motif', nullif(trim(coalesce(p_motif, '')), '')));
+  EXECUTE format('UPDATE %I.${C} SET vente_remboursements = $2 WHERE id::text = $1', p_schema) USING p_id, v;
+  RETURN v;
+END $$;
+
+-- Le stock décompté, jamais sous zéro ; une quantité négative le remet (un remboursement). Un stock vide (illimité) le reste.
 CREATE OR REPLACE FUNCTION public.app_decompter_le_stock(p_schema TEXT, p_table TEXT, p_stock TEXT, p_id TEXT, p_quantite INTEGER)
 RETURNS NUMERIC
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
 DECLARE v NUMERIC;
 BEGIN
   IF ${schemaRefuse()} OR ${champRefuse('p_table')} OR ${champRefuse('p_stock')} THEN RAISE EXCEPTION 'vente : identifiant refusé' USING ERRCODE = '22023'; END IF;
-  EXECUTE format('UPDATE %I.%I SET %I = greatest(0, coalesce(%I, 0) - $2) WHERE id::text = $1 RETURNING %I', p_schema, p_table, p_stock, p_stock, p_stock)
+  EXECUTE format('UPDATE %I.%I SET %I = greatest(0, %I - $2) WHERE id::text = $1 AND %I IS NOT NULL RETURNING %I', p_schema, p_table, p_stock, p_stock, p_stock, p_stock)
     INTO v USING p_id, p_quantite;
   RETURN v;
 END $$;
@@ -214,6 +234,27 @@ DECLARE s TEXT;
 BEGIN
   FOR s IN SELECT table_schema FROM information_schema.tables WHERE table_name = '${C}' AND table_schema ~ '${SCHEMA_D_APP_SQL}' LOOP
     EXECUTE format('ALTER TABLE %I.${C} ADD COLUMN IF NOT EXISTS vente_code TEXT', s);
+  END LOOP;
+END $$;`,
+    SQL_DE_LA_VENTE.trim(), '',
+  ].join('\n');
+}
+
+export const CHEMIN_DE_LA_MIGRATION_DU_REMBOURSEMENT = 'supabase/migrations/20261209170000_le_remboursement.sql';
+
+/**
+ * PURE — LE REMBOURSEMENT (09/12) : la colonne `vente_remboursements` posée sur la commande de chaque boutique déjà là, puis
+ * toute la vente rejouée (CREATE OR REPLACE), dont `app_rembourser_une_commande` et le stock vide qui le reste. Rejouable.
+ */
+export function laMigrationDuRemboursement(): string {
+  return [
+    '-- LE REMBOURSEMENT — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/vente/le-sql-de-la-vente.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script. Rejouable.',
+    String.raw`DO $$
+DECLARE s TEXT;
+BEGIN
+  FOR s IN SELECT table_schema FROM information_schema.tables WHERE table_name = '${C}' AND table_schema ~ '${SCHEMA_D_APP_SQL}' LOOP
+    EXECUTE format('ALTER TABLE %I.${C} ADD COLUMN IF NOT EXISTS vente_remboursements JSONB', s);
   END LOOP;
 END $$;`,
     SQL_DE_LA_VENTE.trim(), '',

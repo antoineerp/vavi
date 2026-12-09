@@ -93,3 +93,28 @@ export async function ouvrirUneSessionStripe(appel: AppelStripe, cle: string, co
   if (s.integree) return typeof d.client_secret === 'string' ? { ouverte: true, id: d.id, secret: d.client_secret } : { ouverte: false, pourquoi };
   return typeof d.url === 'string' ? { ouverte: true, id: d.id, url: d.url } : { ouverte: false, pourquoi };
 }
+
+export type Remboursement = { readonly fait: true; readonly id: string; readonly centimes: number } | { readonly fait: false; readonly pourquoi: string };
+
+/**
+ * Rembourse un paiement fait par une session Checkout, sur le compte relié du propriétaire : la session dit son paiement
+ * (`payment_intent`), Stripe le rembourse de `centimes` (le reste payé au plus : Stripe refuse au-delà). `idempotence` : la
+ * même clé, le même remboursement, jamais deux (un double clic, un rejeu).
+ */
+export async function rembourserUnPaiement(appel: AppelStripe, cle: string, compte: string, r: {
+  readonly session: string; readonly centimes: number; readonly idempotence: string; readonly metadonnees: Readonly<Record<string, string>>;
+}): Promise<Remboursement> {
+  const entetes = { authorization: `Bearer ${cle}`, 'stripe-account': compte };
+  const s = await appel(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(r.session)}`, { method: 'GET', headers: entetes });
+  const session = (await s.json().catch(() => ({}))) as { payment_intent?: unknown; error?: { message?: unknown } };
+  const paiement = typeof session.payment_intent === 'string' ? session.payment_intent
+    : (session.payment_intent as { id?: unknown } | null)?.id;
+  if (!s.ok || typeof paiement !== 'string') return { fait: false, pourquoi: String(session.error?.message ?? 'Stripe ne retrouve pas le paiement de cette commande') };
+  const corps = new URLSearchParams({ payment_intent: paiement, amount: String(r.centimes) });
+  for (const [k, v] of Object.entries(r.metadonnees)) corps.set(`metadata[${k}]`, v.slice(0, 500));
+  const x = await appel('https://api.stripe.com/v1/refunds', { method: 'POST', body: corps.toString(),
+    headers: { ...entetes, 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': r.idempotence } });
+  const d = (await x.json().catch(() => ({}))) as { id?: unknown; amount?: unknown; status?: unknown; error?: { message?: unknown } };
+  if (!x.ok || typeof d.id !== 'string' || d.status === 'failed' || d.status === 'canceled') return { fait: false, pourquoi: String(d.error?.message ?? `Stripe n’a pas remboursé (${String(d.status ?? 'sans réponse')})`) };
+  return { fait: true, id: d.id, centimes: typeof d.amount === 'number' ? d.amount : r.centimes };
+}

@@ -27,6 +27,8 @@ export const COLONNES_DE_LA_VENTE: ReadonlyArray<{ readonly nom: string; readonl
   { nom: 'vente_facture', sql: 'jsonb', ts: 'Readonly<{ numero: string; rang: number; emise_le: string }> | null' },
   { nom: 'vente_jeton', sql: 'text', ts: 'string | null' },
   { nom: 'vente_code', sql: 'text', ts: 'string | null' },
+  /** Les remboursements faits depuis la console, par Stripe : chacun son identifiant Stripe, son montant, sa date, son motif. */
+  { nom: 'vente_remboursements', sql: 'jsonb', ts: 'ReadonlyArray<{ readonly id: string; readonly centimes: number; readonly le: string; readonly motif: string | null }> | null' },
 ];
 
 type Etat = 'a_payer' | 'payee' | 'expediee' | 'livree' | 'annulee';

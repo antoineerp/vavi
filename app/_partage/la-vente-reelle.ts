@@ -12,6 +12,7 @@ import { comptesSurSupabase } from '@/lib/stripe-connect/sur-supabase';
 import { CLE_DE_VAVI, CLE_PUBLIQUE_DE_VAVI, SECRET_DU_WEBHOOK_DE_VAVI } from '@/lib/stripe-connect/le-compte';
 import type { DependancesDeLaVente } from '@/lib/vente/la-vente';
 import type { DependancesDesCommandes, LaPersonne } from '@/lib/vente/les-commandes';
+import type { DependancesDuRemboursement } from '@/lib/vente/le-remboursement';
 import { agirPourUnCompte } from '@/lib/relais/agir-pour-un-compte';
 import { TABLE_DE_LA_COMMANDE } from '@/lib/backend/app/la-commande';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
@@ -59,6 +60,12 @@ export function lesCommandesReelles(): DependancesDesCommandes {
     courrier: courrier ? (m) => courrier({ ...m, repondreA: null }) : null,
     journal: (ligne) => { console.error(ligne); },
   };
+}
+
+/** Le remboursement depuis la console : la vente réelle (Stripe sur le compte relié), et le courrier de la plateforme. */
+export function leRemboursementReel(): DependancesDuRemboursement {
+  const courrier = leCourrierDeLaPlateforme();
+  return { ...laVenteReelle(), courrier: courrier ? (m) => courrier({ ...m, repondreA: null }) : null };
 }
 
 /** La personne d'une session d'app : son compte, son adresse et si elle l'a confirmée ; `null` : pas de session valide. */

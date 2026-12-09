@@ -124,14 +124,33 @@ BEGIN
   RETURN v;
 END $$;
 
--- Le stock décompté, jamais sous zéro.
+-- Un remboursement fait chez Stripe, inscrit sur la commande une fois (par son identifiant Stripe) : Stripe est la vérité
+-- de l'argent, la commande en garde la trace. Rend la liste des remboursements ; NULL : aucune commande.
+CREATE OR REPLACE FUNCTION public.app_rembourser_une_commande(p_schema TEXT, p_id TEXT, p_remboursement TEXT, p_centimes INTEGER, p_motif TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE v JSONB; trouvee BOOLEAN;
+BEGIN
+  IF p_schema IS NULL OR p_schema !~ '^app_[a-z0-9_]{1,59}$' OR coalesce(p_remboursement, '') = '' OR coalesce(p_centimes, 0) <= 0 THEN
+    RAISE EXCEPTION 'vente : remboursement refusé' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_schema || ' remboursement ' || p_id, 0));
+  EXECUTE format('SELECT true, coalesce(vente_remboursements, ''[]''::jsonb) FROM %I.commande WHERE id::text = $1', p_schema) INTO trouvee, v USING p_id;
+  IF trouvee IS NULL THEN RETURN NULL; END IF;
+  IF v @> jsonb_build_array(jsonb_build_object('id', p_remboursement)) THEN RETURN v; END IF;
+  v := v || jsonb_build_array(jsonb_build_object('id', p_remboursement, 'centimes', p_centimes, 'le', now(), 'motif', nullif(trim(coalesce(p_motif, '')), '')));
+  EXECUTE format('UPDATE %I.commande SET vente_remboursements = $2 WHERE id::text = $1', p_schema) USING p_id, v;
+  RETURN v;
+END $$;
+
+-- Le stock décompté, jamais sous zéro ; une quantité négative le remet (un remboursement). Un stock vide (illimité) le reste.
 CREATE OR REPLACE FUNCTION public.app_decompter_le_stock(p_schema TEXT, p_table TEXT, p_stock TEXT, p_id TEXT, p_quantite INTEGER)
 RETURNS NUMERIC
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
 DECLARE v NUMERIC;
 BEGIN
   IF p_schema IS NULL OR p_schema !~ '^app_[a-z0-9_]{1,59}$' OR p_table IS NULL OR p_table !~ '^[a-z_][a-z0-9_]{0,62}$' OR p_stock IS NULL OR p_stock !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'vente : identifiant refusé' USING ERRCODE = '22023'; END IF;
-  EXECUTE format('UPDATE %I.%I SET %I = greatest(0, coalesce(%I, 0) - $2) WHERE id::text = $1 RETURNING %I', p_schema, p_table, p_stock, p_stock, p_stock)
+  EXECUTE format('UPDATE %I.%I SET %I = greatest(0, %I - $2) WHERE id::text = $1 AND %I IS NOT NULL RETURNING %I', p_schema, p_table, p_stock, p_stock, p_stock, p_stock)
     INTO v USING p_id, p_quantite;
   RETURN v;
 END $$;
@@ -182,6 +201,8 @@ REVOKE ALL ON FUNCTION public.app_completer_une_commande(TEXT, TEXT, TEXT, TEXT,
 GRANT EXECUTE ON FUNCTION public.app_completer_une_commande(TEXT, TEXT, TEXT, TEXT, JSONB, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION public.app_decompter_le_stock(TEXT, TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.app_decompter_le_stock(TEXT, TEXT, TEXT, TEXT, INTEGER) TO service_role;
+REVOKE ALL ON FUNCTION public.app_rembourser_une_commande(TEXT, TEXT, TEXT, INTEGER, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.app_rembourser_une_commande(TEXT, TEXT, TEXT, INTEGER, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION public.app_facturer_une_commande(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.app_facturer_une_commande(TEXT, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION public.app_lire_une_commande(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
