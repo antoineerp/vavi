@@ -32,7 +32,9 @@ export const POLICES: ReadonlyMap<string, Police> = new Map([
   variable('nunito', 'Nunito', 'sans-serif'),
   variable('quicksand', 'Quicksand', 'sans-serif'),
   variable('syne', 'Syne', 'sans-serif'),
+  variable('geist', 'Geist', 'sans-serif'),
   variable('jetbrains-mono', 'JetBrains Mono', 'monospace'),
+  variable('geist-mono', 'Geist Mono', 'monospace'),
 ]);
 
 export const NOMS_DES_POLICES = [...POLICES.keys()] as [string, ...string[]];
