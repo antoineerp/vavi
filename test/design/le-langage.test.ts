@@ -160,3 +160,10 @@ describe('10/12 — un site de produit qu’Antoine trouve « vraiment très ré
     expect(t).toMatch(/two hairlines run down the whole page[\s\S]*Cards that show what they speak of[\s\S]*draw it: what comes in[\s\S]*numbered tabs rather than a list[\s\S]*light italic of the headline font[\s\S]*one shared material[\s\S]*name of the site set huge/);
   });
 });
+
+describe('10/12 — l’ouverture centrée permise quand le sujet l’entoure', () => {
+  it('le gabarit reste interdit, l’ouverture centrée entourée du sujet est dite permise', () => {
+    const l = CE_QUI_TRAHIT.find((x) => /centred hero/.test(x)) ?? '';
+    expect(l).toMatch(/pill badge[\s\S]*instead[\s\S]*A centred opening is right when the subject itself surrounds the title[\s\S]*only logos the person gave/);
+  });
+});
