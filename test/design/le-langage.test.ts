@@ -134,3 +134,36 @@ describe('les effets de la peau', () => {
     expect(LE_LANGAGE.join(' ')).toMatch(/Colour fades, it never sits in slabs/);
   });
 });
+
+describe('10/12 — un site de produit qu’Antoine trouve « vraiment très réussi » : des règles générales, rien de sa marque', () => {
+  const base = unManifeste({ nature: 'site' }).direction;
+  const gabarit = readFileSync('squelette/gabarit/src/styles/tokens.css', 'utf8');
+  it('la voix des étiquettes : une troisième police (souvent une mono) importée et posée sur le surtitre ; absente, celle du texte', () => {
+    const avec = { ...base, polices: { ...base.polices, etiquettes: 'Geist Mono' } };
+    expect(Direction.parse(avec).polices.etiquettes).toBe('Geist Mono');
+    const css = poserLesJetons(gabarit, avec);
+    expect(css).toMatch(/@import '@fontsource-variable\/geist-mono';/);
+    expect(css).toMatch(/--police-etiquette: ["']Geist Mono Variable/);
+    expect(css).toMatch(/--font-etiquette: var\(--police-etiquette\)/);
+    expect(lesEffets(avec)).toMatch(/@utility surtitre \{ font-family: var\(--police-etiquette/);
+    const sans = poserLesJetons(gabarit, base);
+    expect(sans).not.toMatch(/geist-mono/);
+    expect(/--police-etiquette: ([^;]*);/.exec(sans)?.[1]).toBe(/--police-texte: ([^;]*);/.exec(sans)?.[1]);
+  });
+  it('Geist et Geist Mono au catalogue, leurs paquets dans le gabarit', () => {
+    const pkg = readFileSync('squelette/gabarit/package.json', 'utf8');
+    expect(pkg).toMatch(/@fontsource-variable\/geist"[\s\S]*@fontsource-variable\/geist-mono"|@fontsource-variable\/geist-mono"[\s\S]*@fontsource-variable\/geist"/);
+    expect(leGuideAvantLeProjet().direction.join(' ')).toMatch(/three voices[\s\S]*`polices.etiquettes`[\s\S]*never pure white/);
+  });
+  it('ses formes entrent au langage commun, chacune avec sa forme', () => {
+    const t = LE_LANGAGE.join(' ');
+    expect(t).toMatch(/two hairlines run down the whole page[\s\S]*Cards that show what they speak of[\s\S]*draw it: what comes in[\s\S]*numbered tabs rather than a list[\s\S]*light italic of the headline font[\s\S]*one shared material[\s\S]*name of the site set huge/);
+  });
+});
+
+describe('10/12 — l’ouverture centrée permise quand le sujet l’entoure', () => {
+  it('le gabarit reste interdit, l’ouverture centrée entourée du sujet est dite permise', () => {
+    const l = CE_QUI_TRAHIT.find((x) => /centred hero/.test(x)) ?? '';
+    expect(l).toMatch(/pill badge[\s\S]*instead[\s\S]*A centred opening is right when the subject itself surrounds the title[\s\S]*only logos the person gave/);
+  });
+});

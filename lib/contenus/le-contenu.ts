@@ -105,7 +105,9 @@ export function avecLApparence(appJson: string, a: Apparence): { readonly ok: tr
   const direction = (json.direction && typeof json.direction === 'object' ? json.direction : {}) as Record<string, unknown>;
   // Les couleurs que la console ne montre pas (la seconde, l'ancre) restent : enregistrer l'apparence les effaçait (26/11).
   const avant = (direction.couleurs && typeof direction.couleurs === 'object' ? direction.couleurs : {}) as Record<string, unknown>;
-  const suivant = { ...json, direction: { ...direction, couleurs: { ...avant, ...a.couleurs }, polices: { ...a.polices }, rayon: a.rayon, ...(a.effets ?? {}), couleursDemandees: true } };
+  // La police des étiquettes (10/12), que la console ne montre pas, reste de même.
+  const policesAvant = (direction.polices && typeof direction.polices === 'object' ? direction.polices : {}) as Record<string, unknown>;
+  const suivant = { ...json, direction: { ...direction, couleurs: { ...avant, ...a.couleurs }, polices: { ...policesAvant, ...a.polices }, rayon: a.rayon, ...(a.effets ?? {}), couleursDemandees: true } };
   const r = lireLeManifeste(suivant);
   return r.ok ? { ok: true, texte: `${JSON.stringify(suivant, null, 2)}\n` } : { ok: false, detail: r.erreurs.join(' ; ') };
 }

@@ -89,6 +89,9 @@ export function jetonsDeLaPeau(direction: Manifeste['direction']): Readonly<Reco
     DUREE: DUREES[direction.mouvement ?? 'vivant'],
     POLICE_TITRES: pile(direction.polices.titres),
     POLICE_TEXTE: pile(direction.polices.texte),
+    // LA VOIX DES ÉTIQUETTES (10/12, site aimé d'Antoine) : surtitres, numéros, étiquettes dans une troisième police, souvent
+    // une mono ; absente, celle du texte. Ce qu'elle remplace : un surtitre toujours dans la police du texte.
+    POLICE_ETIQUETTES: pile(direction.polices.etiquettes ?? direction.polices.texte),
     RAYON: RAYONS[direction.rayon],
     // LA GRAISSE DES TITRES (28/11) : une seule pour toutes les pages et toutes les briques, tirée de la police des titres ;
     // un empattement se tient droit (400), une linéale a besoin de corps (600). Une page peut la forcer (`font-bold`).
@@ -98,7 +101,8 @@ export function jetonsDeLaPeau(direction: Manifeste['direction']): Readonly<Reco
 
 /** `tokens.css`, rempli depuis son gabarit. Un jeton du gabarit qu'aucune valeur ne remplit est une erreur. */
 export function poserLesJetons(gabarit: string, direction: Manifeste['direction']): string {
-  const paquets = [...new Set([direction.polices.titres, direction.polices.texte].map((n) => police(n).paquet))];
+  const noms = [direction.polices.titres, direction.polices.texte, direction.polices.etiquettes].filter((n): n is string => !!n);
+  const paquets = [...new Set(noms.map((n) => police(n).paquet))];
   const jetons: Readonly<Record<string, string>> = {
     ...jetonsDeLaPeau(direction),
     POLICES: paquets.map((p) => `@import '${p}';`).join('\n'),
@@ -138,7 +142,7 @@ export const LA_GRAMMAIRE: readonly (readonly [string, string])[] = [
   ['titre-ouverture', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2.75rem, 1.6rem + 5.4vw, 6.75rem); line-height: .95; letter-spacing: -0.035em; text-wrap: balance;'],
   ['titre-section', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(2rem, 1.25rem + 2.9vw, 4rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance;'],
   ['titre-bloc', 'font-family: var(--police-titre); font-weight: var(--graisse-titre); font-size: clamp(1.375rem, 1.15rem + .75vw, 1.875rem); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance;'],
-  ['surtitre', 'font-family: var(--police-texte); font-size: .75rem; line-height: 1.4; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--accent-texte);'],
+  ['surtitre', 'font-family: var(--police-etiquette, var(--police-texte)); font-size: .75rem; line-height: 1.4; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--accent-texte);'],
   ['chapeau', 'font-size: clamp(1.0625rem, .95rem + .45vw, 1.3125rem); line-height: 1.6; color: var(--sur-fond-attenue); max-inline-size: 36em; text-wrap: pretty;'],
   ['section', 'padding-block: clamp(4rem, 2.5rem + 5vw, 8rem);'],
   ['section-serree', 'padding-block: clamp(2.5rem, 1.75rem + 2.5vw, 4.5rem);'],

@@ -113,7 +113,7 @@ export function laFormeDAppJson(): string {
   return [
     `Its shape, to follow exactly (a complete valid app.json): ${EXEMPLE_D_APP_JSON_TEXTE}`,
     LE_PANIER_EN_UNE_LIGNE,
-    `Allowed values. nature: ${v(Nature)}. Font (direction.polices.titres and .texte): ${POLICES_PROPOSEES.join(' | ')}.`,
+    `Allowed values. nature: ${v(Nature)}. Font (direction.polices.titres, .texte and the optional .etiquettes): ${POLICES_PROPOSEES.join(' | ')}.`,
     `direction.registre: ${REGISTRES.join(' | ')}. direction.mouvement: ${MOUVEMENTS.join(' | ')}. direction.signatureVisuelle: ${SIGNATURES.join(' | ')}. direction.echelle: affirmee | calme. Write \`direction\` as an art director for THIS request, after reading \`get_design_guide\` (callable without a project): its colours, fonts, register and \`intention\`.`,
     `Field type: ${v(TypeDeChamp)}. Role obtenu: ${v(Obtention)}. organisations: ${v(Organisations)}.`,
     `\`acces\` of a table says who does each gesture (lire, creer, modifier, supprimer): \`tous\` (anyone, with or without an account: a menu everyone reads, a booking anyone sends), \`inscrits\` (every role of the app), \`visiteur\` (only people without an account), or role names. \`lignes\` says which rows one sees: ${LIGNES.join(' | ')} (who manages the organisation always sees all). A table with a \`parent\` follows its parent row.`,

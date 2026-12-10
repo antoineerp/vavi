@@ -16,6 +16,11 @@ describe('gérer le contenu', () => {
     expect(j.direction).toMatchObject({ couleurs: COULEURS, rayon: 'rond', couleursDemandees: true });
     expect(j.tables).toEqual(NOTES.tables);
   });
+  it('10/12 — la police des étiquettes, que la console ne montre pas, reste quand la personne change ses polices', () => {
+    const avec = JSON.stringify({ ...NOTES, direction: { ...NOTES.direction, polices: { titres: 'Fraunces', texte: 'Geist', etiquettes: 'Geist Mono' } } });
+    const r = avecLApparence(avec, { couleurs: COULEURS, polices: { titres: 'Newsreader', texte: 'Inter' }, rayon: 'doux' });
+    expect(r.ok && JSON.parse(r.texte).direction.polices).toEqual({ titres: 'Newsreader', texte: 'Inter', etiquettes: 'Geist Mono' });
+  });
   it('refuse une police inconnue ou un app.json illisible, sans rien écrire', () => {
     expect(avecLApparence(APP_JSON, { couleurs: COULEURS, polices: { titres: 'Comic Sans', texte: 'Inter' }, rayon: 'doux' }).ok).toBe(false);
     expect(avecLApparence('{ pas du json', { couleurs: COULEURS, polices: { titres: 'Inter', texte: 'Inter' }, rayon: 'doux' }).ok).toBe(false);

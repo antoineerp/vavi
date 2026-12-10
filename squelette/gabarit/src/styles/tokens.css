@@ -19,6 +19,7 @@
   --sur-ancre-attenue: __SUR_ANCRE_ATTENUE__;
   --police-titre: __POLICE_TITRES__;
   --police-texte: __POLICE_TEXTE__;
+  --police-etiquette: __POLICE_ETIQUETTES__;
   --rayon: __RAYON__;
   --graisse-titre: __GRAISSE_TITRE__;
   --duree: __DUREE__;
@@ -56,6 +57,7 @@
   --color-sur-ancre-attenue: var(--sur-ancre-attenue);
   --font-titre: var(--police-titre);
   --font-texte: var(--police-texte);
+  --font-etiquette: var(--police-etiquette);
   --radius-lg: var(--rayon);
   --radius-md: calc(var(--rayon) * 0.75);
   --radius-sm: calc(var(--rayon) * 0.5);
