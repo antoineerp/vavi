@@ -11,6 +11,7 @@
  * Les dépendances (base, magasin, build) sont passées : les essais jouent les gestes sans réseau.
  */
 import { lesLignesChangees } from '@/lib/projets/les-notes-changees';
+import { CE_QUE_DIT_CHAQUE_DEFAUT, laConsigneDeRangement, lesNotesARanger, RUBRIQUES_DES_NOTES } from './les-notes-a-ranger';
 import { laFicheAilleurs } from './l-adresse';
 import { LE_PLAN_PAS_A_PAS } from '@/lib/resultats/le-plan';
 import { laConsoleDuProjet, laValidationGoogle, unReglage } from '@/lib/consignes/la-console';
@@ -339,10 +340,27 @@ export function commentContinuer(dernierGesteLe: string, maintenant: number): st
  * Les notes durables du projet, telles que Claude les lit (Antoine, 26/11) : leur texte et leur empreinte, à rendre à
  * `write_notes`. Illisibles (migration pas posée, panne) : dit, jamais une note vide inventée.
  */
-async function lesNotesMontrees(c: Contexte, projet: string): Promise<{ readonly text: string | null; readonly fingerprint: string; readonly template?: string } | string> {
+async function lesNotesMontrees(c: Contexte, projet: string, fichiers?: ReadonlySet<string>): Promise<Record<string, unknown> | string> {
   const n = await c.projets.notes(c.compte, projet);
   if (!n.lu) return `could not be read: ${n.pourquoi}`;
-  return { text: n.valeur, fingerprint: n.valeur === null ? 'none' : empreinteDuFichier(n.valeur), ...(n.valeur === null ? { template: MODELE_DES_NOTES } : {}) };
+  return { text: n.valeur, fingerprint: n.valeur === null ? 'none' : empreinteDuFichier(n.valeur), ...lesNotesARangerMontrees(n.valeur, fichiers) };
+}
+
+/**
+ * Ce qui reste à ranger dans des notes (Antoine, 11/12) : les faits ligne par ligne, la consigne, et le modèle des rubriques
+ * tant qu'elles n'y sont pas toutes (avant le 11/12, il ne se donnait qu'à des notes vides : les anciennes notes restaient
+ * sans rubriques). Rien quand tout est rangé.
+ */
+function lesNotesARangerMontrees(texte: string | null, fichiers?: ReadonlySet<string>): Record<string, unknown> {
+  const titres = new Set((texte ?? '').split('\n').map((l) => /^#{1,6}\s*(.+)$/.exec(l.trim())?.[1]?.trim().toLowerCase()).filter(Boolean));
+  const modele = RUBRIQUES_DES_NOTES.every((r) => titres.has(r.toLowerCase())) ? {} : { template: MODELE_DES_NOTES };
+  const n = lesNotesARanger(texte, new Date().toISOString().slice(0, 10), fichiers);
+  const consigne = laConsigneDeRangement(n);
+  if (!n || !consigne) return modele;
+  const why = [...new Set(n.to_tidy.map((x) => x.why))];
+  return { ...modele, to_tidy: n.to_tidy, ...(n.too_long ? { too_long: true } : {}), language_hint: n.language_hint,
+    why_means: Object.fromEntries([...why, ...(n.too_long ? ['too_long' as const] : []), 'language' as const].map((k) => [k, CE_QUE_DIT_CHAQUE_DEFAUT[k]])),
+    tidy: consigne };
 }
 
 /**
@@ -353,7 +371,7 @@ async function lesNotesMontrees(c: Contexte, projet: string): Promise<{ readonly
 export const MODELE_DES_NOTES = [
   '## Client', '- who the site is for, their trade, audience, languages, contact person', '',
   '## Brand', '- colours, fonts, logo, tone of voice, words to use or avoid', '',
-  '## Decisions', '- 2026-12-06: a lasting choice of the person, and why (also what they refused)', '- 2026-12-08: a newer choice (replaces: the line it contradicts, now removed)', '',
+  '## Decisions', '- 2026-12-06: a lasting choice of the person, and why (also what they refused)', '- 2026-12-08: a newer choice; the older line it contradicts is deleted, never quoted (the console keeps every previous version)', '',
   '## Requests', '- 2026-12-06: what the person asked, in their words; done / still to do', '- 2026-12-08: still to do: a page or feature not finished yet (removed once done)',
 ].join('\n');
 
@@ -380,7 +398,8 @@ export async function ecrireLesNotes(c: Contexte, a: { project: string; notes: s
   if (!w.lu) return panne(w.pourquoi);
   if (!w.valeur.ecrites) { const x = w.valeur.actuelles; return refuser('conflit', `The project notes changed while you wrote them. Current notes (fingerprint ${x === null ? 'none' : empreinteDuFichier(x)}): ${JSON.stringify(x)}`, { geste: 'Merge your change into the current notes, then call `write_notes` again with their fingerprint.' }); }
   const ch = lesLignesChangees(avant.valeur, texte);
-  return fait({ notes: { text: texte, fingerprint: texte === null ? 'none' : empreinteDuFichier(texte) },
+  const fichiers = await c.projets.fichiers(c.compte, a.project);
+  return fait({ notes: { text: texte, fingerprint: texte === null ? 'none' : empreinteDuFichier(texte), ...lesNotesARangerMontrees(texte, fichiers.lu ? new Set(fichiers.valeur.keys()) : undefined) },
     changed: { removed: ch.retirees, added: ch.ajoutees },
     ...(ch.retirees.length ? { next: 'Tell the person, in their language, which lines you removed and why (done, or replaced by a newer decision). The console keeps every previous version of the notes, and the person can go back to one.' } : {}) });
 }
@@ -464,7 +483,7 @@ export async function lEtatDuProjet(c: Contexte, a: { project: string; how_to?: 
     },
     work_session: ch ? { id: ch.id, intention: ch.intention, opened_at: ch.ouvertLe, last_change_at: ch.dernierGesteLe, changes: ch.gestes, done: ch.fait, remaining: ch.reste,
       how_to_continue: commentContinuer(ch.dernierGesteLe, Date.now()) } : null,
-    project_notes: await lesNotesMontrees(c, a.project),
+    project_notes: await lesNotesMontrees(c, a.project, new Set(f.valeur.keys())),
     recent_requests: await lesDernieresDemandes(c, a.project),
     acceptance: await laRecetteMontree(c, a.project, lireLeCahier(f.valeur.get(CHEMIN_DU_CAHIER), arbre.lu ? arbre.manifeste.roles.map((r) => r.nom) : []), arbre.lu ? arbre.empreinte : null,
       arbre.lu ? lesGestesDeclares(arbre.manifeste, f.valeur) : []),
