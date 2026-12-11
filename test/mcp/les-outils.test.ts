@@ -557,7 +557,7 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     const lue = (w.notes as { fingerprint: string }).fingerprint;
     expect((await refus('write_notes', { project, notes: '- Formal tone.', read_fingerprint: 'none' })).code).toBe('conflit');
     const ch = await ok('ouvrir_chantier', { project, intention: 'la carte', resume: true });
-    expect(ch.project_notes).toEqual({ text: '- Warm tone.\n- No purple.', fingerprint: lue });
+    expect(ch.project_notes).toMatchObject({ text: '- Warm tone.\n- No purple.', fingerprint: lue });
     await ok('write_notes', { project, notes: '- Warm tone.\n- No purple.\n- Families.', read_fingerprint: lue });
     expect(((await ok('get_project_state', { project })).project_notes as { text: string }).text).toContain('Families');
   });
@@ -567,16 +567,35 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect(a.changed).toEqual({ removed: [], added: ['- 2026-12-01: a score out of 10', '- 2026-12-01: warm tone'] });
     expect(a.next).toBeUndefined();
     const b = await ok('write_notes', { project, read_fingerprint: (a.notes as { fingerprint: string }).fingerprint,
-      notes: '## Decisions\n- 2026-12-08: no score out of 10 (replaces: a score out of 10)\n- 2026-12-01: warm tone' });
-    expect(b.changed).toEqual({ removed: ['- 2026-12-01: a score out of 10'], added: ['- 2026-12-08: no score out of 10 (replaces: a score out of 10)'] });
+      notes: '## Decisions\n- 2026-12-08: no score out of 10\n- 2026-12-01: warm tone' });
+    expect(b.changed).toEqual({ removed: ['- 2026-12-01: a score out of 10'], added: ['- 2026-12-08: no score out of 10'] });
     expect(String(b.next)).toMatch(/which lines you removed/);
     const anciennes = await c.projets.notesAnciennes(MOI, project, 10);
     expect(anciennes.lu && anciennes.valeur.map((x) => x.notes)).toEqual(['## Decisions\n- 2026-12-01: a score out of 10\n- 2026-12-01: warm tone', null]);
+  });
+  it('incident 11/12 — des notes d’avant les rubriques (hors rubrique, décision remplacée recopiée, limite de vavi, fichier disparu) : l’état, le chantier et write_notes disent quoi ranger, sans rien refuser', async () => {
+    const { project } = await unChantier();
+    const vieilles = 'MOCKUP: the example report is scripted.\nBRAND (10 Dec): teal buttons. replaces: direction B (paper/black/red).\napply_changes payloads above ~15 KB fail: split files.\nTrial pages in src/composants/apercus are to delete.';
+    const w = await ok('write_notes', { project, notes: vieilles, read_fingerprint: 'none' });
+    const notes = w.notes as { to_tidy: { why: string }[]; template: string; tidy: string; why_means: Record<string, string> };
+    expect(notes.template).toContain('## Requests');
+    expect(notes.to_tidy.map((x) => x.why)).toEqual(expect.arrayContaining(['outside_headings', 'replaced_choice_kept', 'vavi_mechanics', 'missing_file']));
+    expect(notes.tidy).toMatch(/tell the person/);
+    expect(notes.why_means.replaced_choice_kept).toMatch(/keeps every previous version/);
+    const etat = (await ok('get_project_state', { project })).project_notes as { to_tidy: { why: string }[] };
+    expect(etat.to_tidy.map((x) => x.why)).toContain('missing_file');
+    const ch = (await ok('ouvrir_chantier', { project, intention: 'ranger', resume: true })).project_notes as { to_tidy: unknown[] };
+    expect(ch.to_tidy.length).toBeGreaterThan(0);
+    const rangees = '## Client\n- a client\n## Brand\n- teal buttons\n## Decisions\n- 2026-12-10: teal and blue charter\n## Requests\n- 2026-12-11: still to do: the contact page';
+    const r = await ok('write_notes', { project, notes: rangees, read_fingerprint: (w.notes as { fingerprint: string }).fingerprint });
+    expect(r.notes).not.toHaveProperty('to_tidy');
+    expect(r.notes).not.toHaveProperty('template');
   });
   it('08/12 — la consigne de write_notes : la langue de la personne, datée, une décision contredite remplacée', () => {
     const d = String((DEFINITIONS.write_notes.entree as unknown as { shape: { notes: { description?: string } } }).shape.notes.description);
     expect(d).toMatch(/person's language/);
     expect(d).toMatch(/REPLACES/);
+    expect(d).toMatch(/never quoting the old/);
     expect(d).not.toMatch(/in English/);
   });
   it('26/11 — l’index : l’état dit les pages et qui importe chaque fichier ; read_files le redit au fichier lu', async () => {
