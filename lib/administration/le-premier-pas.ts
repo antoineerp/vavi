@@ -7,7 +7,7 @@
  *   · « Mes projets », vide et sans branchement, montre les étapes elles-mêmes (le bouton qui ouvre l'ajout du connecteur
  *     dans Claude.ai déjà rempli, l'adresse à copier, la phrase « utilise toujours vavi ») au lieu d'une phrase qui
  *     renvoyait vers « Commencer » ; vide mais branché, il dit que c'est prêt et ouvre une conversation ;
- *   · UN courriel de rappel, une fois par compte, quand le compte s'est connecté sans brancher Claude après 3 heures
+ *   · UN courriel de rappel, une fois par compte, quand le compte n'a pas branché Claude après 3 heures (entré ou non, 13/12)
  *     (pg_cron toutes les heures, `/api/compte/relance` ; la relance par courriel seul, plan marketing du 10/11). Jamais
  *     un compte administrateur, jamais un compte qui a un projet, jamais au-delà de 7 jours après l'inscription.
  *
@@ -71,12 +71,13 @@ export interface FaitsDuRappel {
   readonly maintenant: number;
 }
 
-/** PURE — les comptes à rappeler maintenant : connectés au moins une fois, sans branchement ni projet, inscrits depuis plus de
- * 3 heures et moins de 7 jours, jamais rappelés, avec une adresse. */
+/** PURE — les comptes à rappeler maintenant : sans branchement ni projet, inscrits depuis plus de 3 heures et moins de 7 jours,
+ * jamais rappelés, avec une adresse. Entrés ou non (13/12) : celui qui a demandé un code sans jamais le taper (page quittée,
+ * navigateur d'une app) a lui aussi un compte, et le rappel l'envoie à Claude, où la page « Autoriser » redonne un code. */
 export function lesComptesARappeler(f: FaitsDuRappel): readonly UnCompte[] {
   return f.comptes.filter((c) => {
     const cree = Date.parse(c.creeLe);
-    if (!c.courriel || !c.derniereConnexion || !Number.isFinite(cree)) return false;
+    if (!c.courriel || !Number.isFinite(cree)) return false;
     const age = f.maintenant - cree;
     return age >= ATTENTE_DU_RAPPEL_MS && age <= FENETRE_DU_RAPPEL_MS
       && !f.branches.has(c.id) && !f.rappeles.has(c.id) && !f.avecUnProjet.has(c.id) && !f.exclus.has(c.id);
@@ -122,4 +123,10 @@ export function leCourrierDeRappel(o: { readonly langue: 'fr' | 'en'; readonly i
  * « compte créé » et « page Autoriser Claude ouverte » (`/admin`). */
 export function lesComptesSansBranchement(comptes: readonly UnCompte[], branches: ReadonlySet<string>, exclus: ReadonlySet<string>, depuis: string): number {
   return comptes.filter((c) => c.creeLe.slice(0, 10) >= depuis && c.derniereConnexion && !exclus.has(c.id) && !branches.has(c.id)).length;
+}
+
+/** PURE — combien de comptes de la période ont demandé un code sans jamais entrer (13/12 : le maillon d'avant, que
+ * `last_sign_in_at` cachait ; `laVraieConnexion`). */
+export function lesComptesJamaisEntres(comptes: readonly UnCompte[], exclus: ReadonlySet<string>, depuis: string): number {
+  return comptes.filter((c) => c.creeLe.slice(0, 10) >= depuis && !c.derniereConnexion && !exclus.has(c.id)).length;
 }

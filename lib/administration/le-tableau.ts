@@ -15,6 +15,21 @@ export { estAdministrateur, VARIABLE_DES_ADMINISTRATEURS };
 
 export interface UnCompte { readonly id: string; readonly courriel: string | null; readonly creeLe: string; readonly derniereConnexion: string | null }
 
+/**
+ * PURE — la dernière connexion VRAIE d'un compte, ou `null` s'il n'est jamais entré (13/12 : un inscrit venu de Facebook,
+ * compté « connecté à la console », n'avait jamais tapé son code). Supabase, qui confirme d'office l'adresse
+ * (`mailer_autoconfirm`), crée le compte À LA DEMANDE du code et y note une connexion (« immediate_login_after_signup »),
+ * quelques millisecondes AVANT d'envoyer le code. Cette connexion-là n'est pas une entrée : personne n'a encore lu le
+ * courriel. Un compte créé par Google (aucun code envoyé) ou revenu plus tard garde sa date. Ce qu'il remplace :
+ * `last_sign_in_at` lu tel quel.
+ */
+export function laVraieConnexion(u: { readonly creeLe: string; readonly derniereConnexion: string | null; readonly codeEnvoyeLe: string | null }): string | null {
+  if (!u.derniereConnexion) return null;
+  const derniere = Date.parse(u.derniereConnexion), cree = Date.parse(u.creeLe), code = u.codeEnvoyeLe ? Date.parse(u.codeEnvoyeLe) : NaN;
+  const aLaCreation = Number.isFinite(cree) && Math.abs(derniere - cree) < 5_000;
+  return aLaCreation && Number.isFinite(code) && code >= derniere ? null : u.derniereConnexion;
+}
+
 /** Ce que `vavi_admin_le_tableau` rend (champs de la base, tels quels). */
 export interface LeTableauBrut {
   readonly projets: readonly { id: string; proprietaire: string; nom: string; cree_le: string; en_ligne: boolean; en_ligne_le: string | null; modifie_le: string; nature: string | null; visites: number }[];

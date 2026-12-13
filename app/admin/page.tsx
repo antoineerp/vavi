@@ -4,7 +4,7 @@ import { lAdministrateur } from '@/app/_partage/l-administration-reelle';
 import { estAdministrateur, leTableau, lesTableauxDeBord, lEtatDesServices, sansLesAdministrateurs, VARIABLE_DES_ADMINISTRATEURS } from '@/lib/administration/le-tableau';
 import { lActivite } from '@/lib/administration/l-activite';
 import { lesTentatives } from '@/lib/administration/les-tentatives-du-connecteur';
-import { lesComptesSansBranchement } from '@/lib/administration/le-premier-pas';
+import { lesComptesJamaisEntres, lesComptesSansBranchement } from '@/lib/administration/le-premier-pas';
 import { lesFaitsDuRappel } from '@/lib/administration/sur-supabase';
 import { clientDeService } from '@/lib/supabase/service';
 import { TableauDeBord } from './le-tableau-de-bord';
@@ -37,6 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // Le maillon entre « compte créé » et « Autoriser Claude » (08/12) : connectés sans branchement, et rappelés.
   const premierPas = faitsDuRappel.lu && comptesLus.lu ? {
     sansBranchement: lesComptesSansBranchement(comptesLus.valeur, faitsDuRappel.valeur.branches, admins, debut.slice(0, 10)),
+    jamaisEntres: lesComptesJamaisEntres(comptesLus.valeur, admins, debut.slice(0, 10)),
     rappeles: comptesLus.valeur.filter((c) => c.creeLe.slice(0, 10) >= debut.slice(0, 10) && !admins.has(c.id) && faitsDuRappel.valeur.rappeles.has(c.id)).length,
   } : null;
   const services = lEtatDesServices(process.env);

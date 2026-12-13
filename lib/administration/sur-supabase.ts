@@ -1,7 +1,7 @@
 /** L'administration dans la base de la plateforme, sous la clé de service (`le-sql-de-l-administration.ts`, `le-sql-des-abonnements.ts`). Serveur seulement. */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DependancesDeLAdministration } from './les-gestes';
-import type { LeTableauBrut, UnCompte } from './le-tableau';
+import { laVraieConnexion, type LeTableauBrut, type UnCompte } from './le-tableau';
 import type { LePremierSiteBrut } from './le-premier-site';
 import type { LAccueilBrut, LActiviteBrute } from './l-activite';
 import type { LesTentativesBrutes } from './les-tentatives-du-connecteur';
@@ -56,7 +56,7 @@ export function administrationSurSupabase(base: Base, admin: string):
       for (let page = 1; page <= 50; page += 1) {
         const r = await base.auth.admin.listUsers({ page, perPage: 1000 });
         if (r.error) return { lu: false, pourquoi: r.error.message };
-        comptes.push(...r.data.users.map((u) => ({ id: u.id, courriel: u.email ?? null, creeLe: u.created_at, derniereConnexion: u.last_sign_in_at ?? null })));
+        comptes.push(...r.data.users.map((u) => ({ id: u.id, courriel: u.email ?? null, creeLe: u.created_at, derniereConnexion: laVraieConnexion({ creeLe: u.created_at, derniereConnexion: u.last_sign_in_at ?? null, codeEnvoyeLe: u.recovery_sent_at ?? u.confirmation_sent_at ?? null }) })));
         if (r.data.users.length < 1000) break;
       }
       return { lu: true, valeur: comptes };
