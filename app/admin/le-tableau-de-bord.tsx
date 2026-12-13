@@ -37,7 +37,7 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
   readonly tentatives: LesTentatives | null;
   /** Les comptes de la période connectés à la console sans jamais brancher Claude, et ceux qui ont reçu le rappel (08/12) ;
    * `null` : illisible. */
-  readonly premierPas: { readonly sansBranchement: number; readonly rappeles: number } | null;
+  readonly premierPas: { readonly sansBranchement: number; readonly jamaisEntres: number; readonly rappeles: number } | null;
 }) {
   const j = a.jours;
   const tauxDeRefus = a.appels && a.appels.periode ? ` · ${part(a.appels.refus, a.appels.periode)} refusés` : '';
@@ -72,6 +72,7 @@ export function TableauDeBord({ a, jours, revenu, abonnes, essais, masques, migr
             {tentatives && <li><span>… menés jusqu’à l’accord</span><strong>{tentatives.autorisees} <span className="attenue">({part(tentatives.autorisees, tentatives.ouvertes)}{tentatives.parUnNouveauCompte ? `, dont ${tentatives.parUnNouveauCompte} par un compte créé pour l’occasion` : ''})</span></strong></li>}
             {tentatives && <li><span>… abandonnés avant l’accord (sans compte, ou sans cliquer « Autoriser »)</span><strong>{tentatives.decrochees}</strong></li>}
             <li><span>Inscrits ({jours} j)</span><strong>{a.inscrits.periode}{a.accueil && <span className="attenue"> ({part(a.inscrits.periode, a.accueil.periode)} des visites)</span>}</strong></li>
+            <li><span>… code demandé, jamais tapé : jamais entrés ({jours} j)</span><strong>{premierPas ? premierPas.jamaisEntres : '—'}</strong></li>
             <li><span>… connectés à la console sans jamais brancher Claude ({jours} j)</span><strong>{premierPas ? premierPas.sansBranchement : '—'}{premierPas && premierPas.rappeles > 0 && <span className="attenue"> (rappel envoyé à {premierPas.rappeles})</span>}</strong></li>
             <li><span>Comptes qui ont appelé vavi depuis Claude ({jours} j)</span><strong>{a.actifs ? a.actifs.periode : '—'}</strong></li>
             <li><span>Comptes</span><strong>{a.conversion.comptes}</strong></li>

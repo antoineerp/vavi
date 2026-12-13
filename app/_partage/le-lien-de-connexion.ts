@@ -14,6 +14,33 @@ export function leJetonDuLien(fragment: string): string | null {
   return m ? m[1]! : null;
 }
 
+/**
+ * LE CODE ATTENDU, GARDÉ PAR LE NAVIGATEUR (13/12 : un inscrit venu de Facebook, sur Android, demande son code, et 8 secondes
+ * plus tard revient à l'accueil — retour arrière pour aller lire sa messagerie ; le champ du code n'existait plus, il n'est
+ * jamais entré). Ce qu'il remplace : l'attente du code tenue dans la seule mémoire de la page, perdue au retour arrière,
+ * au rechargement, ou quand le téléphone ferme le navigateur d'une app pendant qu'on lit le courriel. L'adresse et l'heure
+ * de la demande sont gardées une heure (la durée du code) : revenu sur n'importe quelle page de connexion, on retrouve le
+ * champ du code, l'adresse rappelée. Rien de secret : le code, lui, n'est jamais gardé.
+ */
+export const CLE_DU_CODE_ATTENDU = 'vavi.code-attendu';
+export const DUREE_DU_CODE_MS = 3_600_000;
+
+/** PURE — ce que le navigateur garde après l'envoi du code. */
+export function lAttenteDuCode(courriel: string, maintenant: number): string {
+  return JSON.stringify({ courriel, le: maintenant });
+}
+
+/** PURE — l'adresse dont le code est attendu, si la demande a moins d'une heure ; sinon `null`. */
+export function leCodeAttendu(garde: string | null, maintenant: number): string | null {
+  if (!garde) return null;
+  try {
+    const v = JSON.parse(garde) as { courriel?: unknown; le?: unknown };
+    if (typeof v.courriel !== 'string' || !/^[^\s@]+@[^\s@]+$/.test(v.courriel) || typeof v.le !== 'number') return null;
+    const age = maintenant - v.le;
+    return age >= 0 && age < DUREE_DU_CODE_MS ? v.courriel : null;
+  } catch { return null; }
+}
+
 /** PURE — le code tapé (ou collé, avec espaces ou tirets), ou `null` s'il n'en est pas un. */
 export function leCodeSaisi(texte: string): string | null {
   const c = texte.replace(/[\s.-]/g, '');

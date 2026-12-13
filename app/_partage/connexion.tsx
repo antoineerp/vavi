@@ -10,7 +10,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { clientDuNavigateur } from '@/lib/supabase/navigateur';
-import { lAdresseSansLeRetour, lEchecDeLEnvoi, leCodeSaisi, leJetonDuLien, lErreurDuRetour } from './le-lien-de-connexion';
+import { CLE_DU_CODE_ATTENDU, lAdresseSansLeRetour, lAttenteDuCode, leCodeAttendu, lEchecDeLEnvoi, leCodeSaisi, leJetonDuLien, lErreurDuRetour } from './le-lien-de-connexion';
 import { lAdresseDansLeNavigateur, leNavigateurIntegre, type NavigateurIntegre } from './le-navigateur-integre';
 
 export interface Session { readonly jeton: string; readonly courriel: string }
@@ -39,6 +39,15 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
 
   const [envoye, setEnvoye] = useState(false);
   const [code, setCode] = useState('');
+  // Le code déjà demandé, retrouvé après un retour arrière ou un rechargement (`leCodeAttendu`) ; le stockage refusé n'empêche rien.
+  const garder = (courriel: string | null) => {
+    try { if (courriel) localStorage.setItem(CLE_DU_CODE_ATTENDU, lAttenteDuCode(courriel, Date.now())); else localStorage.removeItem(CLE_DU_CODE_ATTENDU); } catch { /* stockage refusé */ }
+  };
+  useEffect(() => {
+    let attendu: string | null = null;
+    try { attendu = leCodeAttendu(localStorage.getItem(CLE_DU_CODE_ATTENDU), Date.now()); } catch { /* stockage refusé */ }
+    if (attendu) { setCourriel(attendu); setEnvoye(true); }
+  }, []);
 
   useEffect(() => {
     const s = clientDuNavigateur();
@@ -81,11 +90,11 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
         if (!c) { setMessage(t.codeFaux); return; }
         setMessage(t.attente);
         void clientDuNavigateur().auth.verifyOtp({ email: courriel, token: c, type: 'email' })
-          .then(({ error }) => setMessage(error ? (error.code === 'otp_expired' ? t.codeExpire : error.message) : null));
+          .then(({ error }) => { setMessage(error ? (error.code === 'otp_expired' ? t.codeExpire : error.message) : null); if (!error) garder(null); });
         return;
       }
       void clientDuNavigateur().auth.signInWithOtp({ email: courriel, options: { emailRedirectTo: window.location.origin + lAdresseSansLeRetour(window.location.href) } })
-        .then(({ error }) => { if (error) setMessage(lEchecDeLEnvoi(error, langue)); else { setEnvoye(true); setMessage(null); } });
+        .then(({ error }) => { if (error) setMessage(lEchecDeLEnvoi(error, langue)); else { setEnvoye(true); setMessage(null); garder(courriel); } });
     }}>
       {integre ? (
         <div role="note" className="integre">
@@ -105,7 +114,7 @@ export function Connexion({ langue, connecte }: { langue: 'fr' | 'en'; connecte:
         <label htmlFor="code">{t.code}</label>
         <input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
         <button type="submit">{t.entrer}</button>
-        <button type="button" className="discret" onClick={() => { setEnvoye(false); setCode(''); setMessage(null); }}>{t.autre}</button>
+        <button type="button" className="discret" onClick={() => { setEnvoye(false); setCode(''); setMessage(null); garder(null); }}>{t.autre}</button>
       </>) : (<>
         <label htmlFor="courriel">{t.courriel}</label>
         <input id="courriel" type="email" required autoComplete="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} />

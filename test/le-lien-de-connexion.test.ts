@@ -1,6 +1,6 @@
 /** La connexion par courriel : un code à taper (01/12), les anciens liens encore lus, et les échecs du retour dits. */
 import { describe, expect, it } from 'vitest';
-import { LE_COURRIEL_DU_CODE, L_OBJET_DU_COURRIEL, lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lEchecDeLEnvoi, lErreurDuRetour, MODELE_DU_CODE } from '@/app/_partage/le-lien-de-connexion';
+import { CLE_DU_CODE_ATTENDU, DUREE_DU_CODE_MS, lAttenteDuCode, leCodeAttendu, LE_COURRIEL_DU_CODE, L_OBJET_DU_COURRIEL, lAdresseSansLeRetour, leCodeSaisi, leJetonDuLien, lEchecDeLEnvoi, lErreurDuRetour, MODELE_DU_CODE } from '@/app/_partage/le-lien-de-connexion';
 
 describe('le lien de connexion (envoyé avant le 01/12)', () => {
   it('lit l’empreinte posée par le modèle, seule ou parmi d’autres paramètres', () => {
@@ -54,5 +54,28 @@ describe('l’échec de l’envoi du code', () => {
     expect(lEchecDeLEnvoi({ code: 'over_email_send_rate_limit', status: 429, message: 'x' }, 'fr')).toMatch(/Attendez une minute/);
     expect(lEchecDeLEnvoi({ code: 'email_address_invalid', status: 400, message: 'x' }, 'fr')).toMatch(/adresse e-mail est refusée/);
     expect(lEchecDeLEnvoi({ status: 400, message: 'autre chose' }, 'fr')).toBe('autre chose');
+  });
+});
+
+describe('le code attendu, retrouvé après un retour arrière (13/12)', () => {
+  const t = Date.parse('2026-12-13T12:49:25Z');
+  it('rend l’adresse pendant l’heure du code, plus après', () => {
+    const g = lAttenteDuCode('flex@exemple.fr', t);
+    expect(leCodeAttendu(g, t + 8_000)).toBe('flex@exemple.fr');
+    expect(leCodeAttendu(g, t + DUREE_DU_CODE_MS - 1)).toBe('flex@exemple.fr');
+    expect(leCodeAttendu(g, t + DUREE_DU_CODE_MS)).toBeNull();
+    expect(leCodeAttendu(g, t - 1)).toBeNull();
+  });
+  it('ne prend rien de mal formé, et ne garde jamais le code', () => {
+    expect(leCodeAttendu(null, t)).toBeNull();
+    expect(leCodeAttendu('{', t)).toBeNull();
+    expect(leCodeAttendu(JSON.stringify({ courriel: 'pas une adresse', le: t }), t)).toBeNull();
+    expect(lAttenteDuCode('a@b.fr', t)).not.toMatch(/code|token/i);
+    expect(CLE_DU_CODE_ATTENDU).toMatch(/^vavi\./);
+  });
+  it('la page de connexion le garde à l’envoi et le relit au montage (le code d’avant le perdait)', async () => {
+    const src = (await import('node:fs')).readFileSync('app/_partage/connexion.tsx', 'utf8');
+    expect(src).toMatch(/leCodeAttendu\(localStorage\.getItem\(CLE_DU_CODE_ATTENDU\)/);
+    expect(src).toMatch(/garder\(courriel\)/);
   });
 });
