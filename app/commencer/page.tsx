@@ -7,6 +7,7 @@ import { LesEtapes } from './les-etapes';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { LogoVavi } from '@/app/_partage/le-logo';
 import { compteConnecte } from '@/lib/supabase/serveur';
+import { VersClaude } from '@/app/_partage/vers-claude';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export default async function Page() {
   const c = await compteConnecte().catch(() => ({ connecte: false as const }));
   return (
     <div className={c.connecte ? 'coquille' : 'accueil-console'}>
+    {!c.connecte && <VersClaude langue={langue} />}
     {c.connecte ? <BarreDuCompte langue={langue} courriel={c.utilisateur.email ?? ''} ici="commencer" /> : (
       <header className="barre"><Link href="/" className="marque" aria-label="vavi"><LogoVavi /> vavi</Link>
         <nav className="barre-droite"><Link href="/connexion">{langue === 'fr' ? 'Se connecter ou créer son compte' : 'Sign in or create your account'}</Link></nav></header>

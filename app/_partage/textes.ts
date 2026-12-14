@@ -4,7 +4,7 @@ export const TEXTES = {
     commencer: {
       titre: 'Commencer : brancher vavi dans Claude',
       intro: 'Une seule fois, en 2 minutes. Ensuite, vous parlez à Claude et vavi construit, héberge et publie.',
-      prerequis: 'Il faut un compte Claude. L’offre gratuite de Claude permet un seul connecteur personnalisé : si vous en avez déjà un, retirez-le ou passez à une offre payante.',
+      prerequis: 'Il faut un compte Claude. L’offre gratuite de Claude permet un seul connecteur personnalisé : si vous en avez déjà un, retirez-le ou passez à une offre payante. Sur téléphone, ajoutez vavi depuis claude.ai dans Chrome ou Safari : l’app Claude n’ajoute pas de connecteur, mais elle reçoit ensuite vavi.',
       ajouter: 'Ajouter vavi à Claude',
       etapes: [
         'Cliquez « Ajouter vavi à Claude » ci-dessus : Claude.ai s’ouvre avec le nom et l’adresse déjà remplis. Connectez-vous à Claude si on vous le demande.',
@@ -88,7 +88,7 @@ export const TEXTES = {
     commencer: {
       titre: 'Getting started: connect vavi to Claude',
       intro: 'Once, in 2 minutes. Then you talk to Claude, and vavi builds, hosts and publishes.',
-      prerequis: 'You need a Claude account. Claude’s free plan allows one custom connector: if you already have one, remove it or move to a paid plan.',
+      prerequis: 'You need a Claude account. Claude’s free plan allows one custom connector: if you already have one, remove it or move to a paid plan. On a phone, add vavi from claude.ai in Chrome or Safari: the Claude app cannot add a connector, but it then gets vavi.',
       ajouter: 'Add vavi to Claude',
       etapes: [
         'Click “Add vavi to Claude” above: Claude.ai opens with the name and URL already filled in. Sign in to Claude if asked.',
