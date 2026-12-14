@@ -23,6 +23,9 @@ export async function leProjet(id: string, ecran: string, o: { readonly contenu?
   return { c, t, p, date };
 }
 
+/** Les refus de « Publier » que lève une offre : le geste devient « Choisir une offre pour publier » (vue d'ensemble, bouton flottant). */
+export const REFUS_D_OFFRE: readonly string[] = ['aucune_offre', 'suspendu', 'nature', 'quota'];
+
 /** Les erreurs que les gestes rendent par l'adresse (`?erreur=`). */
 export const ERREURS: Record<string, { fr: string; en: string }> = {
   rien_a_publier: { fr: 'il n’y a pas encore d’aperçu.', en: 'there is no preview yet.' },

@@ -640,3 +640,12 @@ a.chiffre-qui-s-ouvre:hover, a.chiffre-qui-s-ouvre:focus-visible { border-color:
 .onglets-du-detail { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 1rem; }
 .onglets-du-detail a { padding: 0.3rem 0.7rem; border: 1px solid var(--bord); border-radius: 999px; font-size: 0.85rem; color: inherit; text-decoration: none; background: var(--surface); }
 .onglets-du-detail a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* « Publier » flottant (Antoine, 14/12) : sur chaque écran d'un projet dès que l'aperçu a des changements à publier. Fond
+   blanc, une ombre neutre, la seule action pleine du bandeau. */
+.publier-flottant { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 40; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.6rem 0.6rem 1rem; background: var(--surface); border: 1px solid var(--bord-fort); border-radius: 12px; box-shadow: 0 8px 24px rgba(15, 26, 46, 0.14); }
+.publier-flottant form { margin: 0; }
+.publier-flottant button, .publier-flottant .bouton { display: inline-flex; align-items: center; gap: 0.4rem; }
+.publier-flottant-texte { font-weight: 600; font-size: 0.9rem; color: var(--texte); white-space: nowrap; }
+.pilote:has(.publier-flottant) { padding-bottom: 6.5rem; }
+@media (max-width: 600px) { .publier-flottant { left: 1rem; right: 1rem; bottom: 1rem; justify-content: space-between; } }
