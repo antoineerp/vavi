@@ -1,5 +1,5 @@
 /** Les étapes pour brancher vavi dans Claude.ai : le bouton qui ouvre l'ajout du connecteur déjà rempli, ce qu'on y fait, le
- * premier message, la phrase « utilise toujours vavi », l'adresse à copier en secours. Montrées sur « Commencer » et, tant
+ * premier message, la phrase « propose-moi vavi », l'adresse à copier en secours. Montrées sur « Commencer » et, tant
  * que Claude n'est pas branché, dans « Mes projets » vide (`lib/administration/le-premier-pas.ts`, 08/12). */
 import { TEXTES } from '@/app/_partage/textes';
 import { adresseMcp, lienDInstallation } from '@/lib/mcp/l-adresse';

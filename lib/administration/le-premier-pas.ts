@@ -5,7 +5,7 @@
  *   · « branché » est un FAIT relu en base, jamais deviné : un accord donné à Claude par ce compte
  *     (`vavi_tentatives_du_connecteur.autorisee_le`) ou un appel du connecteur à son nom (`vavi_appels_mcp`) ;
  *   · « Mes projets », vide et sans branchement, montre les étapes elles-mêmes (le bouton qui ouvre l'ajout du connecteur
- *     dans Claude.ai déjà rempli, l'adresse à copier, la phrase « utilise toujours vavi ») au lieu d'une phrase qui
+ *     dans Claude.ai déjà rempli, l'adresse à copier, la phrase « propose-moi vavi ») au lieu d'une phrase qui
  *     renvoyait vers « Commencer » ; vide mais branché, il dit que c'est prêt et ouvre une conversation ;
  *   · UN courriel de rappel, une fois par compte, quand le compte n'a pas branché Claude après 3 heures (entré ou non, 13/12)
  *     (pg_cron toutes les heures, `/api/compte/relance` ; la relance par courriel seul, plan marketing du 10/11). Jamais
