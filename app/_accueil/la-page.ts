@@ -5,6 +5,7 @@
  * vavi ne fasse déjà : le domaine à soi est marqué « bientôt ». Les trous `__…__` sont remplis par `laPageDAccueil`.
  */
 import { adresseDeLaPlateforme, adresseMcp, lienDInstallation } from '@/lib/mcp/l-adresse';
+import { leScriptVersClaude } from '@/app/_partage/le-navigateur-integre';
 import { EN, NEUTRES } from './en-anglais';
 import { lesPrixDeLAccueil } from './les-prix';
 import { SQL_EN_HTML } from './le-sql-montre';
@@ -393,6 +394,7 @@ __SITES__
     <nav aria-label="Pied de page"><a href="__CONSOLE__/commencer">Commencer</a><a href="__CONSOLE__/projets">Console</a><a href="__CONSOLE__/confidentialite">Confidentialité</a><a href="__CONSOLE__/mentions-legales">Mentions légales</a></nav>
   </div>
 </footer>
+<script>__VERS_CLAUDE__</script>
 <script>
 document.querySelectorAll('[data-copier]').forEach(function(b){
   b.addEventListener('click', function(){
@@ -469,5 +471,7 @@ export function laPageDAccueil(t: { readonly premier: string; readonly preferenc
     .split('__PREFERENCE__').join(enHtml(t.preference))
     .split('__IMAGES__').join(`${enHtml(console)}/accueil`)
     .split('__SITES__').join(lesSitesMontres(langue, `${console}/accueil`))
-    .split('__SQL_DE_L_EXEMPLE__').join(SQL_EN_HTML);
+    .split('__SQL_DE_L_EXEMPLE__').join(SQL_EN_HTML)
+    // En dernier : le script des navigateurs d'app (`le-navigateur-integre.ts`, 14/12) n'est touché par aucun repère.
+    .split('__VERS_CLAUDE__').join(leScriptVersClaude(langue));
 }

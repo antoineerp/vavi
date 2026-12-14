@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { LogoVavi } from './le-logo';
 import { Icone } from './les-icones';
 import { seDeconnecter } from './se-deconnecter';
+import { VersClaude } from './vers-claude';
 import { estAdministrateur, VARIABLE_DES_ADMINISTRATEURS } from '@/lib/administration/le-tableau';
 
 export type Ici = 'projets' | 'compte' | 'commencer' | 'admin' | null;
@@ -36,6 +37,7 @@ export function BarreDuCompte({ langue, courriel, ici, projets, projetOuvert, ch
   const panneau = children || (projets && projets.length > 0);
   return (
     <>
+      <VersClaude langue={langue} />
       <header className="barre-haute">
         {marque ? <Link href="/projets" className="marque" aria-label={marque}>{marque}</Link>
           : <Link href="/projets" className="marque" aria-label="vavi"><LogoVavi taille={26} /> vavi <span className="marque-console">{m.console}</span></Link>}
