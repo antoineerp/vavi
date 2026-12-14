@@ -146,6 +146,40 @@ export function leReferencementRelu(pages: Readonly<Record<string, ChoixDUnePage
   return { ok: true, texte: `${JSON.stringify({ pages: propre, ...(image ? { image } : {}), ...choix, ...(relues.redirections.length ? { redirections: relues.redirections } : {}) }, null, 2)}\n` };
 }
 
+/** Le réglage d'une page par Claude (outil `set_seo`) : absent, le champ garde le choix posé ; `''` le retire. */
+export interface ReglageDUnePage { readonly adresse: string; readonly titre?: string; readonly description?: string; readonly cachee?: boolean }
+
+const coupe = (t: string, max: number): string => {
+  const s = t.slice(0, max + 1);
+  return t.length <= max ? t : (s.slice(0, s.lastIndexOf(' ') > max * 0.6 ? s.lastIndexOf(' ') : max).replace(/[\s·,;:–-]+$/, ''));
+};
+
+/**
+ * PURE — `src/referencement.json` où Claude règle le titre et la description dans Google de pages nommées (INCIDENT 14/12,
+ * La Beauté du Geste : Claude disait « je n'y ai pas accès en écriture » et renvoyait la personne à la console, dont
+ * les champs étaient repliés). Fusion : les autres pages, l'image, les robots et les redirections restent ; ce que
+ * l'outil ne nomme pas garde le choix du propriétaire. Réparé, jamais refusé (D2) : une adresse sans `/` le prend, un
+ * titre de plus de 70 caractères ou une description de plus de 200 est coupé au mot, et c'est dit.
+ */
+export function avecLesPagesReglees(avant: string | undefined, reglages: readonly ReglageDUnePage[]): { readonly ok: true; readonly texte: string; readonly dits: readonly string[] } | { readonly ok: false; readonly detail: string } {
+  const pose = leReferencementStocke(avant);
+  const pages: Record<string, ChoixDUnePage> = { ...pose.pages };
+  const dits: string[] = [];
+  for (const r of reglages) {
+    const adresse = sansBarreFinale(r.adresse.trim().startsWith('/') ? r.adresse.trim() : `/${r.adresse.trim()}`);
+    if (!ADRESSE_DU_SITE.test(adresse) || adresse.includes(':')) { dits.push(`${r.adresse}: not an address of a page (like /soins); skipped`); continue; }
+    const avantPage = pages[adresse] ?? {};
+    let titre = r.titre === undefined ? avantPage.titre : r.titre.trim().replace(/\s+/g, ' ');
+    let description = r.description === undefined ? avantPage.description : r.description.trim().replace(/\s+/g, ' ');
+    if (titre && titre.length > 70) { titre = coupe(titre, 70); dits.push(`${adresse}: title cut to 70 characters: « ${titre} »`); }
+    if (description && description.length > 200) { description = coupe(description, 200); dits.push(`${adresse}: description cut to 200 characters`); }
+    const cachee = r.cachee === undefined ? avantPage.cachee : r.cachee;
+    pages[adresse] = { ...(titre ? { titre } : {}), ...(description ? { description } : {}), ...(cachee ? { cachee: true } : {}) };
+  }
+  const relu = leReferencementRelu(pages, pose.image, pose.ia, pose.redirections);
+  return relu.ok ? { ...relu, dits } : relu;
+}
+
 /** PURE — le référencement stocké, lu ; absent ou illisible : aucun choix. */
 export function leReferencementStocke(texte: string | undefined): Referencement {
   try {

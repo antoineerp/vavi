@@ -17,7 +17,7 @@
 /** Les outils du serveur que les consignes ont le droit de nommer. */
 export const OUTILS = [
   'list_projects', 'create_project', 'get_project_state', 'read_files', 'ouvrir_chantier', 'abandonner_chantier',
-  'apply_changes', 'write_notes', 'configure_backend', 'set_secret', 'get_design_guide', 'search_images', 'import_images', 'set_videos', 'add_packages', 'build_preview', 'try_journey', 'try_agent', 'app_store_kit', 'attach_files', 'publish', 'history', 'rollback',
+  'apply_changes', 'write_notes', 'configure_backend', 'set_secret', 'get_design_guide', 'search_images', 'import_images', 'set_videos', 'set_seo', 'add_packages', 'build_preview', 'try_journey', 'try_agent', 'app_store_kit', 'attach_files', 'publish', 'history', 'rollback',
 ] as const;
 export type Outil = (typeof OUTILS)[number];
 

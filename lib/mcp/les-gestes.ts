@@ -55,6 +55,7 @@ import { jouerLaRecette, leDernierPassage } from './la-recette';
 import { CHEMIN_DES_IMAGES, CleDeLaBanqueRefusee, QuotaDeLaBanqueAtteint, lireLesImages, poserLesImages, type Banque, type DemandeDImage } from '@/lib/images/la-banque';
 import { REPRISES_MAX, reprendreLesImages } from '@/lib/images/la-reprise';
 import { TAILLE_MAX_D_UNE_PHOTO } from '@/lib/images/la-photo-fournie';
+import { CHEMIN_DU_REFERENCEMENT, avecLesPagesReglees } from '@/lib/contenus/le-contenu';
 import { CHEMIN_DES_VIDEOS, TAILLE_MAX_D_UNE_VIDEO, VIDEOS_MAX, avecLeFichierDeLaVideo, avecLesVideosDeclarees, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo, lireLesVideos } from '@/lib/images/la-video';
 import { fetchSortantEnOctets, type Resolveur } from '@/lib/connecteurs/la-sortie';
 import { OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
@@ -190,7 +191,7 @@ export function cheminRefuse(chemin: string, pourSupprimer = false): Refus | nul
     return refuser('chemin_refuse', `"${chemin}" is not a path inside the project.`, { fichier: chemin });
   }
   if (chemin === 'app.json') return refuser('fichier_du_cadre', 'app.json is written only by `configure_backend`, which also lays out the database.', { fichier: chemin });
-  if ((POSES_PAR_UN_OUTIL as readonly string[]).includes(chemin)) return refuser('fichier_du_cadre', `${chemin} is written by a vavi tool (photos: \`search_images\`, packages: \`add_packages\`) or the console (search settings, section layouts: give a section \`section="name"\` and the owner sets its layout there), not by you.`, { fichier: chemin });
+  if ((POSES_PAR_UN_OUTIL as readonly string[]).includes(chemin)) return refuser('fichier_du_cadre', `${chemin} is written by a vavi tool (photos: \`search_images\`, packages: \`add_packages\`, Google titles and descriptions of pages: \`set_seo\`) or the console (section layouts: give a section \`section="name"\` and the owner sets its layout there), not by you.`, { fichier: chemin });
   if (estFige(chemin)) return refuser('fichier_du_cadre', `${chemin} belongs to the platform: it comes from the template or from app.json. Read it with \`read_files\`; write your own file next to it. To change the data, use \`configure_backend\`.`, { fichier: chemin });
   if (estUnFichierDEnvironnement(chemin)) return refuser('secret_dans_le_code', `${chemin} is an environment file: secrets are stored with \`set_secret\`, never in a file.`, { fichier: chemin });
   if (!pourSupprimer && !dansLePerimetre(chemin)) {
@@ -910,6 +911,32 @@ export async function poserDesVideos(c: Contexte, a: { project: string; work_ses
   return fait({ version: w.valeur.version, videos: dits,
     ...(sansFichier.length ? { waiting_for_a_file: sansFichier, tell_the_person: 'Say in their words that the page shows the waiting photo until they drop their video file in the console, « Gérer le contenu » › Vidéos (MP4, 60 MB at most).' } : {}),
     next: 'Show each video with `<Video nom="…" />` (an opening video: `<Video nom="…" ouverture className="…" />`) from `@/briques/Video`, then run `build_preview`.' });
+}
+
+/**
+ * Le titre et la description dans Google de pages du site (`src/referencement.json`), que Claude règle quand la personne
+ * le demande (INCIDENT 14/12, La Beauté du Geste : Claude répondait « je n'y ai pas accès en écriture » et renvoyait à la
+ * console ; Antoine : ne pas brider Claude). Le même fichier que l'écran Référencement : ce que l'outil ne nomme pas
+ * garde le choix du propriétaire. Réparé, jamais refusé (D2) ; une page inconnue est dite.
+ */
+export async function reglerLeReferencement(c: Contexte, a: { project: string; work_session: string; pages: readonly { address: string; title?: string; description?: string; hidden?: boolean }[] }): Promise<Rendu> {
+  const p = await leChantier(c, a.project, a.work_session);
+  if (!p.ok) return p.refus;
+  const f = await lesFichiers(c, a.project);
+  if (!f.ok) return f.refus;
+  const actuel = f.valeur.get(CHEMIN_DU_REFERENCEMENT);
+  const r = avecLesPagesReglees(actuel, a.pages.map((x) => ({ adresse: x.address, titre: x.title, description: x.description, cachee: x.hidden })));
+  if (!r.ok) return panne(`src/referencement.json does not read: ${r.detail}`);
+  const publiques = new Set(lesPagesPubliques(new Map([...f.valeur].filter(([ch]) => !estFige(ch)))));
+  const inconnues = a.pages.map((x) => (x.address.startsWith('/') ? x.address : `/${x.address}`).replace(/(.)\/+$/, '$1')).filter((x) => !publiques.has(x));
+  const dits = [...r.dits, ...inconnues.map((x) => `${x}: not a public page of the app (yet); its choice is kept for when it exists`)];
+  if (r.texte === actuel) return fait({ written: false, said: dits, next: 'Nothing changed.' });
+  const w = await c.projets.appliquer(c.compte, a.project, { chantier: a.work_session, attendus: { [CHEMIN_DU_REFERENCEMENT]: actuel === undefined ? null : empreinteDuFichier(actuel) },
+    ecrits: new Map([[CHEMIN_DU_REFERENCEMENT, r.texte]]), supprimes: [], pourquoi: `titres et descriptions Google : ${a.pages.map((x) => x.address).join(', ')}` });
+  if (!w.lu) return panne(w.pourquoi);
+  if (!w.valeur.applique) return 'conflit' in w.valeur ? refuser('conflit', 'The search settings changed meanwhile (the owner in the console): call again.', { fichiers: w.valeur.conflit }) : refuser('chantier_requis', 'The work session was closed.');
+  return fait({ version: w.valeur.version, written: true, pages: JSON.parse(r.texte).pages, ...(dits.length ? { said: dits } : {}),
+    next: 'Run `build_preview`: the preview carries them; they reach Google once the person presses « Publier ». The owner sees and changes them in the console, Search (SEO).' });
 }
 
 /**
