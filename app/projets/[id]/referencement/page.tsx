@@ -19,7 +19,7 @@ import { lesVisites } from '@/lib/formulaires/sur-supabase';
 import { depuisLaRecherche } from '@/lib/formulaires/l-audience';
 import { lesPassages, resumerLesPassages } from '@/lib/seo/les-passages-des-robots';
 import { lesCoordonneesManquantes, pourEtreTrouve, type EtatDUnPas } from '@/lib/seo/etre-trouve';
-import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
+import { adressePubliqueDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { leDomaineDuProjet } from '@/lib/domaines/les-domaines';
 import { reglerGoogle } from '../gestes';
 import { deposerLImageDePartage, enregistrerLePartage, enregistrerLesRedirections, enregistrerLeReferencement, enregistrerLeSite } from '../contenu/gestes';
@@ -179,7 +179,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const site = laNoteDuSite(notes);
   const branche = await leDomaineDuProjet(c.base, id);
   const domaineActif = branche.lu && Boolean(branche.valeur?.actifLe);
-  const racine = !enLigne ? '' : domaineActif && branche.lu ? `https://${branche.valeur!.hote}` : adresseDeLApp(id, 'en_ligne').replace(/\/$/, '');
+  const publique = (await adressePubliqueDeLApp(id)).replace(/\/$/, '');
+  const racine = enLigne ? publique : '';
   const pagesPubliques = (d?.pages ?? []).map((x) => x.adresse);
   const pas = pourEtreTrouve({
     publie: enLigne && d !== null, adresse: racine, domaineActif, jetonGoogle: reglages.lu && Boolean(reglages.valeur.verificationGoogle),
@@ -258,7 +259,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <label htmlFor={`description:${n.adresse}`}>{m.pageDescription} <span className="attenue">({m.conseil(DESCRIPTION.min, DESCRIPTION.max)})</span></label>
                   <textarea id={`description:${n.adresse}`} name={`description:${n.adresse}`} rows={2} maxLength={200} style={{ width: "100%" }} defaultValue={choisi.description ?? ''} placeholder={n.description} />
                   <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginTop: '0.6rem' }}><input type="checkbox" name={`cachee:${n.adresse}`} value="oui" defaultChecked={choisi.cachee === true} /> {m.cacher}</label>
-                  <ApercuGoogle adresse={n.adresse} racine={racine || adresseDeLApp(id, 'en_ligne').replace(/\/$/, '')} titre={n.titre} description={n.description} legende={m.resultat} />
+                  <ApercuGoogle adresse={n.adresse} racine={publique} titre={n.titre} description={n.description} legende={m.resultat} />
                 </div>
               );
             })}

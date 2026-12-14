@@ -9,7 +9,7 @@ import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
 import { lAvisDuTravail, quiPrevenir } from '@/lib/demarchage/l-avis-du-travail';
 import { lesInvites } from '@/lib/projets/les-invites';
-import { adresseMontreeDeLApp } from './l-adresse-des-apps';
+import { adressePubliqueAvec } from './l-adresse-des-apps';
 import { laCarteDesDomainesReelle } from './les-domaines-reels';
 import { laMarqueDuProprietaire } from './la-console';
 
@@ -22,8 +22,7 @@ export async function prevenirDuTravail(base: SupabaseClient, projet: string, ag
     const p = await base.from('vavi_projets').select('proprietaire, nom').eq('id', projet).is('supprime_le', null).maybeSingle<{ proprietaire: string; nom: string }>();
     if (p.error || !p.data) return;
     const [u, invites, agence, domaines] = await Promise.all([base.auth.admin.getUserById(p.data.proprietaire), lesInvites(base, projet), laMarqueDuProprietaire(base, p.data.proprietaire), laCarteDesDomainesReelle()]);
-    const soi = domaines.parProjet.get(projet);
-    const site = soi ? `https://${soi}` : (await adresseMontreeDeLApp(projet, 'en_ligne')).replace(/\/+$/, '');
+    const site = adressePubliqueAvec(domaines, projet).replace(/\/+$/, '');
     const qui = quiPrevenir(u.data.user?.email ?? null, invites.lu ? invites.valeur : []);
     let partis = 0;
     for (const x of qui) {

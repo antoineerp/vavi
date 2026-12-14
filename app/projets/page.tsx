@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { laConsole } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
 import { LogoVavi } from '@/app/_partage/le-logo';
-import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
+import { adressePubliqueAvec } from '@/app/_partage/l-adresse-des-apps';
+import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { BarreDuCompte, EnTeteDePilotage, type EtatDuProjet } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
 import { BarresHorizontales, BarresVerticales } from '@/app/_partage/les-graphiques';
@@ -66,6 +67,7 @@ const ICONE_D_EVENEMENT = { claude: 'eclair', en_ligne: 'globe', version: 'versi
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ claude?: string; fait?: string; erreur?: string; voir?: string; branchement?: string }> }) {
   const c = await laConsole('/projets');
+  const carte = await laCarteDesDomainesReelle();
   const { claude, fait, erreur, voir, branchement } = await searchParams;
   // Les branchements liés à un projet (06/12) : illisibles tant que leur migration n'est pas posée, ils ne s'affichent pas.
   const branchements = await branchementsSurSupabase(c.base).lister(c.compte).catch(() => ({ lu: false as const, pourquoi: 'panne' }));
@@ -166,7 +168,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                           <div>
                             <p className="ligne-mesure"><span className={`diode ${e}`} aria-hidden="true" />{m.etats[e]}</p>
                             <div className="carte-p-liens">
-                              {p.enLigneEmpreinte && <a href={adresseDeLApp(p.id, 'en_ligne')} target="_blank" rel="noreferrer" title={m.voirLeSite} aria-label={`${m.voirLeSite} : ${p.nom}`}><Icone nom="globe" taille={18} /></a>}
+                              {p.enLigneEmpreinte && <a href={adressePubliqueAvec(carte, p.id)} target="_blank" rel="noreferrer" title={m.voirLeSite} aria-label={`${m.voirLeSite} : ${p.nom}`}><Icone nom="globe" taille={18} /></a>}
                               {p.apercuEmpreinte && <a href={`/projets/${p.id}/entrer`} target="_blank" rel="noreferrer" title={m.voirLApercu} aria-label={`${m.voirLApercu} : ${p.nom}`}><Icone nom="oeil" taille={18} /></a>}
                               <a href={lienPourOuvrirDansClaude(p, c.langue)} target="_blank" rel="noreferrer" title={m.dansClaude} aria-label={`${m.dansClaude} : ${p.nom}`}><Icone nom="eclair" taille={18} /></a>
                             </div>
