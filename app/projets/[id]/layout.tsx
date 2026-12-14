@@ -21,6 +21,13 @@ import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 import { leMenu } from './la-navigation';
 import { lesComptesDeLApp } from '@/lib/comptes-a-creer/les-besoins';
+import { lEtatDeLaMiseEnLigne } from '@/lib/projets/la-mise-en-ligne';
+import { leDroitDePublier } from '@/lib/abonnements/l-abonnement';
+import { publier } from './gestes';
+import { REFUS_D_OFFRE } from './le-projet';
+import { PublierFlottant } from './publier-flottant';
+import { ResterAJour } from './rester-a-jour';
+import { lEtatDuProjetEnUneLigne } from './l-etat-de-la-page';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +76,10 @@ export default async function MiseEnPage({ children, params }: { children: React
   const marque = c.invite ? await Promise.all([laMarque(c.base, c.compte), lEtatDuCompte(lesAbonnementsReels(), c.compte)])
     .then(([n, e]) => (n.lu && n.valeur && e.lu && laMarqueSeMontre(e.valeur) ? n.valeur : null), () => null) : null;
   const etat = projet ? lEtat(projet) : null;
+  // « PUBLIER » SUR TOUS LES ÉCRANS (Antoine, 14/12) : l'état et le droit de la vue d'ensemble, lus ici une fois.
+  const aPublier = projet && !c.invite && lEtatDeLaMiseEnLigne(projet) === 'a_publier';
+  const droit = aPublier ? await leDroitDePublier(lesAbonnementsReels(), c.compte, id, m?.lu ? m.manifeste : null).catch(() => null) : null;
+  const refusDOffre = droit?.lu && !droit.valeur.permis && REFUS_D_OFFRE.includes(droit.valeur.pourquoi);
   const NOMS_D_ETAT = { fr: { en_ligne: 'En ligne', a_publier: 'Changements à publier', apercu: 'Aperçu, pas encore en ligne', vide: 'Pas encore d’aperçu' }, en: { en_ligne: 'Online', a_publier: 'Changes to publish', apercu: 'Preview, not online yet', vide: 'No preview yet' } }[c.langue];
   return (
     <div className="coquille projet">
@@ -90,6 +101,10 @@ export default async function MiseEnPage({ children, params }: { children: React
           </span>
         </header>
         {children}
+        {/* Chaque écran suit ce que Claude fait au projet : « Publier » paraît sans recharger (Antoine, 02/12 et 14/12). */}
+        {projet && !c.invite && <ResterAJour id={id} etat={lEtatDuProjetEnUneLigne(projet)} />}
+        {aPublier && <PublierFlottant publier={publier.bind(null, id)} offre={refusDOffre ? `/abonnement?projet=${id}#offres` : null}
+          t={{ aPublier: t.aPublier, publier: t.publier, enCours: c.langue === 'fr' ? 'Mise en ligne…' : 'Publishing…', offre: c.langue === 'fr' ? 'Choisir une offre pour publier' : 'Choose a plan to publish' }} />}
       </div>
     </div>
   );
