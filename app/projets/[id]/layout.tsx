@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
+import { adressePubliqueDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lEspaceIci, laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
 import { redirect } from 'next/navigation';
 import { MiseEnPageDeLEspace, leSiteDeLEspace } from '@/app/espace/la-mise-en-page';
@@ -96,7 +96,7 @@ export default async function MiseEnPage({ children, params }: { children: React
           </div>
           <span className="projet-haut-droite">
             {projet?.apercuEmpreinte && !c.invite && <a className="bouton discret petit" href={`/projets/${id}/entrer`} target="_blank" rel="noreferrer"><Icone nom="oeil" taille={16} />{t.voirLApercu}</a>}
-            {projet?.enLigneEmpreinte && <a className="bouton discret petit" href={adresseDeLApp(id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{t.voirLeSite}</a>}
+            {projet?.enLigneEmpreinte && <a className="bouton discret petit" href={await adressePubliqueDeLApp(id)} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{t.voirLeSite}</a>}
             <Link className="bouton pastille petit" href={`/projets/${id}/gerer`}>{c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content'}</Link>
           </span>
         </header>

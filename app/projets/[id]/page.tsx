@@ -5,7 +5,7 @@
  */
 import { lesLignesChangees } from '@/lib/projets/les-notes-changees';
 import Link from 'next/link';
-import { adresseDeLApp, adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
+import { adresseDeLApp, adressePubliqueDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lEtatDeLaMiseEnLigne } from '@/lib/projets/la-mise-en-ligne';
 import { boiteSurSupabase, lesVisites } from '@/lib/formulaires/sur-supabase';
 import { resumerLAudience } from '@/lib/formulaires/l-audience';
@@ -51,7 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   /** Ce qui empêche de publier se dit avant le clic : une phrase, jamais « Cela n’a pas marché » sur un geste pas encore fait. */
   const majuscule = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
   const message = q.fait === 'publie' ? t.publie : q.fait === 'claude_a_fini' ? t.claudeAFiniFait : q.fait === 'restaure' ? (fr ? 'Projet restauré, avec son aperçu. Pour remettre le site en ligne, cliquez « Publier ».' : 'Project restored, with its preview. To put the site back online, click “Publish”.') : q.fait === 'notes' ? (fr ? 'Notes enregistrées : Claude les relira au prochain travail.' : 'Notes saved: Claude will read them at the next work session.') : q.fait === 'notes_revenues' ? (fr ? 'Notes remises à cette version ; celles d’avant restent dans les versions précédentes.' : 'Notes put back to that version; the ones before stay in the previous versions.') : q.erreur ? `${t.erreur} ${ERREURS[q.erreur]?.[c.langue] ?? q.erreur}` : null;
-  const enLigne = projet.enLigneEmpreinte ? await adresseMontreeDeLApp(id, 'en_ligne').catch(() => adresseDeLApp(id, 'en_ligne')) : null;
+  const enLigne = projet.enLigneEmpreinte ? await adressePubliqueDeLApp(id).catch(() => adresseDeLApp(id, 'en_ligne')) : null;
   const recus = messages.lu ? messages.valeur.filter((m) => m.statut !== 'spam').length : null;
 
   const marche = (fait: boolean, ici: boolean) => (fait ? 'fait' : ici ? 'ici' : '');

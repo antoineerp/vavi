@@ -14,7 +14,8 @@ import { TEXTES } from '@/app/_partage/textes';
 import { BarreDuCompte, EnTeteDePilotage } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
 import { claudeYTravaille, lEtat, laTeinte } from '@/app/_partage/le-pilotage';
-import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
+import { adressePubliqueAvec } from '@/app/_partage/l-adresse-des-apps';
+import { laCarteDesDomainesReelle } from '@/app/_partage/les-domaines-reels';
 import { lesAbonnementsReels, PAGE_DE_L_ABONNEMENT } from '@/app/_partage/les-abonnements-reels';
 import { completerLAbonnement, lEtatDuCompte, lesFacturesDuCompte, lireLeRetourDuPaiement } from '@/lib/abonnements/l-abonnement';
 import { GRILLE_DU_CODE, laReductionDuPaiement, OFFRES, OFFRES_PAYANTES, PROJETS_SANS_LIMITE, lesProjetsDits } from '@/lib/abonnements/les-offres';
@@ -63,6 +64,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const c = await laConsole(PAGE_DE_L_ABONNEMENT);
+  const carte = await laCarteDesDomainesReelle();
   const t = TEXTES[c.langue].abonnement;
   const m = MOTS[c.langue];
   const d = lesAbonnementsReels();
@@ -141,7 +143,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 {x.enTrop ? <span className="etat ambre">{m.enTrop}</span> : <span className="etat vert">{TEXTES[c.langue].enLigne}</span>}
                 <span className="tuile-actions">
                   <Link className="bouton petit" href={`/projets/${x.projet.id}`}>{m.ouvrir}</Link>
-                  <a className="bouton discret petit" href={adresseDeLApp(x.projet.id, 'en_ligne')} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voir}</a>
+                  <a className="bouton discret petit" href={adressePubliqueAvec(carte, x.projet.id)} target="_blank" rel="noreferrer"><Icone nom="globe" taille={16} />{m.voir}</a>
                 </span>
               </li>
             ) : (
