@@ -161,6 +161,18 @@ export const DEFINITIONS = {
     description: 'Declares the videos of the app (src/videos.json, which you never write): an opening video at the top of a page, a film of the product, a tutorial. A page shows one with `<Video nom="…" ouverture />` from `@/briques/Video` (`ouverture`: plays by itself, muted, looping, without controls; otherwise the visitor starts it). With `url`, vavi downloads the file from the person\'s site under their declaration of rights (quote them in `rights`), checks it is a real MP4 or WebM and serves it. Without `url`, the video waits for its file, which the owner drops in the console (« Gérer le contenu » › Vidéos); until then its `poster` photo shows in its place, so the page is never empty: tell the person. A YouTube or Vimeo link the person gives is not a file: embed its player (`https://www.youtube-nocookie.com/embed/<id>`) in an iframe instead.',
     geste: (c, a) => g.poserDesVideos(c, a),
   }),
+  set_seo: def({
+    title: 'Set the Google titles of pages', lecture: false,
+    entree: z.object({ project: projet, work_session: chantier,
+      pages: z.array(z.object({
+        address: z.string().min(1).max(300).describe('The address of a public page, e.g. / or /soins.'),
+        title: z.string().max(200).optional().describe('Its title in Google and in shared links, 30 to 60 characters, in the language of the page: what the page offers, the place if local, then the site name. "" removes it.'),
+        description: z.string().max(400).optional().describe('The text under its Google link, 70 to 160 characters. "" removes it (the page\'s `export const description` shows again).'),
+        hidden: z.boolean().optional().describe('true hides the page from Google (noindex, out of the sitemap); it stays open to anyone with the link.'),
+      })).min(1).max(40) }),
+    description: 'Sets the title and description that Google, AI assistants and shared links show for pages of the site (src/referencement.json, which you never write; the owner sees and changes the same settings in the console, Search (SEO)). A field you leave out keeps its current choice. Without a title here, a page is titled « <its titre> · <site name> ». Then `build_preview`; they reach Google once the person publishes.',
+    geste: (c, a) => g.reglerLeReferencement(c, a),
+  }),
   attach_files: def({
     title: 'Put a file in a row', lecture: false,
     entree: z.object({ project: projet,

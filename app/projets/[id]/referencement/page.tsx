@@ -183,7 +183,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pagesPubliques = (d?.pages ?? []).map((x) => x.adresse);
   const pas = pourEtreTrouve({
     publie: enLigne && d !== null, adresse: racine, domaineActif, jetonGoogle: reglages.lu && Boolean(reglages.valeur.verificationGoogle),
-    pages: pagesPubliques, pagesDecrites: pagesPubliques.filter((a) => Boolean(ref.pages[a]?.description)), imageDePartage: Boolean(ref.image),
+    pages: pagesPubliques, pagesDecrites: (d?.pages ?? []).filter((x) => Boolean(ref.pages[x.adresse]?.description) || (x.description && x.description !== d!.description)).map((x) => x.adresse), imageDePartage: Boolean(ref.image),
     coordonneesManquantes: lesCoordonneesManquantes(editeur), adressePostale: Boolean(editeur.adresse), assistantsAutorises: ref.ia?.assistants !== false,
   });
   const recherche = visites.lu ? depuisLaRecherche(visites.valeur) : null;
@@ -245,20 +245,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {notes.map((n) => {
               const choisi = ref.pages[n.adresse] ?? {};
               return (
-                <details key={n.adresse} style={{ borderTop: '1px solid var(--bord)', padding: '0.6rem 0' }} open={n.note < 100 && notes.length <= 3}>
-                  <summary style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                <div key={n.adresse} style={{ borderTop: '1px solid var(--bord)', padding: '0.8rem 0' }}>
+                  {/* INCIDENT 14/12 (La Beauté du Geste) : les champs étaient dans un bloc replié dès 4 pages ; Antoine ne les trouvait pas. */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
                     <span><strong>{n.titre || n.adresse}</strong> <span className="attenue">{n.adresse}{choisi.cachee ? ` · ${m.cachee}` : ''}</span></span>
                     <strong style={{ color: couleur(n.note) }}>{n.note}/100</strong>
-                  </summary>
-                  <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0' }}>{n.points.map((x) => <Ligne key={x.critere} p={x} m={m} />)}</ul>
+                  </div>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: '0.4rem 0' }}>{n.points.filter((x) => !x.ok).map((x) => <Ligne key={x.critere} p={x} m={m} />)}</ul>
                   <input type="hidden" name="adresse" value={n.adresse} />
                   <label htmlFor={`titre:${n.adresse}`}>{m.pageTitre} <span className="attenue">({m.conseil(TITRE.min, TITRE.max)})</span></label>
-                  <input id={`titre:${n.adresse}`} name={`titre:${n.adresse}`} maxLength={70} defaultValue={choisi.titre ?? ''} placeholder={n.titre} />
+                  <input id={`titre:${n.adresse}`} name={`titre:${n.adresse}`} maxLength={70} defaultValue={choisi.titre ?? ''} placeholder={n.titre} style={{ width: '100%' }} />
                   <label htmlFor={`description:${n.adresse}`}>{m.pageDescription} <span className="attenue">({m.conseil(DESCRIPTION.min, DESCRIPTION.max)})</span></label>
                   <textarea id={`description:${n.adresse}`} name={`description:${n.adresse}`} rows={2} maxLength={200} style={{ width: "100%" }} defaultValue={choisi.description ?? ''} placeholder={n.description} />
                   <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginTop: '0.6rem' }}><input type="checkbox" name={`cachee:${n.adresse}`} value="oui" defaultChecked={choisi.cachee === true} /> {m.cacher}</label>
                   <ApercuGoogle adresse={n.adresse} racine={racine || adresseDeLApp(id, 'en_ligne').replace(/\/$/, '')} titre={n.titre} description={n.description} legende={m.resultat} />
-                </details>
+                </div>
               );
             })}
             <button type="submit">{m.enregistrerPages}</button>

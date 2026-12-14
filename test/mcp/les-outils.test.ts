@@ -492,6 +492,28 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect((c.magasin as ReturnType<typeof unMagasinEnMemoire>).ecrits.some((k) => k.startsWith(`videos/${project}/`))).toBe(true);
     expect((await refus('apply_changes', { project, work_session, why: 'écrire les vidéos', changes: [{ path: 'src/videos.json', content: '{}' }] })).code).toBe('fichier_du_cadre');
   });
+  it('INCIDENT 14/12 — set_seo règle le titre Google des pages ; le choix du propriétaire que l’outil ne nomme pas reste', async () => {
+    const { project, work_session } = await unChantier();
+    // Ce que le propriétaire a déjà choisi dans la console reste.
+    const avant = await ok('read_files', { project, paths: ['src/referencement.json'] });
+    const fichier = (avant.files as { content?: string }[])[0]?.content;
+    expect(fichier === undefined || JSON.parse(fichier).pages['/contact'] === undefined).toBe(true);
+    const long = 'Massages, Kobido, drainage lymphatique et soins du visage à Chadrac près du Puy-en-Velay · La Beauté du Geste';
+    const r = await ok('set_seo', { project, work_session, pages: [
+      { address: '/', title: 'Massage et soins bien-être près du Puy-en-Velay · La Beauté du Geste' },
+      { address: 'soins/', title: long, description: 'Les soins.' }, { address: '/nulle-part', hidden: true }] });
+    expect(r.written).toBe(true);
+    const pages = r.pages as Record<string, { titre?: string; description?: string; cachee?: boolean }>;
+    expect(pages['/']!.titre).toBe('Massage et soins bien-être près du Puy-en-Velay · La Beauté du Geste');
+    expect(pages['/soins']!.titre!.length).toBeLessThanOrEqual(70);
+    expect((r.said as string[]).join(' ')).toMatch(/\/soins: title cut[\s\S]*\/nulle-part: not a public page/);
+    // Un second appel qui ne nomme que la description garde le titre posé.
+    const r2 = await ok('set_seo', { project, work_session, pages: [{ address: '/', description: 'Massages et soins bien-être à Chadrac, aux portes du Puy-en-Velay.' }] });
+    expect((r2.pages as typeof pages)['/']).toEqual({ titre: 'Massage et soins bien-être près du Puy-en-Velay · La Beauté du Geste', description: 'Massages et soins bien-être à Chadrac, aux portes du Puy-en-Velay.' });
+    expect((r2.pages as typeof pages)['/soins']!.description).toBe('Les soins.');
+    // Le refus d'écrire le fichier nomme l'outil.
+    expect(JSON.stringify(await refus('apply_changes', { project, work_session, why: 'titres', changes: [{ path: 'src/referencement.json', content: '{}' }] }))).toMatch(/set_seo/);
+  });
   it('INCIDENT 09/12 — attach_files range un fichier dans la ligne nommée par ses valeurs ; sans adresse, le lien de la console où la personne le dépose', async () => {
     const app = JSON.parse(derive('app.json', unManifeste({ nature: 'site', nom: 'Le vélo', roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }], tables: [{ nom: 'manuels', libelle: 'Manuels', appartenance: 'publique',
       lecture: ['visiteur'], ecriture: ['gerant'], champs: [{ nom: 'langue', libelle: 'Langue', type: 'texte' }, { nom: 'fichier', libelle: 'Fichier PDF', type: 'fichier' }] }] })));
