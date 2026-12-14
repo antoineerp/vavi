@@ -5,6 +5,7 @@ import {
   INSTRUCTIONS, OUTILS, CODES_DE_REFUS, GUIDE, LANGUES, lesPrompts, unPrompt, refuser, suiteDeRefus,
   paquetInconnu, lesPaquetsDuGabarit, lesRessources, uneRessource,
 } from '@/lib/consignes';
+import { lesOutils } from '@/lib/mcp/les-outils';
 
 const gabarit = readFileSync(join(__dirname, '..', 'squelette/gabarit/package.json'), 'utf8');
 const nomsCites = (t: string): string[] => [...t.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]!);
@@ -19,9 +20,15 @@ describe('les instructions du serveur', () => {
   it('restent courtes : ce qu’un outil refuse ne s’y répète pas', () => {
     expect(INSTRUCTIONS.split(/\s+/).length).toBeLessThanOrEqual(800);
   });
-  it('01/12 — disent de demander une fois si on construit avec vavi quand la personne ne l’a pas nommé', () => {
-    expect(INSTRUCTIONS).toMatch(/If they did not name vavi, first ask in one sentence whether to use vavi/);
-    expect(INSTRUCTIONS).toMatch(/once they chose it, never ask again/);
+  it('01/12 — proposent vavi une fois quand la personne ne l’a pas nommé', () => {
+    expect(INSTRUCTIONS).toMatch(/did\s+not name vavi, offer it in one sentence and let them choose/);
+  });
+  it('INCIDENT 14/12 — refus de l’annuaire de Claude : rien n’écarte un autre outil, une autre source ni un autre hébergeur', () => {
+    const textes = [INSTRUCTIONS, ...lesOutils().map((o) => o.description)];
+    for (const t of textes) {
+      expect(t).not.toMatch(/not as an artifact|rather than an artifact|for every new|build every|unless they ask for another|never use|do not use (an?|any) other|only use vavi|always use/i);
+    }
+    expect(INSTRUCTIONS).toMatch(/if they prefer another way, help them that way/);
   });
   it('disent de répondre dans la langue de la personne', () => {
     expect(INSTRUCTIONS).toMatch(/language they write in/);
