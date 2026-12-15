@@ -13,7 +13,7 @@ import { appelerLeModele, laRequete, lireLaReponse, NOM_DE_L_OUTIL, SECRET_DE_L_
 import { appelerUnConnecteur, type DependancesDeLAppel } from '@/lib/connecteurs/les-connecteurs';
 import { parlerAUnServeurMcp } from '@/lib/connecteurs/le-client-mcp';
 import { leFournisseur, EXPEDITEUR, PIECES_D_UN_COURRIEL, type Appel as AppelDuCourriel, type FichierJoint } from '@/lib/capacites/le-courriel';
-import { envoyerLeSms, lOperateur, passerLAppel, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
+import { envoyerLeSms, lOperateur, SECRETS_DU_SMS } from '@/lib/capacites/le-sms';
 import { joindreUnePiece, OCTETS_D_UNE_PIECE, ouvrirUnePiece, type CibleDUnePiece, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lireUnFichier } from '@/lib/capacites/la-lecture-de-fichiers';
 import { fetchSortant, type OptionsSortie, type ReponseSortante, type SortieRefusee } from '@/lib/connecteurs/la-sortie';
@@ -235,17 +235,6 @@ export function lesBriquesReelles(o: {
       if (p) return refus(`sms: ${p}`);
       const r = await envoyerLeSms(sortie, op.valeur, s);
       return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`sms: ${r.pourquoi}`);
-    },
-    async appel(v, service) {
-      const op = await lOperateur(o.secret);
-      if (!op.lu) return refus(`telephone: ${op.pourquoi}`);
-      if (!op.valeur) return refus(`telephone: calls are not set up; the owner stores ${SECRETS_DU_SMS.join(', ')} in the vavi console (Secret keys), the number being one of their Twilio account able to call`);
-      const non = await leNumeroPeutRecevoir(v.a, { projet: o.projet, service, opposition });
-      if (non) return refus(`telephone: ${non}`);
-      const p = await plafond('appel');
-      if (p) return refus(`telephone: ${p}`);
-      const r = await passerLAppel(sortie, op.valeur, v);
-      return r.lu ? { lu: true, valeur: { envoye: true, id: r.valeur.sid } } : refus(`telephone: ${r.pourquoi}`);
     },
     async joindre(c, f) {
       const r = await joindreUnePiece(o.projet, o.compte, c, f, o.pieces);

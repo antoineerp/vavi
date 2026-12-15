@@ -178,7 +178,7 @@ export default function Chrome({ children }: ChromeProps) {
     const envoyes: unknown[] = [];
     const r = await lancerUnAgent({ code: c.dist.get('_agents/devis_pdf.cjs')!, declencheur: { type: 'bouton', entree: '' }, briques: {
       ia: async () => ({ lu: false as const, pourquoi: '' }), lire: async () => ({ lu: true as const, valeur: [] }), creer: async () => ({ lu: true as const, valeur: 'x' }),
-      modifier: async () => ({ lu: true as const, valeur: null }), connecteur: async () => ({ lu: false as const, pourquoi: '' }), sms: async () => ({ lu: false as const, pourquoi: '' }), preparer: async () => ({ lu: false as const, pourquoi: '' }), appel: async () => ({ lu: false as const, pourquoi: '' }),
+      modifier: async () => ({ lu: true as const, valeur: null }), connecteur: async () => ({ lu: false as const, pourquoi: '' }), sms: async () => ({ lu: false as const, pourquoi: '' }), preparer: async () => ({ lu: false as const, pourquoi: '' }),
       fichier: async () => ({ lu: false as const, pourquoi: '' }), comptes: async () => ({ lu: true as const, valeur: [] }), mcp: async () => ({ lu: false as const, pourquoi: '' }), web: async () => ({ lu: false as const, pourquoi: '' }),
       facture: async () => ({ lu: false as const, pourquoi: '' }), voix: async () => ({ lu: false as const, pourquoi: '' }), video: async () => ({ lu: false as const, pourquoi: '' }), page: async () => ({ lu: false as const, pourquoi: "" }),
       courriel: async (_e, pieces) => { envoyes.push(pieces); return { lu: true as const, valeur: { envoye: true, id: 'e1' } }; },
