@@ -10,7 +10,7 @@
  * Neuf dans vavi (Antoine, 26/11, « Quatre briques, Claude écrit l'agent »).
  */
 import { lireLEnvoi, PIECES_D_UN_COURRIEL, type Envoi, type FichierJoint } from '@/lib/capacites/le-courriel';
-import { lireLAppel, lireLeSms, type AppelVocal, type Sms } from '@/lib/capacites/le-sms';
+import { lireLeSms, type Sms } from '@/lib/capacites/le-sms';
 import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
@@ -42,8 +42,6 @@ export interface Briques {
   /** Range un fichier fait par l'agent (un PDF) dans le champ `fichier` d'une ligne, sous les règles d'accès (29/11). */
   joindre(c: CibleDUnePiece, f: { readonly nom: string; readonly type: string; readonly octets: Uint8Array }): Promise<Issue<FichierJoindu>>;
   sms(s: Sms, service: boolean): Promise<Issue<EnvoiFait>>;
-  /** Un appel téléphonique depuis le numéro Twilio du propriétaire, qui lit le texte au décroché (29/11). */
-  appel(v: AppelVocal, service: boolean): Promise<Issue<EnvoiFait>>;
   /** Le fichier joint à une ligne que ce compte voit : son texte lu, ou `image` (à passer à l'IA). */
   fichier(c: CibleDUnePiece): Promise<Issue<FichierLu>>;
   /** Les comptes de l'app qui ont relié ce connecteur (leur boîte, leur agenda…), pour les traiter un à un (`pour`). */
@@ -242,14 +240,10 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       inscrire(c, `${op} → ${qui.slice(0, 200)}${pieces.length ? ` (${pieces.length} file${pieces.length > 1 ? 's' : ''})` : ''} : ${r.lu ? (r.valeur.simule ? 'not sent (try)' : 'sent') : r.pourquoi}`);
       return r;
     }
-    case 'appel': {
-      if (++c.envois > BORNES.envois) return refus(`an agent sends at most ${BORNES.envois} emails, SMS or calls per run`);
-      const lu = lireLAppel({ to: a.a, body: a.texte, langue: a.langue });
-      if (!lu.lu) return refus(`telephone.appeler: ${lu.pourquoi}`);
-      const r: Issue<EnvoiFait> = c.essai ? { lu: true, valeur: ENVOI_SIMULE } : await b.appel(lu.valeur, a.service === true);
-      inscrire(c, `appel → ${lu.valeur.a} (${lu.valeur.langue}, ${lu.valeur.texte.length} characters read) : ${r.lu ? (r.valeur.simule ? 'not called (try)' : 'called') : r.pourquoi}`);
-      return r;
-    }
+    // 14/12 — un agent ne passe plus d'appel : une voix d'IA qui appelle des gens sans personne présent, à une heure ou en
+    // série, l'annuaire des connecteurs de Claude ne l'accepte pas. L'agent d'avant qui l'appelle reçoit ce refus, dit.
+    case 'appel':
+      return refus('telephone.appeler: an agent no longer places phone calls; send an SMS (ctx.sms) or an email (ctx.courriel)');
     case 'preparer_courriel':
     case 'preparer_sms': {
       if (++c.envois > BORNES.envois) return refus(`an agent prepares or sends at most ${BORNES.envois} messages per run`);

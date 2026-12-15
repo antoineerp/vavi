@@ -35,10 +35,24 @@ export interface Accueil { readonly accueil: string; readonly conclusion?: strin
 const enXml = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const laLangue = (a: Accueil): string => enXml(a.langue ?? 'fr-FR');
 
-/** PUR — décrocher : dire l'accueil, écouter (la parole transcrite), puis rendre le message, même vide (un appel sans mot reste un appel). */
+/**
+ * 14/12 (annuaire des connecteurs de Claude) — la voix qui décroche est une machine : chaque appel s'ouvre en le disant,
+ * avant l'accueil déclaré, dans la langue de l'accueil (l'anglais pour une langue non connue). Aucun accueil ne l'ôte.
+ */
+const ANNONCE: Readonly<Record<string, string>> = {
+  fr: 'Vous parlez à un assistant automatique, une intelligence artificielle.',
+  en: 'You are speaking with an automated assistant, an artificial intelligence.',
+  es: 'Está hablando con un asistente automático, una inteligencia artificial.',
+  it: 'Sta parlando con un assistente automatico, un’intelligenza artificiale.',
+  pt: 'Está a falar com um assistente automático, uma inteligência artificial.',
+  de: 'Sie sprechen mit einem automatischen Assistenten, einer künstlichen Intelligenz.',
+};
+export const lAnnonceDeLIA = (langue: string | undefined): string => ANNONCE[(langue ?? 'fr').slice(0, 2).toLowerCase()] ?? ANNONCE.en!;
+
+/** PUR — décrocher : dire que c'est une IA, puis l'accueil, écouter (la parole transcrite), puis rendre le message, même vide (un appel sans mot reste un appel). */
 export const leTwimlDAccueil = (a: Accueil, action: string): string =>
   `<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="speech" language="${laLangue(a)}" speechTimeout="auto" actionOnEmptyResult="true" action="${enXml(action)}" method="POST">`
-  + `<Say language="${laLangue(a)}">${enXml(a.accueil)}</Say></Gather></Response>`;
+  + `<Say language="${laLangue(a)}">${enXml(`${lAnnonceDeLIA(a.langue)} ${a.accueil}`)}</Say></Gather></Response>`;
 
 /** PUR — après le message : la conclusion déclarée, puis raccrocher. */
 export const leTwimlDeFin = (a: Accueil | null): string =>

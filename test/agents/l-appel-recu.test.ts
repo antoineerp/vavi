@@ -31,9 +31,15 @@ describe('le téléphone qui répond', () => {
   it('décroche : l’accueil, échappé, puis l’écoute transcrite dans la langue déclarée ; après le message, la conclusion ou rien', () => {
     const a = leTwimlDAccueil({ accueil: 'Bonjour, vous êtes chez Dupont & fils : laissez un message.', langue: 'fr-FR' }, URL_DU_MESSAGE);
     expect(a).toContain('<Gather input="speech" language="fr-FR" speechTimeout="auto" actionOnEmptyResult="true" action="https://www.vavi.dev/api/telephone/');
-    expect(a).toContain('<Say language="fr-FR">Bonjour, vous êtes chez Dupont &#38; fils : laissez un message.</Say>');
+    expect(a).toContain('<Say language="fr-FR">Vous parlez à un assistant automatique, une intelligence artificielle. Bonjour, vous êtes chez Dupont &#38; fils : laissez un message.</Say>');
     expect(leTwimlDeFin({ accueil: 'x', conclusion: 'Merci, à bientôt.', langue: 'en-GB' })).toContain('<Say language="en-GB">Merci, à bientôt.</Say><Hangup/>');
     expect(leTwimlDeFin(null)).toMatch(/<Response><Hangup\/><\/Response>$/);
+  });
+
+  it('INCIDENT 14/12 — chaque appel s’ouvre en disant que c’est une IA, dans la langue de l’accueil, l’anglais sinon', () => {
+    expect(leTwimlDAccueil({ accueil: 'Hello.', langue: 'en-GB' }, URL_DU_MESSAGE)).toContain('<Say language="en-GB">You are speaking with an automated assistant, an artificial intelligence. Hello.</Say>');
+    expect(leTwimlDAccueil({ accueil: 'Hej.', langue: 'sv-SE' }, URL_DU_MESSAGE)).toContain('>You are speaking with an automated assistant, an artificial intelligence. Hej.<');
+    expect(leTwimlDAccueil({ accueil: 'Allô.' }, URL_DU_MESSAGE)).toContain('>Vous parlez à un assistant automatique, une intelligence artificielle. Allô.<');
   });
 
   it('le message relu : qui appelle, le texte, sa confiance ; un appel sans mot reste un appel', () => {
