@@ -2,7 +2,7 @@
  * Des photos montées en vidéo, avec leurs légendes, dans le navigateur : rien ne part. Les photos sont réduites, montées
  * (un plan par photo, un lent rapprochement, un fondu entre deux, la légende dans un bandeau) et enregistrées en vidéo
  * sur l'appareil. Le montage dure le temps du film : l'écran montre l'avancement (`enCours`), l'onglet reste ouvert
- * (caché, l'enregistrement se met en pause). Avec `son` (la voix que `capacites.voix.dire` rend, 29/11), le son est mêlé au
+ * (caché, l'enregistrement se met en pause). Avec `son` (une musique, une voix enregistrée), le son est mêlé au
  * film et les photos se partagent sa durée. Un navigateur qui ne sait pas enregistrer une vidéo rend un refus
  * qui le dit ; une photo qu'il ne sait pas ouvrir est écartée et nommée. Servi par `capacites.film`.
  *
@@ -46,7 +46,7 @@ export const film = {
   /** MONTE le film et rend la vidéo — rien n'est envoyé. `signal` : un bouton « Arrêter ». */
   async monter(opts: {
     diapos: readonly DiapoDuFilm[]; format?: FormatDuFilm; secondesParDiapo?: number;
-    /** Le son du film (la voix de `capacites.voix.dire`, une musique) : sans `secondesParDiapo`, les photos se partagent sa durée. */
+    /** Le son du film (une musique, une voix enregistrée) : sans `secondesParDiapo`, les photos se partagent sa durée. */
     son?: Blob;
     enCours?: (a: AvanceeDuFilm) => void; signal?: AbortSignal;
   }): Promise<Resultat<{ video: Blob; extension: 'mp4' | 'webm'; secondes: number; ecartees: string[] }>> {

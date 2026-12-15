@@ -667,6 +667,6 @@ describe('la forme d’app.json, dite avant le premier envoi (essai Yokono du 26
     for (const t of TypeDeChamp.options) expect(d).toContain(t);
     expect(d).toContain('tenuePar');
     expect(d).toContain('`tous` (anyone, with or without an account');
-    expect(lesOutils().find((o) => o.name === 'configure_backend')!.description).toContain('create_project');
+    expect(lesOutils().find((o) => o.name === 'configure_backend')!.description).toContain('same shape as at creation'); // 15/12 : sans renvoi à un autre outil (annuaire de Claude)
   });
 });

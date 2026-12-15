@@ -30,6 +30,13 @@ describe('les instructions du serveur', () => {
     }
     expect(INSTRUCTIONS).toMatch(/if they prefer another way, help them that way/);
   });
+  it('INCIDENT 15/12 — les descriptions des outils disent ce que fait l’outil : aucune consigne au modèle, aucun renvoi à un autre outil', () => {
+    for (const o of lesOutils()) {
+      expect(o.description, o.name).not.toMatch(/\b(Call it|Use it|Only when|Only after|Do not call|Propose it|Read everything|tell the person|say so|you|your|You|Your)\b/);
+      const autres = OUTILS.filter((n) => n !== o.name && o.description.includes(`\`${n}\``));
+      expect(autres, o.name).toEqual([]);
+    }
+  });
   it('disent de répondre dans la langue de la personne', () => {
     expect(INSTRUCTIONS).toMatch(/language they write in/);
   });
