@@ -208,7 +208,7 @@ export const Fonctions = z.object({
   ephemeride: Capacite('une page calcule le ciel réel d’une date, d’une heure et d’un lieu : positions des astres, ascendant, maisons'),
   phototheque: Capacite('une page fait choisir des photos sur le téléphone ou l’ordinateur, et lit leur date, leur heure et leur position sans les envoyer ; une photo à garder est un champ `image`'),
   film: Capacite('une page monte des photos en vidéo légendée, sur l’appareil de la personne, qu’elle enregistre ou partage'),
-  voix: Capacite('une page fait dire un texte à voix haute, par une voix du serveur (français, anglais, espagnol, italien, portugais ; femme ou homme) : un fichier MP3 à écouter, enregistrer, ou mettre sous un film (`capacites.film.monter({ son })`) ; aucun tiers ne reçoit le texte'),
+  voix: Capacite('retirée le 15/12 (l’annuaire des connecteurs de Claude refuse l’audio fait par IA) : vavi ne fait plus dire de texte ; la déclarer ne pose rien'),
   prospects: Capacite('une page cherche des entreprises dans le registre public français (activité, lieu, effectif), chacune avec sa source ; leurs contacts viennent d’un fournisseur que le propriétaire branche (`connecteur`)'),
   coffre: Capacite('chaque organisation a son coffre de documents, où ses membres déposent, ouvrent et retirent des fichiers ; le fichier qui appartient à une ligne est un champ `fichier`'),
 });

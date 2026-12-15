@@ -104,7 +104,6 @@ async function courir(o: AgentAFaireTourner): Promise<Course | { readonly raison
       proprietaire,
       comptesQuiOntRelie: (nom) => lesComptesQuiOntRelie(o.base, o.projet, nom),
       projet: o.projet, agent: o.agent.nom,
-      ...(process.env.VAVI_VOIX ? { voix: process.env.VAVI_VOIX } : {}),
       internet: lesHotesDeLAgent(internet, o.agent.nom),
       async manifeste() {
         const f = await o.base.from('vavi_fichiers').select('contenu').eq('projet', o.projet).eq('chemin', 'app.json').maybeSingle<{ contenu: string }>();

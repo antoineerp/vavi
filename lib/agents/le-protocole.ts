@@ -14,7 +14,6 @@ import { lireLeSms, type Sms } from '@/lib/capacites/le-sms';
 import { lireLaCible, OCTETS_D_UNE_PIECE, type CibleDUnePiece } from '@/lib/capacites/les-pieces-jointes';
 import { IMAGES_PAR_APPEL } from '@/lib/capacites/l-ia';
 import { lireLaFactureDUneApp, type FactureDUneApp } from '@/lib/vente/la-facture-d-une-app';
-import { lireLaDemandeDeVoix, type DemandeDeVoix } from '@/lib/capacites/la-voix';
 import { leFormat, PLANS_AU_PLUS, TEXTE_PAR_PLAN, type FormatDeVideo } from '@/lib/capacites/le-montage';
 import { lireLaPreparation, type Preparation } from '@/lib/demarchage/la-file-a-valider';
 import type { PageLue } from './la-page-lue';
@@ -57,9 +56,7 @@ export interface Briques {
   web(d: DemandeAuWeb): Promise<Issue<ReponseDUnConnecteur>>;
   /** N'importe quelle page publique, en GET, robots.txt suivi, une page par seconde par site (`la-page-lue.ts`, 30/11). */
   page(url: string): Promise<Issue<PageLue>>;
-  /** Un texte dit par une voix libre qui tourne sur le serveur de vavi (`la-voix.ts`) : un MP3 (29/11). */
-  voix(d: DemandeDeVoix): Promise<Issue<FichierFait>>;
-  /** Des photos, un texte par photo et une voix, montés sur le serveur en MP4 (`le-montage.ts`, 29/11). */
+  /** Des photos, un texte par photo et un son (un fichier audio de l'agent), montés sur le serveur en MP4 (`le-montage.ts`, 29/11). */
   video(d: DemandeDeVideo): Promise<Issue<FichierFait>>;
 }
 
@@ -69,8 +66,8 @@ export interface DemandeDeVideo {
   readonly format: FormatDeVideo; readonly nom: string;
   /** Chaque plan : une image d'une ligne (son champ `image` ou `fichier`), ou les octets d'une image que l'agent a. */
   readonly plans: readonly { readonly image: CibleDUnePiece | Uint8Array; readonly texte: string | null; readonly secondes: number | null }[];
-  /** La voix : un texte à dire, un fichier audio que l'agent a (un MP3 de `ctx.voix.dire`), ou aucune. */
-  readonly voix: DemandeDeVoix | Uint8Array | null;
+  /** Le son : un fichier audio que l'agent a (une musique, une voix enregistrée), ou aucun. */
+  readonly voix: Uint8Array | null;
 }
 
 /** Le XML Factur-X ; avec le PDF de l'agent, la facture hybride (PDF/A-3 qui porte ce XML), en base64 (29/11). */
@@ -315,18 +312,15 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
       inscrire(c, `facture ${f.valeur.numero} → ${fait}`);
       return r;
     }
-    case 'voix': {
-      const d = lireLaDemandeDeVoix(a);
-      if (!d.lu) return d;
-      const r = await b.voix(d.valeur);
-      inscrire(c, `voix ${d.valeur.langue} ${d.valeur.timbre} (${d.valeur.texte.length} characters) → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s` : r.pourquoi}`);
-      return r;
-    }
+    // 15/12 — vavi ne fait plus d'audio par un modèle d'IA (synthèse vocale) : l'annuaire des connecteurs de Claude refuse
+    // un serveur qui en fait. L'agent d'avant qui l'appelle reçoit ce refus, dit.
+    case 'voix':
+      return refus('voix.dire: vavi no longer makes speech audio; a video takes captions, or a sound file the agent has');
     case 'video': {
       const d = lireLaDemandeDeVideo(a);
       if (!d.lu) return d;
       const r = await b.video(d.valeur);
-      inscrire(c, `video ${d.valeur.format}, ${d.valeur.plans.length} image${d.valeur.plans.length > 1 ? 's' : ''}${d.valeur.voix ? ', with a voice' : ''} → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s, ${Math.ceil((r.valeur.contenu.length * 0.75) / 1024)} KB` : r.pourquoi}`);
+      inscrire(c, `video ${d.valeur.format}, ${d.valeur.plans.length} image${d.valeur.plans.length > 1 ? 's' : ''}${d.valeur.voix ? ', with a sound' : ''} → ${r.lu ? `${r.valeur.nom}, ${r.valeur.secondes} s, ${Math.ceil((r.valeur.contenu.length * 0.75) / 1024)} KB` : r.pourquoi}`);
       return r;
     }
     case 'mcp': {
@@ -357,7 +351,7 @@ export async function executer(op: unknown, args: unknown, b: Briques, c: Compte
   }
 }
 
-/** PURE — la demande d'une vidéo, relue : le format réparé (« reel », « square »), chaque plan, la voix. */
+/** PURE — la demande d'une vidéo, relue : le format réparé (« reel », « square »), chaque plan, le son. */
 export function lireLaDemandeDeVideo(a: Record<string, unknown>): Issue<DemandeDeVideo> {
   const format = leFormat(a.format);
   if (!format) return refus('video.monter: `format` is « vertical » (Reels, Stories), « carre » or « paysage »');
@@ -385,15 +379,10 @@ export function lireLaDemandeDeVideo(a: Record<string, unknown>): Issue<DemandeD
   }
   let voix: DemandeDeVideo['voix'] = null;
   if (a.voix !== undefined && a.voix !== null) {
-    if (objet(a.voix) && typeof a.voix.texte === 'string') {
-      const v = lireLaDemandeDeVoix(a.voix);
-      if (!v.lu) return refus(`video.voix: ${v.pourquoi.replace(/^voix\.dire: /, '')}`);
-      voix = v.valeur;
-    } else {
-      const f = lireUnFichierFait(objet(a.voix) ? { ...a.voix, nom: 'voix.mp3' } : a.voix, OCTETS_D_UNE_PIECE);
-      if (!f.lu) return refus(`video.voix: { texte, langue, voix } to say, or the audio file ctx.voix.dire returned (${f.pourquoi})`);
-      voix = new Uint8Array(Buffer.from(f.valeur.contenu, 'base64'));
-    }
+    if (objet(a.voix) && typeof a.voix.texte === 'string') return refus('video.son: vavi no longer makes speech audio; give a sound file the agent has, or none');
+    const f = lireUnFichierFait(objet(a.voix) ? { ...a.voix, nom: 'son.mp3' } : a.voix, OCTETS_D_UNE_PIECE);
+    if (!f.lu) return refus(`video.son: an audio file the agent has (${f.pourquoi})`);
+    voix = new Uint8Array(Buffer.from(f.valeur.contenu, 'base64'));
   }
   const nom = typeof a.nom === 'string' && NOM_DE_FICHIER.test(a.nom.trim()) ? a.nom.trim().replace(/(\.mp4)?$/i, '.mp4') : 'video.mp4';
   return { lu: true, valeur: { format, plans, voix, nom } };

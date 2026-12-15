@@ -21,7 +21,6 @@ import { HoteAutorise } from '@/lib/backend/app/les-agents';
 import type { Manifeste } from '@/lib/backend/app/manifeste';
 import { leXmlDUneFacture } from '@/lib/vente/la-facture-d-une-app';
 import { lePdfFacturX } from '@/lib/vente/le-pdf-factur-x';
-import { direUnTexte } from '@/lib/capacites/la-voix';
 import { monterUneVideo } from '@/lib/capacites/le-montage';
 import { envoyerUnCourriel, leNumeroPeutRecevoir, lOppositionSurSupabase, type LOpposition } from '@/lib/demarchage/l-envoi-garde';
 import { laCleDesLiens, laLangueDe, laPlateforme } from '@/lib/demarchage/la-desinscription';
@@ -86,8 +85,6 @@ export function lesBriquesReelles(o: {
   readonly secret: (nom: string) => Promise<Issue<string | null>>;
   /** Compte un envoi de ce canal ; `false` : le plafond du jour est atteint. */
   readonly plafondDEnvoi: (canal: CanalCompte) => Promise<Issue<boolean>>;
-  /** Le dossier des voix du serveur (`VAVI_VOIX`) ; absent : une voix se refuse, dite. */
-  readonly voix?: string;
   /** Les pièces jointes de l'app, le schéma étant celui où l'agent agit (une copie pendant un essai). */
   readonly pieces: DependancesDesPieces;
   readonly projet: string;
@@ -115,10 +112,6 @@ export function lesBriquesReelles(o: {
     const p = await o.plafondDEnvoi(canal);
     if (!p.lu) return `the database did not answer (${p.pourquoi})`;
     return p.valeur ? null : `the daily cap of ${NOMS_DES_CANAUX[canal]} of this agent is reached: it ${canal === 'page' ? 'reads more' : canal === 'voix' || canal === 'video' ? 'makes more' : 'sends again'} tomorrow`;
-  };
-  const dire = async (d: Parameters<Briques['voix']>[0]) => {
-    const r = await direUnTexte(d, { modeles: o.voix });
-    return r.lu ? r : refus(r.pourquoi.replace(/^voix\.dire: /, ''));
   };
   // Une page web (30/11) : le robots.txt de chaque site lu une fois par course, la dernière page de chaque site datée.
   const robots = new Map<string, Issue<(chemin: string) => boolean>>();
@@ -290,13 +283,6 @@ export function lesBriquesReelles(o: {
       const finale = r.hote === u.hostname ? u.toString() : new URL(u.pathname + u.search, `https://${r.hote}`).toString();
       return { lu: true, valeur: laPageLue(r.corps, finale, r.statut) };
     },
-    async voix(d) {
-      const p = await plafond('voix');
-      if (p) return refus(`voix.dire: ${p}`);
-      const r = await dire(d);
-      if (!r.lu) return refus(`voix.dire: ${r.pourquoi}`);
-      return { lu: true, valeur: { nom: `voix-${d.langue}.mp3`, type: 'audio/mpeg', contenu: Buffer.from(r.valeur.octets).toString('base64'), secondes: r.valeur.secondes } };
-    },
     async video(d) {
       const p = await plafond('video');
       if (p) return refus(`video.monter: ${p}`);
@@ -312,14 +298,7 @@ export function lesBriquesReelles(o: {
         if (!natureDeLImage(null, image)) return refus(`video.plans[${i}]: the image is not a PNG, JPEG, GIF or WebP file`);
         plans.push({ image, texte: x.texte, secondes: x.secondes });
       }
-      let voix: Uint8Array | null = null;
-      if (d.voix instanceof Uint8Array) voix = d.voix;
-      else if (d.voix) {
-        const v = await dire(d.voix);
-        if (!v.lu) return refus(`video.voix: ${v.pourquoi}`);
-        voix = v.valeur.octets;
-      }
-      const r = await monterUneVideo({ format: d.format, plans, voix });
+      const r = await monterUneVideo({ format: d.format, plans, voix: d.voix });
       if (!r.lu) return r;
       if (r.valeur.octets.byteLength > OCTETS_D_UNE_PIECE) return refus(`video.monter: the video weighs more than ${OCTETS_D_UNE_PIECE / 1024 / 1024} MB; fewer or shorter shots`);
       return { lu: true, valeur: { nom: d.nom, type: 'video/mp4', contenu: Buffer.from(r.valeur.octets).toString('base64'), secondes: r.valeur.secondes } };

@@ -1,6 +1,6 @@
 /**
  * LE MONTAGE D'UNE VIDÉO SUR LE SERVEUR (Antoine, 29/11 : « toi tu m'as bien créé des vidéos et des voix sans branchement,
- * pourquoi cela ne fonctionnerait pas dans vavi ? »). Des photos, un texte par photo et une voix (`la-voix.ts`) deviennent
+ * pourquoi cela ne fonctionnerait pas dans vavi ? »). Des photos, un texte par photo et un son que l'agent a (un fichier audio, jamais une voix synthétisée : la voix d'IA est retirée le 15/12, l'annuaire des connecteurs de Claude refuse un serveur qui fait de l'audio par IA) deviennent
  * un vrai MP4 (H.264, AAC), en format vertical (Reels, Stories), carré ou paysage : un plan par photo, cadré pour remplir
  * l'image, un lent rapprochement, un fondu entre deux plans, le texte en bandeau. Rien n'est inventé : ce sont les photos de
  * l'app. ffmpeg tourne hors du serveur Node, borné en temps ; sans ffmpeg, un refus qui le dit, jamais une vidéo à moitié.
@@ -12,7 +12,17 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aSonTour } from './la-voix';
+
+/**
+ * Un montage à la fois sur ce serveur : il prend les deux processeurs ; les autres agents
+ * attendent quelques secondes plutôt que de tout ralentir.
+ */
+let laFile: Promise<unknown> = Promise.resolve();
+export function aSonTour<T>(travail: () => Promise<T>): Promise<T> {
+  const r = laFile.then(travail, travail);
+  laFile = r.catch(() => undefined);
+  return r;
+}
 
 export type Issue<T> = { readonly lu: true; readonly valeur: T } | { readonly lu: false; readonly pourquoi: string };
 
@@ -144,8 +154,8 @@ async function monter(o: DemandeDeMontage): Promise<Issue<{ readonly octets: Uin
       voix = join(dossier, 'voix.audio');
       writeFileSync(voix, o.voix);
       dureeVoix = await laDureeDe(voix, executer);
-      if (dureeVoix === null) return { lu: false, pourquoi: 'video.monter: the voice is not an audio file (give what ctx.voix.dire returned)' };
-      if (dureeVoix > SECONDES_AU_PLUS) return { lu: false, pourquoi: `video.monter: the voice lasts more than ${SECONDES_AU_PLUS} s` };
+      if (dureeVoix === null) return { lu: false, pourquoi: 'video.monter: the sound is not an audio file' };
+      if (dureeVoix > SECONDES_AU_PLUS) return { lu: false, pourquoi: `video.monter: the sound lasts more than ${SECONDES_AU_PLUS} s` };
     }
     const durees = lesDurees(o.plans.map((p) => p.secondes), dureeVoix);
     if (laDureeTotale(durees) > SECONDES_AU_PLUS + 1) return { lu: false, pourquoi: `video.monter: the video would last more than ${SECONDES_AU_PLUS} s; fewer images, or shorter ones` };
