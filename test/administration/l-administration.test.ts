@@ -183,10 +183,10 @@ describe('INCIDENT 26/11 — l’administration s’atteint, et mène à l’hé
   });
   it('les tableaux de bord tirés de la configuration, sans aucun secret', () => {
     const t = lesTableauxDeBord({ NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', FLY_APP_NAME: 'vavi-essai', FLY_REGION: 'cdg', VAVI_STRIPE_SECRET_KEY: 'sk_test_SECRET' });
-    expect(t.map((x) => x.service)).toEqual(['Supabase', 'Fly.io', 'Stripe']);
+    // Plus de Fly (18/12) : un FLY_APP_NAME resté dans l'environnement ne donne plus de tableau de bord.
+    expect(t.map((x) => x.service)).toEqual(['Supabase', 'Stripe']);
     expect(t[0]!.liens[0]!.url).toBe('https://supabase.com/dashboard/project/abcdefghijklmnopqrst');
-    expect(t[1]!.liens[0]!.url).toBe('https://fly.io/apps/vavi-essai');
-    expect(t[2]!.liens[0]!.url).toBe('https://dashboard.stripe.com/test/payments');
+    expect(t[1]!.liens[0]!.url).toBe('https://dashboard.stripe.com/test/payments');
     expect(JSON.stringify(t)).not.toContain('SECRET');
     expect(lesTableauxDeBord({})).toEqual([]);
   });

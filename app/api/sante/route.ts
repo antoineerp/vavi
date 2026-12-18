@@ -9,7 +9,6 @@ import { lEtatDeLaCle, laRaisonDeLaCle } from '@/lib/comptes/les-jetons';
 import { essayerLeNavigateur } from '@/lib/seo/le-pre-rendu';
 import { banqueDeLaPlateforme, CleDeLaBanqueRefusee } from '@/lib/images/la-banque';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
-import { essayerFly, flyDeLEnvironnement } from '@/lib/domaines/les-certificats';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,19 +33,9 @@ async function laBanque(essayer: boolean): Promise<string> {
   return r;
 }
 
-/** Les domaines à soi : `absents` sans jeton Fly, `poses` avec, et (sur demande, une fois par minute au plus) `acceptes`
- * quand Fly reconnaît le jeton pour l'app, ou `refuses` (29/11 : rien ne prouvait que le branchement marchait). */
-let dernierEssaiDeFly: { readonly a: number; readonly r: string } | null = null;
-async function lesDomaines(essayer: boolean): Promise<string> {
-  // Derrière Caddy (OVH) : les certificats s'émettent à la première visite d'un hôte demandé.
-  if (process.env.VAVI_CERTIFICATS?.trim().toLowerCase() === 'caddy') return 'caddy';
-  const f = flyDeLEnvironnement(process.env);
-  if (!f) return 'absents';
-  if (!essayer) return 'poses';
-  if (dernierEssaiDeFly && Date.now() - dernierEssaiDeFly.a < 60_000) return dernierEssaiDeFly.r;
-  const r = await essayerFly(f);
-  dernierEssaiDeFly = { a: Date.now(), r: r.lu ? 'acceptes' : 'refuses' };
-  return dernierEssaiDeFly.r;
+/** Les domaines à soi : `caddy` derrière Caddy (OVH), qui émet les certificats à la première visite ; sinon `absents`. */
+function lesDomaines(): string {
+  return process.env.VAVI_CERTIFICATS?.trim().toLowerCase() === 'caddy' ? 'caddy' : 'absents';
 }
 
 export async function GET(req: NextRequest) {
@@ -75,6 +64,6 @@ export async function GET(req: NextRequest) {
     // Les messages des formulaires partent par e-mail au propriétaire de l'app : `absent`, ils restent dans la console seule.
     courrier_des_formulaires: leCourrierDeLaPlateforme(process.env) ? 'pret' : 'absent',
     banque_de_photos: await laBanque(req.nextUrl.searchParams.get('banque') === 'oui'),
-    domaines_a_soi: await lesDomaines(req.nextUrl.searchParams.get('fly') === 'oui'),
+    domaines_a_soi: lesDomaines(),
   }, { status: vital.length === 0 ? 200 : 503 });
 }
