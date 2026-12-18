@@ -1,6 +1,9 @@
-name: Déployer l'essai sur Fly
+name: Déployer
 
 # Après chaque CI verte sur main (décision d'Antoine du 24/11 au soir), ou à la main (onglet Actions, « Run workflow »).
+# L'image se fabrique ICI et part dans le registre privé de GitHub (ghcr.io/antoineerp/vavi) ; le serveur OVH la reprend
+# seul (son minuteur, /opt/hebergement/5-mettre-a-jour.sh). CE QU'IL REMPLACE : la fabrique d'images de Fly (Antoine,
+# 18/12 : « je ne veux plus utiliser fly.io, tout est sur OVH » ; l'organisation Fly suspendue bloquait toute mise en ligne).
 on:
   workflow_dispatch:
   workflow_run:
@@ -18,6 +21,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +39,6 @@ jobs:
           if [ ! -f scripts/appliquer-les-migrations.ts ]; then echo "::warning::pas d'outil de migration dans ce commit"; exit 0; fi
           command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
           npx --yes tsx@4.19.2 scripts/appliquer-les-migrations.ts
-      - uses: superfly/flyctl-actions/setup-flyctl@master
       # La clé des gestes du serveur (les « Server Actions » de Next), la même à chaque build : sans elle, chaque déploiement
       # renomme tous les gestes, et le bouton d'une page ouverte avant ne répond plus (Antoine, 07/12 : « Mettre ma photo »
       # échouait à chaque mise à jour). Dérivée d'un secret qui ne change pas, jamais écrite au journal.
@@ -45,12 +50,26 @@ jobs:
           cle=$(printf 'vavi-gestes-du-serveur:%s' "$VAVI_BASE_URL" | openssl dgst -sha256 -binary | base64)
           echo "::add-mask::$cle"
           echo "CLE_DES_GESTES=$cle" >> "$GITHUB_ENV"
-      - run: >
-          flyctl deploy --remote-only
-          ${{ env.CLE_DES_GESTES && format('--build-secret cle_des_gestes={0}', env.CLE_DES_GESTES) || '' }}
-          --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ vars.NEXT_PUBLIC_SUPABASE_URL }}"
-          --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}"
-          --build-arg NEXT_PUBLIC_APP_URL="${{ vars.NEXT_PUBLIC_APP_URL }}"
-          --build-arg VAVI_VERSION="${{ github.event.workflow_run.head_sha || github.sha }}"
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # `main` : la dernière image validée, celle que le serveur reprend ; `<commit>` : pour revenir à une version précise.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/antoineerp/vavi:main
+            ghcr.io/antoineerp/vavi:${{ github.event.workflow_run.head_sha || github.sha }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL }}
+            VAVI_VERSION=${{ github.event.workflow_run.head_sha || github.sha }}
+          secrets: |
+            cle_des_gestes=${{ env.CLE_DES_GESTES }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
