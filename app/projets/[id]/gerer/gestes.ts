@@ -9,14 +9,14 @@ import { redirect } from 'next/navigation';
 import { laConsole } from '@/app/_partage/la-console';
 import { adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
-import { inviter, lAdresseDeLInvite, lesDroitsLus, retirer } from '@/lib/projets/les-invites';
+import { inviter, lAdresseDeLInvite, lesDroitsLus, lesInvites, retirer } from '@/lib/projets/les-invites';
 import { ADRESSE_DE_L_ESPACE } from '@/lib/projets/l-espace-du-client';
 import { laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/gerer?${new URLSearchParams(q)}#inviter`);
+const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/gerer?${new URLSearchParams({ ...q, cible: 'inviter' })}#inviter`);
 
 async function leProprietaire(id: string) {
   if (!ID.test(id)) redirect('/projets');
@@ -34,6 +34,8 @@ export async function inviterUnClient(id: string, f: FormData) {
   if (a === c.courriel.toLowerCase()) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'c’est votre propre adresse.' : 'this is your own address.' });
   const droits = lesDroitsLus(f.getAll('droits'));
   if (droits.length === 0) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'cochez au moins ce que votre client peut voir.' : 'tick at least one thing your client can see.' });
+  const avant = await lesInvites(c.base, id);
+  const deja = avant.lu && avant.valeur.some((x) => x.courriel === a);
   const r = await inviter(c.base, id, a!, droits);
   if (!r.lu) retour(id, { erreur: 'panne' });
   if (r.lu && !r.valeur) retour(id, { erreur: 'mal_forme', detail: c.langue === 'fr' ? 'ce projet a déjà 10 invités.' : 'this project already has 10 guests.' });
@@ -49,7 +51,7 @@ export async function inviterUnClient(id: string, f: FormData) {
     texte: [`Bonjour,`, '', `${marque ? `${marque} vous ouvre` : 'Voici'} votre espace pour gérer « ${nom} » : ${lien}`, '',
       `Saisissez-y votre adresse (${a}) : vous recevez un lien pour entrer, sans mot de passe.`, '', `— ${qui}`].join('\n') }).catch(() => false) : false;
   console.log(`[console] ${id.slice(0, 8)} invité ajouté, ${droits.join('+')} (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
-  retour(id, { fait: envoye ? 'invite' : 'invite_sans_courriel', lien });
+  retour(id, envoye ? { fait: deja ? 'invite_renvoyee' : 'invite', a: a! } : { fait: 'invite_sans_courriel', lien });
 }
 
 export async function retirerUnInvite(id: string, courriel: string) {

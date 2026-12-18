@@ -77,3 +77,22 @@ export async function inviterAvecUnRole(base: SupabaseClient, schema: string, em
   const r = await base.rpc('vavi_console_inviter', { p_schema: schema, p_email: email, p_role: role, p_inviter: inviter });
   return r.error ? { lu: false, pourquoi: r.error.message } : lu(r.data === true);
 }
+
+/**
+ * PURE — LE COURRIEL D'UNE INVITATION (Antoine, 18/12 : « aucun mail d'invitation, alors que l'écran laisse croire qu'il y
+ * en a un ») : au nom du site, le rôle donné, le lien qui ouvre l'app déjà connecté (`unCodeDInvitation`), et ce que la
+ * personne fait ensuite. Le compte est celui DU SITE, jamais un compte vavi : le courriel le dit, pour qu'elle ne se
+ * trompe pas de porte. `lien` absent (les comptes ne sont pas branchés) : la page de connexion du site.
+ */
+export function leCourrierDInvitation(o: { readonly site: string; readonly role: string; readonly lien: string; readonly code: boolean; readonly langue: 'fr' | 'en' }): { readonly sujet: string; readonly texte: string } {
+  if (o.langue === 'en') {
+    return { sujet: `You are invited to “${o.site}”`, texte: ['Hello,', '', `You are invited to “${o.site}” as: ${o.role}.`, '',
+      o.code ? `Open this link to enter, already signed in (valid 48 hours, once): ${o.lien}` : `Create your account on the site with this e-mail address: ${o.lien}`, '',
+      'This account is on the site itself: there is nothing to create anywhere else.',
+      o.code ? 'To come back later, open the site’s sign-in page and choose “Forgot password” to set yours.' : '', '', `— ${o.site}`].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n') };
+  }
+  return { sujet: `Vous êtes invité sur « ${o.site} »`, texte: ['Bonjour,', '', `Vous êtes invité sur « ${o.site} » comme : ${o.role}.`, '',
+    o.code ? `Ouvrez ce lien pour entrer, déjà connecté (valable 48 heures, une fois) : ${o.lien}` : `Créez votre compte sur le site, avec cette adresse de courriel : ${o.lien}`, '',
+    'Ce compte est celui du site lui-même : rien à créer ailleurs.',
+    o.code ? 'Pour revenir plus tard : sur la page de connexion du site, « Mot de passe oublié » vous fait choisir le vôtre.' : '', '', `— ${o.site}`].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n') };
+}

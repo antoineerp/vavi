@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { echangerUnCode, entrer, envoyerUnLien, rafraichir, sInscrire, unCodeDuProprietaire, type CompteDApp, type MagasinDesComptes, type Nature } from '@/lib/comptes/les-comptes';
+import { echangerUnCode, entrer, envoyerUnLien, rafraichir, sInscrire, unCodeDInvitation, unCodeDuProprietaire, type CompteDApp, type MagasinDesComptes, type Nature } from '@/lib/comptes/les-comptes';
 import { laCleDesComptes, lireUnJeton } from '@/lib/comptes/les-jetons';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -170,5 +170,61 @@ describe('le propriétaire entre dans son app sans rien saisir (Antoine, 27/11)'
   it('une adresse illisible est refusée', async () => {
     const { m } = enMemoire();
     expect(await unCodeDuProprietaire({ magasin: m, cle, courrier: null, maintenant: () => 0 }, { app: 'app_a', email: 'pas une adresse' })).toEqual({ ok: false, refus: 'adresse_invalide' });
+  });
+});
+
+describe('l’invité entre par le lien de son courriel (Antoine, 18/12 : « aucun mail n’est reçu »)', () => {
+  it('INCIDENT — sans compte à son adresse, un compte NON confirmé est créé ; le lien le confirme et ouvre la session', async () => {
+    const { m, comptes } = enMemoire();
+    const d = { magasin: m, cle, courrier: null, maintenant: () => 1_000_000 };
+    const code = await unCodeDInvitation(d, { app: 'app_a', email: 'Client@X.fr' });
+    if (!code.ok) throw new Error(code.refus);
+    expect(code.valeur).toMatch(/^confirmer\./);
+    expect([...comptes.values()]).toMatchObject([{ app: 'app_a', email: 'client@x.fr', motDePasse: null, confirmeLe: null }]);
+    const s = await echangerUnCode(d, { app: 'app_a', code: code.valeur });
+    expect(s.ok && lireUnJeton(cle, s.valeur.jeton, 1000)?.app).toBe('app_a');
+    expect([...comptes.values()][0]).toMatchObject({ confirmeLe: 'x' });
+    expect((await echangerUnCode(d, { app: 'app_a', code: code.valeur })).ok).toBe(false); // une fois
+  });
+  it('le lien vaut 48 heures', async () => {
+    const { m } = enMemoire();
+    let t = 1_000_000;
+    const d = { magasin: m, cle, courrier: null, maintenant: () => t };
+    const code = await unCodeDInvitation(d, { app: 'app_a', email: 'client@x.fr' });
+    if (!code.ok) throw new Error(code.refus);
+    t += 47 * 3600 * 1000;
+    expect((await echangerUnCode(d, { app: 'app_a', code: code.valeur })).ok).toBe(true);
+    const encore = await unCodeDInvitation(d, { app: 'app_a', email: 'client@x.fr' });
+    if (!encore.ok) throw new Error(encore.refus);
+    t += 49 * 3600 * 1000;
+    expect((await echangerUnCode(d, { app: 'app_a', code: encore.valeur })).ok).toBe(false);
+  });
+  it('un compte non confirmé déjà ouvert à cette adresse perd mot de passe et sessions : seul qui lit la boîte y entre', async () => {
+    const { m, comptes, sessions } = enMemoire();
+    const d = { magasin: m, cle, courrier: null, maintenant: () => 1_000_000 };
+    await sInscrire(d, { ...ctx('app_a'), email: 'client@x.fr', motDePasse: 'cheval-batterie', sansValidation: true });
+    const avant = [...comptes.values()][0]!;
+    comptes.set(avant.id, { ...avant, confirmeLe: null });
+    const code = await unCodeDInvitation(d, { app: 'app_a', email: 'client@x.fr' });
+    expect(code.ok).toBe(true);
+    expect(sessions.size).toBe(0);
+    expect(comptes.get(avant.id)).toMatchObject({ confirmeLe: null });
+    if (code.ok) await echangerUnCode(d, { app: 'app_a', code: code.valeur });
+    expect((await entrer(d, { app: 'app_a', email: 'client@x.fr', motDePasse: 'cheval-batterie', sansValidation: true })).ok).toBe(false);
+  });
+  it('un compte déjà confirmé garde son mot de passe, et le lien l’ouvre aussi', async () => {
+    const { m, comptes } = enMemoire();
+    const d = { magasin: m, cle, courrier: null, maintenant: () => 1_000_000 };
+    await sInscrire(d, { ...ctx('app_a'), email: 'client@x.fr', motDePasse: 'cheval-batterie', sansValidation: true });
+    const c = [...comptes.values()][0]!;
+    comptes.set(c.id, { ...c, confirmeLe: 'x' });
+    const code = await unCodeDInvitation(d, { app: 'app_a', email: 'client@x.fr' });
+    if (!code.ok) throw new Error(code.refus);
+    expect((await echangerUnCode(d, { app: 'app_a', code: code.valeur })).ok).toBe(true);
+    expect((await entrer(d, { app: 'app_a', email: 'client@x.fr', motDePasse: 'cheval-batterie', sansValidation: true })).ok).toBe(true);
+  });
+  it('une adresse illisible est refusée', async () => {
+    const { m } = enMemoire();
+    expect(await unCodeDInvitation({ magasin: m, cle, courrier: null, maintenant: () => 0 }, { app: 'app_a', email: 'pas une adresse' })).toEqual({ ok: false, refus: 'adresse_invalide' });
   });
 });
