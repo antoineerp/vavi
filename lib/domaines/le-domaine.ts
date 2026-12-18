@@ -1,11 +1,11 @@
-// Repris de constructor-v13@32d18f3 : lib/deploy/custom-domain-instructions.ts (le plan DNS : un CNAME vers l'app Fly, un
+// Repris de constructor-v13@32d18f3 : lib/deploy/custom-domain-instructions.ts (le plan DNS : un CNAME vers le serveur, un
 // domaine racine basculé vers sa forme www avec la redirection dite) et la validation de lib/deploy/custom-domain.ts ; au
 // vous de la console, sans le bloc de connaissance pour le modèle (vavi n'en appelle pas).
 /**
  * LE DOMAINE D'UN SITE — l'adresse à soi (www.votre-nom.fr) qu'une personne branche sur son site en ligne. Le domaine saisi
  * est relu (jamais une adresse de vavi, de Fly, ni un domaine d'exemple) ; un domaine racine (deux étiquettes) bascule
- * vers sa forme `www.`, car la plupart des registrars refusent un CNAME à la racine. L'état du certificat (chez Fly, ou
- * par Caddy sur OVH : `./par-caddy`) dit où en est le branchement. PUR.
+ * vers sa forme `www.`, car la plupart des registrars refusent un CNAME à la racine. L'état du certificat (par Caddy
+ * sur OVH : `./par-caddy`) dit où en est le branchement. PUR.
  */
 export type Refus = { readonly ok: false; readonly pourquoi: string };
 export interface PlanDns {
@@ -32,17 +32,8 @@ export function lePlanDns(saisie: string, o: { readonly cible: string; readonly 
   return { ok: true, hote, racine, enregistrement: { type: 'CNAME', nom: hote.split('.').slice(0, -2).join('.'), valeur: o.cible } };
 }
 
-/** La cible du CNAME : derrière Caddy (`VAVI_CERTIFICATS=caddy`, OVH), `VAVI_CIBLE_DNS` ou l'hôte de la console ; sinon l'app Fly qui sert vavi. */
+/** La cible du CNAME : `VAVI_CIBLE_DNS`, sinon l'hôte de la console (le serveur OVH, derrière Caddy). */
 export const laCibleDns = (env: Readonly<Record<string, string | undefined>>, hoteDeLaConsole = ''): string =>
-  env.VAVI_CERTIFICATS?.trim().toLowerCase() === 'caddy' && (env.VAVI_CIBLE_DNS?.trim() || hoteDeLaConsole)
-    ? (env.VAVI_CIBLE_DNS?.trim() || hoteDeLaConsole).toLowerCase()
-    : `${env.FLY_APP_NAME?.trim() || 'vavi'}.fly.dev`;
+  (env.VAVI_CIBLE_DNS?.trim() || hoteDeLaConsole).toLowerCase();
 
 export type EtatDuCertificat = 'en_attente' | 'dns_vu' | 'actif' | 'inconnu';
-/** L'état d'un certificat Fly : émis (le site répond en HTTPS à ce domaine), DNS vu (émission en cours), en attente du DNS. */
-export function lEtatDuCertificat(c: { readonly clientStatus?: string | null; readonly configured?: boolean | null; readonly emis?: number } | null): EtatDuCertificat {
-  if (!c) return 'inconnu';
-  if ((c.emis ?? 0) > 0 || c.clientStatus === 'Ready') return 'actif';
-  if (c.configured === true || c.clientStatus === 'Awaiting cert') return 'dns_vu';
-  return 'en_attente';
-}
