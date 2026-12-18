@@ -193,6 +193,31 @@ export async function unCodeDuProprietaire(d: Dependances, x: { readonly app: st
   await d.magasin.poserUnCode(empreinte(code), c.id, 'entrer', new Date(d.maintenant() + DUREE_DES_CODES_MS.entrer).toISOString());
   return { ok: true, valeur: `entrer.${code}` };
 }
+/**
+ * L'INVITÉ ENTRE PAR LE LIEN DE SON COURRIEL (Antoine, 18/12 : « j'envoie une invitation, aucun mail n'est reçu ») — la
+ * console invite une adresse avec un rôle ; son compte d'app est créé à cette adresse, NON confirmé et sans mot de passe,
+ * et un code de confirmation (48 h) est rendu pour le lien du courriel : le suivre prouve la boîte, confirme l'adresse et
+ * ouvre la session, et la base donne alors le rôle qui l'attend. Un compte non confirmé déjà ouvert à cette adresse (par
+ * quelqu'un d'autre, peut-être) perd son mot de passe et ses sessions : seul qui lit la boîte y entre. CE QU'IL REMPLACE :
+ * l'invitation posée sans courriel, que la personne devait deviner, puis s'inscrire sur une porte qui ne l'offrait pas.
+ */
+export async function unCodeDInvitation(d: Dependances, x: { readonly app: string; readonly email: string }): Promise<Issue<string>> {
+  const email = adresseLue(x.email);
+  if (!email) return refus('adresse_invalide');
+  let c = await d.magasin.trouver(x.app, email);
+  if (c && !c.confirmeLe) {
+    await d.magasin.oublierLesSessions(c.id);
+    if (c.motDePasse) await d.magasin.changerLeMotDePasse(c.id, SANS_MOT_DE_PASSE);
+  }
+  if (!c) {
+    const cree = await d.magasin.creer(x.app, email, null, false);
+    c = cree === 'existe' ? await d.magasin.trouver(x.app, email) : cree;
+    if (!c) return refus('panne');
+  }
+  const code = aleatoire();
+  await d.magasin.poserUnCode(empreinte(code), c.id, 'confirmer', new Date(d.maintenant() + DUREE_DES_CODES_MS.confirmer).toISOString());
+  return { ok: true, valeur: `confirmer.${code}` };
+}
 /** Une empreinte qu'aucun mot de passe ne donne (`motDePasseJuste` ne lit que `scrypt$sel$hachage`). */
 const SANS_MOT_DE_PASSE = 'aucun';
 
