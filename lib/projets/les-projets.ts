@@ -37,7 +37,8 @@ export interface Projet {
   readonly chantier: Chantier | null;
 }
 
-export interface Version { readonly numero: number; readonly pourquoi: string; readonly chantier: string | null; readonly ecrits: readonly string[]; readonly supprimes: readonly string[]; readonly creeLe: string }
+/** `auteur` : l'adresse de l'invité dont le Claude a fait cette version (20/12) ; absent ou `null` : le propriétaire. */
+export interface Version { readonly numero: number; readonly pourquoi: string; readonly chantier: string | null; readonly ecrits: readonly string[]; readonly supprimes: readonly string[]; readonly creeLe: string; readonly auteur?: string | null }
 
 export type Application =
   | { readonly applique: true; readonly version: number }
@@ -46,7 +47,7 @@ export type Application =
 
 export type Ouverture =
   | { readonly ouvert: true; readonly chantier: string; readonly repris: boolean }
-  | { readonly ouvert: false; readonly autre: { readonly id: string; readonly intention: string; readonly ouvertLe: string; readonly dernierGesteLe: string } };
+  | { readonly ouvert: false; readonly autre: { readonly id: string; readonly intention: string; readonly ouvertLe: string; readonly dernierGesteLe: string; readonly auteur?: string | null } };
 
 export interface Build { readonly empreinte: string; readonly vert: boolean; readonly ecarts: unknown; readonly creeLe: string }
 
@@ -61,7 +62,8 @@ export interface Projets {
   versions(compte: string, projet: string, combien: number): Promise<Issue<readonly Version[]>>;
   appliquer(compte: string, projet: string, o: { readonly chantier: string | null; readonly attendus: Readonly<Record<string, string | null>>;
     readonly ecrits: ReadonlyMap<string, string>; readonly supprimes: readonly string[]; readonly pourquoi: string }): Promise<Issue<Application>>;
-  ouvrirChantier(compte: string, projet: string, intention: string, reprendre: boolean): Promise<Issue<Ouverture>>;
+  /** `auteur` : l'adresse de l'invité qui l'ouvre par son Claude (20/12) ; absent : le propriétaire. */
+  ouvrirChantier(compte: string, projet: string, intention: string, reprendre: boolean, auteur?: string | null): Promise<Issue<Ouverture>>;
   fermerChantier(compte: string, projet: string, chantier: string, issue: 'publie' | 'abandonne'): Promise<Issue<true>>;
   noterLeReste(compte: string, projet: string, chantier: string, reste: string): Promise<Issue<true>>;
   enregistrerUnBuild(compte: string, projet: string, b: { readonly empreinte: string; readonly vert: boolean; readonly ecarts: unknown }): Promise<Issue<true>>;
@@ -174,19 +176,32 @@ export function projetsSurSupabase(base: SupabaseClient): Projets {
       const r = await base.from('vavi_versions').select('numero, pourquoi, chantier, ecrits, supprimes, cree_le').eq('projet', id)
         .order('numero', { ascending: false }).limit(combien)
         .returns<{ numero: number; pourquoi: string; chantier: string | null; ecrits: Record<string, string>; supprimes: string[]; cree_le: string }[]>();
-      return r.error ? pasLu(r.error.message) : lu(r.data.map((v) => ({ numero: v.numero, pourquoi: v.pourquoi, chantier: v.chantier,
-        ecrits: Object.keys(v.ecrits), supprimes: v.supprimes, creeLe: v.cree_le })));
+      if (r.error) return pasLu(r.error.message);
+      // L'auteur de chaque chantier (20/12) ; illisible (migration pas encore posée) : le propriétaire, comme avant.
+      const ids = [...new Set(r.data.flatMap((v) => (v.chantier ? [v.chantier] : [])))];
+      const a = ids.length ? await base.from('vavi_chantiers').select('id, auteur').in('id', ids).returns<{ id: string; auteur: string | null }[]>() : null;
+      const auteurs = new Map((a && !a.error ? a.data : []).map((x) => [x.id, x.auteur] as const));
+      return lu(r.data.map((v) => ({ numero: v.numero, pourquoi: v.pourquoi, chantier: v.chantier,
+        ecrits: Object.keys(v.ecrits), supprimes: v.supprimes, creeLe: v.cree_le, auteur: (v.chantier && auteurs.get(v.chantier)) || null })));
     },
     appliquer,
-    async ouvrirChantier(compte, id, intention, reprendre) {
+    async ouvrirChantier(compte, id, intention, reprendre, auteur = null) {
       const refus = await aLui(compte, id);
       if (refus) return pasLu(refus);
       const r = await base.rpc('vavi_ouvrir_chantier', { p_projet: id, p_intention: intention, p_reprendre: reprendre });
       if (r.error) return pasLu(r.error.message);
       const d = r.data as { chantier?: string; repris?: boolean; chantier_ouvert?: { id: string; intention: string; ouvert_le: string; dernier_geste_le: string } };
-      return d.chantier_ouvert
-        ? lu({ ouvert: false, autre: { id: d.chantier_ouvert.id, intention: d.chantier_ouvert.intention, ouvertLe: d.chantier_ouvert.ouvert_le, dernierGesteLe: d.chantier_ouvert.dernier_geste_le } })
-        : lu({ ouvert: true, chantier: String(d.chantier), repris: Boolean(d.repris) });
+      if (d.chantier_ouvert) {
+        const qui = await base.from('vavi_chantiers').select('auteur').eq('id', d.chantier_ouvert.id).maybeSingle<{ auteur: string | null }>();
+        return lu({ ouvert: false, autre: { id: d.chantier_ouvert.id, intention: d.chantier_ouvert.intention, ouvertLe: d.chantier_ouvert.ouvert_le, dernierGesteLe: d.chantier_ouvert.dernier_geste_le,
+          auteur: qui.error ? null : qui.data?.auteur ?? null } });
+      }
+      // Qui travaille dans ce chantier (20/12) : l'invité qui l'ouvre ou le reprend, sinon le propriétaire (`null`).
+      if (auteur || d.repris) {
+        const a = await base.from('vavi_chantiers').update({ auteur: auteur || null }).eq('id', String(d.chantier));
+        if (a.error) console.error(`[projets] l'auteur du chantier n'a pas pu être noté : ${a.error.message}`);
+      }
+      return lu({ ouvert: true, chantier: String(d.chantier), repris: Boolean(d.repris) });
     },
     async reglages(compte, id) {
       const refus = await aLui(compte, id);

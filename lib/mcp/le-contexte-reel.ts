@@ -52,6 +52,7 @@ import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { joindreUnePiece, SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lesLignesDesignees } from '@/lib/capacites/le-fichier-d-une-adresse';
 import { donneesSurSupabase } from '@/lib/donnees/sur-supabase';
+import { lesDroitsDeLInvite } from '@/lib/projets/les-invites';
 import type { LignesDuProjet } from './les-gestes';
 
 const REFUS_PRECEDENTS = new Map<string, Refus>();
@@ -354,6 +355,9 @@ export async function compteDeLaSession(jeton: string): Promise<string | null> {
 let branchements: Branchements | null = null;
 /** Les branchements de Claude liés à un seul projet, en base (`vavi_branchements`). */
 export const lesBranchementsReels = (): Branchements => (branchements ??= branchementsSurSupabase(clientDeService()));
+
+/** Les droits d'une adresse invitée au projet et son propriétaire (`lib/projets/les-invites`), relus à chaque appel d'un invité. */
+export const lesDroitsDInviteReels = (projet: string, courriel: string) => lesDroitsDeLInvite(clientDeService(), projet, courriel);
 
 let etat: EtatDeLAcces | null = null;
 /** Les codes échangés et les déconnexions de Claude, en base ; la révocation lue au plus toutes les 30 s par compte. */

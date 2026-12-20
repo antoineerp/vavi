@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, DELETE ON public.vavi_invites TO service_role;
  * `l-espace-du-client.ts`) : le contenu (textes et photos), les visites, le référencement, la mise en ligne. Avant : le
  * contenu seul, pour tous.
  */
-export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'paiements', 'utilisateurs', 'agents', 'a_valider', 'cles'] as const;
+export const DROITS_D_UN_INVITE = ['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'paiements', 'utilisateurs', 'agents', 'a_valider', 'cles', 'claude'] as const;
 export type DroitDUnInvite = (typeof DROITS_D_UN_INVITE)[number];
 
 /** PURE — les droits lus (une liste, un champ de formulaire), sans doublon, dans l'ordre de `DROITS_D_UN_INVITE`. */
@@ -79,6 +79,17 @@ ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
  */
 export const CHEMIN_DE_LA_MIGRATION_DU_DROIT_DES_PAIEMENTS = 'supabase/migrations/20261209150000_le_droit_des_paiements_des_invites.sql';
 export const SQL_DU_DROIT_DES_PAIEMENTS = String.raw`
+ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
+ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
+  CHECK (droits <@ ARRAY['contenu', 'visites', 'referencement', 'publier', 'messages', 'donnees', 'commandes', 'paiements', 'utilisateurs', 'agents', 'a_valider', 'cles']::TEXT[]);
+`;
+
+/**
+ * Le droit « Claude » (Antoine, 20/12) : l'invité branche vavi à SON compte Claude et y demande lui-même des changements
+ * de l'app (`lib/mcp/la-portee.ts`), pas seulement les écrans de son espace. La contrainte de la colonne suit
+ * `DROITS_D_UN_INVITE` ; celle des paiements est figée telle qu'elle était le 09/12.
+ */
+export const SQL_DU_DROIT_CLAUDE = String.raw`
 ALTER TABLE public.vavi_invites DROP CONSTRAINT IF EXISTS vavi_invites_droits_check;
 ALTER TABLE public.vavi_invites ADD CONSTRAINT vavi_invites_droits_check
   CHECK (droits <@ ARRAY[${DROITS_D_UN_INVITE.map((d) => `'${d}'`).join(', ')}]::TEXT[]);
@@ -167,15 +178,17 @@ export async function leProprietaireSiInvite(base: Base, projet: string, courrie
   return p.error ? { lu: false, pourquoi: p.error.message } : lu(p.data?.proprietaire ?? null);
 }
 
-export interface ProjetPartage { readonly id: string; readonly nom: string }
+/** `droits` : ce que le propriétaire a ouvert à cette adresse (20/12 : `claude`, le branchement de son propre Claude). */
+export interface ProjetPartage { readonly id: string; readonly nom: string; readonly droits: readonly DroitDUnInvite[] }
 
 /** Les projets où cette adresse est invitée (« Projets partagés avec vous »). */
 export async function lesProjetsPartages(base: Base, courriel: string): Promise<Issue<readonly ProjetPartage[]>> {
   const a = lAdresseDeLInvite(courriel);
   if (!a) return lu([]);
-  const i = await base.from('vavi_invites').select('projet').eq('courriel', a).limit(200).returns<{ projet: string }[]>();
+  const i = await base.from('vavi_invites').select('projet, droits').eq('courriel', a).limit(200).returns<{ projet: string; droits: string[] | null }[]>();
   if (i.error) return { lu: false, pourquoi: i.error.message };
   if (i.data.length === 0) return lu([]);
-  const p = await base.from('vavi_projets').select('id, nom').in('id', i.data.map((x) => x.projet)).is('supprime_le', null).order('nom').returns<ProjetPartage[]>();
-  return p.error ? { lu: false, pourquoi: p.error.message } : lu(p.data);
+  const droits = new Map(i.data.map((x) => [x.projet, lesDroitsLus(x.droits ?? ['contenu'])] as const));
+  const p = await base.from('vavi_projets').select('id, nom').in('id', i.data.map((x) => x.projet)).is('supprime_le', null).order('nom').returns<{ id: string; nom: string }[]>();
+  return p.error ? { lu: false, pourquoi: p.error.message } : lu(p.data.map((x) => ({ ...x, droits: droits.get(x.id) ?? ['contenu'] })));
 }

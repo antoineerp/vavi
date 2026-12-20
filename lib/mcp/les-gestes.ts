@@ -554,17 +554,24 @@ export async function lireDesFichiers(c: Contexte, a: { project: string; paths: 
 export async function ouvrirUnChantier(c: Contexte, a: { project: string; intention: string; resume?: boolean }): Promise<Rendu> {
   const p = await leProjet(c, a.project);
   if (!p.ok) return p.refus;
-  const o = await c.projets.ouvrirChantier(c.compte, a.project, a.intention, Boolean(a.resume));
+  // L'invité avec son Claude (20/12) : le chantier porte son adresse ; le propriétaire voit qui a fait quoi.
+  const auteur = c.portee?.invite?.courriel ?? null;
+  const o = await c.projets.ouvrirChantier(c.compte, a.project, a.intention, Boolean(a.resume), auteur);
   if (!o.lu) return panne(o.pourquoi);
   if (!o.valeur.ouvert) {
     const x = o.valeur.autre;
-    return refuser('chantier_ouvert', `A work session is already open: "${x.intention}" (opened ${x.ouvertLe}, last change ${x.dernierGesteLe}). Call again with \`resume: true\` to continue it here, or abandon it with \`abandonner_chantier\`.`);
+    const quelquUnDAutre = (x.auteur ?? null) !== auteur;
+    return quelquUnDAutre
+      ? refuser('chantier_ouvert', `Someone else is working on this project right now: "${x.intention}", ${x.auteur ? `by ${x.auteur}, invited by the owner` : 'by the owner of the project'} (opened ${x.ouvertLe}, last change ${x.dernierGesteLe}). It frees itself after 30 minutes without a change.`,
+        { geste: 'Tell the person who is working on it and wait; take it over (`ouvrir_chantier` with `resume: true`) only if the person says the other one has finished.' })
+      : refuser('chantier_ouvert', `A work session is already open: "${x.intention}" (opened ${x.ouvertLe}, last change ${x.dernierGesteLe}). Call again with \`resume: true\` to continue it here, or abandon it with \`abandonner_chantier\`.`);
   }
   const montee = await monterLeGabarit(c, a.project, o.valeur.chantier);
   const ch = (await leProjet(c, a.project));
   const note = ch.ok && ch.valeur.chantier ? { done: ch.valeur.chantier.fait, remaining: ch.valeur.chantier.reste } : null;
   return fait({ work_session: o.valeur.chantier, resumed: o.valeur.repris, version: montee?.version ?? p.valeur.version, ...(o.valeur.repris ? { notes: note } : {}),
     project_notes: await lesNotesMontrees(c, a.project),
+    ...(auteur ? { invited: 'The person was invited to this project by its owner. The project notes hold the owner’s decisions: follow them, and note any new decision with `write_notes`. Every version you make shows the person’s address in the owner’s history.' } : {}),
     ...(montee ? { template: 'vavi updated the platform files of this project to the current template: run `build_preview` before `publish`, even if you change nothing else.' } : {}) });
 }
 
@@ -626,7 +633,7 @@ export async function revenirAUneVersion(c: Contexte, a: { project: string; work
 export async function lHistorique(c: Contexte, a: { project: string; limit?: number }): Promise<Rendu> {
   const v = await c.projets.versions(c.compte, a.project, Math.min(Math.max(a.limit ?? 20, 1), 100));
   if (!v.lu) return v.pourquoi === 'projet inconnu' ? refuser('projet_inconnu', `No project "${a.project}" in this account.`) : panne(v.pourquoi);
-  return fait({ versions: v.valeur.map((x) => ({ version: x.numero, why: x.pourquoi, at: x.creeLe, written: x.ecrits, deleted: x.supprimes })) });
+  return fait({ versions: v.valeur.map((x) => ({ version: x.numero, why: x.pourquoi, at: x.creeLe, written: x.ecrits, deleted: x.supprimes, ...(x.auteur ? { by: `${x.auteur} (invited)` } : {}) })) });
 }
 
 export interface Changement {
