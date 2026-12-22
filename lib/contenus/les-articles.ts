@@ -1,7 +1,7 @@
 /**
  * LES ARTICLES ÉCRITS DANS LA CONSOLE (Antoine, 22/12 : « Oui, pour tous les projets » — que les articles de blog puissent
  * s'ajouter depuis la console, sans Claude). La personne écrit, change ou retire un article dans l'écran « Articles » ;
- * `src/articles.json` est réécrit en UNE version sur le fichier lu (empreinte attendue), l'aperçu rebâti, et chaque article
+ * `src/articles-du-site.json` est réécrit en UNE version sur le fichier lu (empreinte attendue), l'aperçu rebâti, et chaque article
  * pré-rendu au build (`le-pre-rendu.ts`) : Google et les assistants IA le lisent sans JavaScript. Exception à la règle 4
  * élargie par Antoine le 22/12, comme les textes, les photos et le référencement. Le format est celui du gabarit
  * (`squelette/gabarit/src/lib/articles-lus.ts`), relu de la même façon des deux côtés.
@@ -31,7 +31,7 @@ export interface ArticleSaisi {
 type Resultat = { readonly ok: true; readonly texte: string; readonly id: string } | { readonly ok: false; readonly detail: string };
 
 /**
- * PURE — `src/articles.json` où l'article `id` prend ce qui est saisi (`id` absent : un nouvel article, son adresse tirée de
+ * PURE — `src/articles-du-site.json` où l'article `id` prend ce qui est saisi (`id` absent : un nouvel article, son adresse tirée de
  * son titre, unique). L'adresse d'un article ne change jamais : un lien déjà partagé reste bon.
  */
 export function avecLArticle(avant: string | undefined, saisi: ArticleSaisi, id?: string): Resultat {
@@ -51,7 +51,7 @@ export function avecLArticle(avant: string | undefined, saisi: ArticleSaisi, id?
 /** Les noms des champs tels que la personne les voit dans le formulaire. */
 const CHAMPS: Readonly<Record<string, string>> = { titre: 'Titre', chapeau: 'Introduction', date: 'Date', texte: 'Texte', rubrique: 'Rubrique', description: 'Description pour Google', photo: 'Photo', id: 'adresse' };
 
-/** PURE — `src/articles.json` sans l'article `id`. */
+/** PURE — `src/articles-du-site.json` sans l'article `id`. */
 export function sansLArticle(avant: string | undefined, id: string): Resultat {
   const lus = lesArticlesLus(avant);
   if (!lus.ok) return { ok: false, detail: lus.detail };

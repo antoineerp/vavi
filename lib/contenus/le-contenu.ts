@@ -312,7 +312,7 @@ export const changerLeReglageDeSection = (d: DependancesDeLaReecriture, id: stri
   ecrire(d, id, CHEMIN_DES_SECTIONS, (avant) => avecLeReglageDeSection(avant, nom, reglage, defauts), reglage ? `mise en page de la section ${nom} réglée dans la console` : `section ${nom} rendue à la page dans la console`);
 
 /**
- * Un article écrit, changé ou retiré dans l'écran « Articles » (`les-articles.ts`, Antoine 22/12) : `src/articles.json` en une
+ * Un article écrit, changé ou retiré dans l'écran « Articles » (`les-articles.ts`, Antoine 22/12) : `src/articles-du-site.json` en une
  * version, l'aperçu rebâti ; `gabarit` : le projet monte au gabarit qui sait servir et pré-rendre les articles.
  */
 export const changerLesArticles = (d: DependancesDeLaReecriture, id: string, calculer: (avant: string | undefined) => { ok: true; texte: string } | { ok: false; detail: string }, pourquoi: string, gabarit?: string): Promise<Changement> =>

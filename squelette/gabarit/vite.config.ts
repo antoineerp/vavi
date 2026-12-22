@@ -84,11 +84,11 @@ function laTeteDeLAccueil(): Plugin {
 }
 
 /**
- * Les articles (`src/articles.json`, `src/lib/articles-lus.ts`) : relus avant le build, un article mal formé l'arrête en se
+ * Les articles (`src/articles-du-site.json`, `src/lib/articles-lus.ts`) : relus avant le build, un article mal formé l'arrête en se
  * nommant ; recopiés dans le build pour la plateforme, qui pré-rend chacun comme une page (lu sans JavaScript).
  */
 function lesArticles(): Plugin {
-  const chemin = join(SRC, 'articles.json');
+  const chemin = join(SRC, 'articles-du-site.json');
   const lire = () => lesArticlesLus(existsSync(chemin) ? readFileSync(chemin, 'utf8') : undefined);
   return {
     name: 'articles',
@@ -99,7 +99,7 @@ function lesArticles(): Plugin {
     },
     generateBundle() {
       const r = lire();
-      if (r.ok && r.articles.length) this.emitFile({ type: 'asset', fileName: 'articles.json', source: `${JSON.stringify({ articles: r.articles.map((a) => ({ id: a.id, titre: a.titre })) })}\n` });
+      if (r.ok && r.articles.length) this.emitFile({ type: 'asset', fileName: 'articles-du-site.json', source: `${JSON.stringify({ articles: r.articles.map((a) => ({ id: a.id, titre: a.titre })) })}\n` });
     },
   };
 }

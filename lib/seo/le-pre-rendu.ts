@@ -1,7 +1,7 @@
 // Repris de constructor-v13@5bb786e : generateur-v2/controles/le-pre-rendu.ts
 /**
  * LE PRÉ-RENDU DES PAGES PUBLIQUES — au build de l'aperçu, chaque page publique sans paramètre (et chaque article de
- * `src/articles.json` sous sa page, 22/12), ouverte en visiteur dans
+ * `src/articles-du-site.json` sous sa page, 22/12), ouverte en visiteur dans
  * un vrai navigateur sur le dist construit, est gardée telle qu'elle s'affiche (`_pre-rendu/<adresse>/index.html`,
  * marquée `data-pre-rendu`). Un moteur de recherche ou un assistant qui n'exécute pas JavaScript lit la page ; React la
  * remplace au chargement. `decouverte.json` dit le nom, la description, la langue, les pages gardées et toutes les
@@ -95,9 +95,9 @@ export interface PreRendu {
 interface Faits { readonly pages: ReadonlyArray<{ readonly chemin: string; readonly acces: { readonly nature: string }; readonly contenu?: string }> }
 
 /**
- * Les adresses publiques à pré-rendre : chaque page sans paramètre, et chaque article de `src/articles.json` sous la page
+ * Les adresses publiques à pré-rendre : chaque page sans paramètre, et chaque article de `src/articles-du-site.json` sous la page
  * publique qui déclare `contenu = 'articles'` (son adresse est connue au build ; avant le 22/12, une page à paramètre n'était
- * jamais gardée et l'assistant IA ne lisait pas l'article). `articles` : le `articles.json` que le build recopie. PURE.
+ * jamais gardée et l'assistant IA ne lisait pas l'article). `articles` : le `articles-du-site.json` que le build recopie. PURE.
  */
 export function lesAdressesAPreRendre(faits: Faits, articles: string | undefined): string[] {
   const publiques = faits.pages.filter((p) => p.acces.nature === 'public' && p.chemin !== '*');
@@ -151,7 +151,7 @@ export async function preRendre(navigateur: UnNavigateur, dist: ReadonlyMap<stri
   const faits = JSON.parse(dist.get('faits.json')?.toString('utf8') ?? '{"pages":[]}') as Faits;
   const prefixes = ['', ...o.app.autres.map((l) => `/${l}`)];
   const avec = (x: string, c: string) => (x && c === '/' ? x : `${x}${c}`);
-  const aRendre = lesAdressesAPreRendre(faits, dist.get('articles.json')?.toString('utf8'));
+  const aRendre = lesAdressesAPreRendre(faits, dist.get('articles-du-site.json')?.toString('utf8'));
   const adresses = prefixes.flatMap((x) => aRendre.map((c) => avec(x, c)));
   const routes = prefixes.flatMap((x) => faits.pages.map((p) => p.chemin).filter((c) => c !== '*').map((c) => avec(x, c)));
   const { adresse: site, serveur } = await servir(dist, o.env);

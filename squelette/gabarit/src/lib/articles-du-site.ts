@@ -1,8 +1,8 @@
 /**
- * Les articles du site (`src/articles.json`, écrits par Claude ou par la personne dans l'écran « Articles » de la console),
+ * Les articles du site (`src/articles-du-site.json`, écrits par Claude ou par la personne dans l'écran « Articles » de la console),
  * du plus récent au plus ancien, et leur adresse sous la page qui déclare `export const contenu = 'articles'`.
  *
- *   import { ARTICLES, adresseDeLArticle, useArticle } from '@/lib/articles';
+ *   import { ARTICLES, adresseDeLArticle, useArticle } from '@/lib/articles-du-site';
  *   // la liste (src/pages/blog.tsx) : ARTICLES.map((a) => … vers: adresseDeLArticle(a) …)
  *   // l'article (src/pages/blog/$id.tsx, `export const contenu = 'articles'`) : const a = useArticle(); a ? … : <Introuvable />
  *
@@ -16,7 +16,7 @@ import { adresseSous, articlesTries, lesArticlesLus, textePlat, type ArticleDuSi
 export type { ArticleDuSite, PhotoEnvoyee } from './articles-lus';
 
 // Absent (un site sans article), le fichier n'est pas importé : aucun article.
-const fichier = Object.values(import.meta.glob('../articles.json', { eager: true, import: 'default' }))[0];
+const fichier = Object.values(import.meta.glob('../articles-du-site.json', { eager: true, import: 'default' }))[0];
 const lu = lesArticlesLus(fichier === undefined ? undefined : JSON.stringify(fichier));
 
 export const ARTICLES: readonly ArticleDuSite[] = lu.ok ? articlesTries(lu.articles) : [];

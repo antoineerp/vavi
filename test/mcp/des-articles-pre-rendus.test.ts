@@ -1,6 +1,6 @@
 /**
  * De bout en bout, avec le VRAI atelier (VAVI_BATIR=oui) : un blog dont Claude écrit la liste, la page d'article
- * (`contenu = 'articles'`) et un premier article dans `src/articles.json` ; puis un article AJOUTÉ PAR LA PERSONNE dans la
+ * (`contenu = 'articles'`) et un premier article dans `src/articles-du-site.json` ; puis un article AJOUTÉ PAR LA PERSONNE dans la
  * console (Antoine, 22/12), l'aperçu rebâti. Avec un navigateur sur ce serveur, chaque article est pré-rendu et le site en
  * ligne le sert lisible sans JavaScript, avec son titre, son texte et ses données structurées.
  *
@@ -28,14 +28,14 @@ import { unManifeste } from '../aides/un-manifeste';
 const CHROME = "import type { ChromeProps } from '@/briques/chrome';\nexport default function Chrome({ children }: ChromeProps) { return <main>{children}</main>; }\n";
 const ACCUEIL = "import { PUBLIC } from '@/lib/acces';\nexport const acces = PUBLIC;\nexport default function Accueil() { return <h1>Bonjour</h1>; }\n";
 const LISTE = `import { PUBLIC } from '@/lib/acces';
-import { ARTICLES } from '@/lib/articles';
+import { ARTICLES } from '@/lib/articles-du-site';
 import { GrilleDArticles, enCarte } from '@/briques/editorial';
 export const acces = PUBLIC;
 export const titre = 'Blog';
 export default function Blog() { return <section><h1>Le blog</h1><GrilleDArticles articles={ARTICLES.map((a) => enCarte(a))} /></section>; }
 `;
 const ARTICLE = `import { PUBLIC } from '@/lib/acces';
-import { useArticle, minutesDeLecture } from '@/lib/articles';
+import { useArticle, minutesDeLecture } from '@/lib/articles-du-site';
 import { CorpsDArticle, EnTeteDArticle, PhotoDArticle } from '@/briques/editorial';
 import { Introuvable } from '@/briques/etats';
 export const acces = PUBLIC;
@@ -73,7 +73,7 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('les articles du blog, pré-ren
     const w = { project: id, work_session: ch.work_session };
     const ecrit = await jouer('apply_changes', { ...w, why: 'le blog', changes: [
       { path: 'src/Chrome.tsx', content: CHROME }, { path: 'src/pages/index.tsx', content: ACCUEIL }, { path: 'src/pages/blog.tsx', content: LISTE },
-      { path: 'src/pages/blog/$id.tsx', content: ARTICLE }, { path: 'src/articles.json', content: JSON.stringify(PREMIER) }] });
+      { path: 'src/pages/blog/$id.tsx', content: ARTICLE }, { path: 'src/articles-du-site.json', content: JSON.stringify(PREMIER) }] });
     const b = ecrit.build as Record<string, unknown>;
     expect(b.green).toBe(true);
     await jouer('publish', w);
@@ -88,7 +88,7 @@ describe.runIf(process.env.VAVI_BATIR === 'oui')('les articles du blog, pré-ren
     } }, id, (avant) => avecLArticle(avant, { titre: 'Écrit dans la console', chapeau: 'Par la personne.', date: '2026-12-22', texte: 'Son texte, avec **du gras** et [les tarifs](/tarifs).' }), 'article ajouté dans la console');
     expect(r).toMatchObject({ change: true, apercu: 'a_jour' });
     const f = await c.projets.fichiers(c.compte, id);
-    expect(f.lu && JSON.parse(f.valeur.get('src/articles.json')!).articles.map((a: { id: string }) => a.id)).toEqual(['ecrit-dans-la-console', 'premier']);
+    expect(f.lu && JSON.parse(f.valeur.get('src/articles-du-site.json')!).articles.map((a: { id: string }) => a.id)).toEqual(['ecrit-dans-la-console', 'premier']);
 
         if (b.prerendered && typeof b.prerendered === 'object') {
       expect((b.prerendered as { pages: string[] }).pages).toEqual(expect.arrayContaining(['/', '/blog', '/blog/premier']));

@@ -10,7 +10,7 @@
  *   export const icone = '<NomLucide>'
  *   export const ordre = <nombre>
  *   export const description = '<texte>'   (ou par langue) : ce que Google montre sous le lien de cette page
- *   export const contenu = 'articles'   : la page `<x>/$id.tsx` qui sert chaque article de `src/articles.json` (une seule)
+ *   export const contenu = 'articles'   : la page `<x>/$id.tsx` qui sert chaque article de `src/articles-du-site.json` (une seule)
  * Toute autre forme de ces six noms est une erreur de build, qui nomme la page et la forme attendue.
  */
 
@@ -31,7 +31,7 @@ export interface FaitDePage {
   readonly ordre: number | null;
   /** Ce que les moteurs montrent sous le lien de la page ; par langue dans une app à plusieurs langues. Absente : celle de l'app. */
   readonly description: string | Readonly<Record<string, string>> | null;
-  /** `articles` : la page sert chaque article de `src/articles.json` à `<chemin>` (son `:id` = l'id de l'article). */
+  /** `articles` : la page sert chaque article de `src/articles-du-site.json` à `<chemin>` (son `:id` = l'id de l'article). */
   readonly contenu?: 'articles';
 }
 

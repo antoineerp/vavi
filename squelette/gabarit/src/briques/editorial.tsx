@@ -5,7 +5,7 @@
  * l'en-tête et le corps d'un article à largeur de lecture, et l'inscription à la lettre, qui part par le formulaire de la
  * plateforme (jugé, gardé dans les Messages de la console, exportable). Les textes sont ceux de la page.
  *
- * Les articles eux-mêmes vivent dans `src/articles.json` (`@/lib/articles`, 22/12) : la personne en ajoute dans la console,
+ * Les articles eux-mêmes vivent dans `src/articles-du-site.json` (`@/lib/articles-du-site`, 22/12) : la personne en ajoute dans la console,
  * et chacun est pré-rendu. `enCarte(article)` les met en carte, `<CorpsDArticle article={…} />` en montre le texte.
  */
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
@@ -18,7 +18,7 @@ import { useEnvoiDuFormulaire } from '../lib/formulaire';
 import { langueCourante } from '../lib/langue';
 import { libellesPour } from '../lib/libelles';
 import { blocsDuTexte, morceauxEnLigne } from '../lib/articles-lus';
-import { adresseDeLArticle, minutesDeLecture, sourceDeLaPhoto, type ArticleDuSite } from '../lib/articles';
+import { adresseDeLArticle, minutesDeLecture, sourceDeLaPhoto, type ArticleDuSite } from '../lib/articles-du-site';
 import { IMAGES, type NomDImage } from '../images';
 import { Photo } from './Photo';
 
@@ -119,7 +119,7 @@ function DonneesDeLArticle({ article }: { readonly article: ArticleDuSite }) {
 
 /**
  * Le corps d'un article, à largeur de lecture : paragraphes aérés, intertitres, citations en exergue, listes, images
- * légendées. `article` : un article de `src/articles.json` (`@/lib/articles`), son texte et ses données structurées ;
+ * légendées. `article` : un article de `src/articles-du-site.json` (`@/lib/articles-du-site`), son texte et ses données structurées ;
  * `texte` : un texte écrit à la main (paragraphes séparés d'une ligne vide, `## ` un intertitre, `- ` une liste, `> ` une
  * citation, `**gras**`, `[lien](/page)`) ; ou `children` pour un article écrit dans la page.
  */
@@ -142,7 +142,7 @@ export function CorpsDArticle({ article, texte, children }: { readonly article?:
   );
 }
 
-/** La photo d'un article de `src/articles.json` : une photo du site (`<Photo>`) ou celle que la personne a envoyée ; rien sans photo. */
+/** La photo d'un article de `src/articles-du-site.json` : une photo du site (`<Photo>`) ou celle que la personne a envoyée ; rien sans photo. */
 export function PhotoDArticle({ article, className, tailles = '100vw', prioritaire = false }: { readonly article: ArticleDuSite; readonly className?: string; readonly tailles?: string; readonly prioritaire?: boolean }) {
   const p = article.photo;
   if (!p) return null;
@@ -150,7 +150,7 @@ export function PhotoDArticle({ article, className, tailles = '100vw', prioritai
   return <img src={p.source} alt={p.alt} width={p.largeur} height={p.hauteur} loading={prioritaire ? 'eager' : 'lazy'} decoding="async" className={className} />;
 }
 
-/** Un article de `src/articles.json` mis en carte pour `<ArticleALaUne>` ou `<GrilleDArticles>` : son adresse, sa photo, sa date et son temps de lecture. */
+/** Un article de `src/articles-du-site.json` mis en carte pour `<ArticleALaUne>` ou `<GrilleDArticles>` : son adresse, sa photo, sa date et son temps de lecture. */
 export function enCarte(a: ArticleDuSite, tailles = '(min-width: 768px) 33vw, 100vw'): Article {
   return { vers: adresseDeLArticle(a) ?? '/', titre: a.titre, chapeau: a.chapeau, rubrique: a.rubrique ?? undefined,
     meta: `${laDate(a.date)} · ${minutesDeLecture(a)} min`, photo: a.photo ? <PhotoDArticle article={a} tailles={tailles} className="size-full object-cover" /> : undefined };

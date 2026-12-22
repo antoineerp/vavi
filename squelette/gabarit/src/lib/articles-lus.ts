@@ -1,6 +1,6 @@
 /**
  * LES ARTICLES D'UN SITE QUI PUBLIE (Antoine, 22/12 : « que les articles de blog puissent s'ajouter depuis la console, sans
- * Claude, pour tous les projets »). Un article est une entrée de `src/articles.json` : Claude l'y écrit, la personne
+ * Claude, pour tous les projets »). Un article est une entrée de `src/articles-du-site.json` : Claude l'y écrit, la personne
  * l'écrit dans l'écran « Articles » de la console, sans modèle. La page `src/pages/<x>/$id.tsx` qui déclare
  * `export const contenu = 'articles'` les sert un par un ; au build, chaque article est pré-rendu comme une page (lu sans
  * JavaScript par Google et les assistants IA), parce que son adresse est connue d'avance.
@@ -11,7 +11,7 @@
  * PUR, sans import : lu par le build de l'app (`vite.config.ts`, qui refuse un fichier mal formé en nommant l'article), par
  * l'app (`articles.ts`), par la console (`lib/contenus/les-articles.ts`) et par le pré-rendu.
  */
-export const CHEMIN_DES_ARTICLES = 'src/articles.json';
+export const CHEMIN_DES_ARTICLES = 'src/articles-du-site.json';
 /** La déclaration de la page qui sert un article : `export const contenu = 'articles'`. */
 export const CONTENU_DES_ARTICLES = 'articles';
 
@@ -81,7 +81,7 @@ export function lArticleRelu(brut: unknown): { readonly ok: true; readonly artic
   return { ok: true, article: { id, titre, chapeau, rubrique: rubrique || null, date, photo: photo as ArticleDuSite['photo'], texte, description: description || null } };
 }
 
-/** PURE — `src/articles.json` relu : absent ou vide, aucun article ; mal formé, l'article fautif nommé. */
+/** PURE — `src/articles-du-site.json` relu : absent ou vide, aucun article ; mal formé, l'article fautif nommé. */
 export function lesArticlesLus(texte: string | undefined): { readonly ok: true; readonly articles: readonly ArticleDuSite[] } | { readonly ok: false; readonly detail: string } {
   if (texte === undefined || texte.trim() === '') return { ok: true, articles: [] };
   let o: unknown;

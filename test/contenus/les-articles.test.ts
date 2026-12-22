@@ -1,5 +1,5 @@
 /**
- * Les articles écrits dans la console (Antoine, 22/12 : « Oui, pour tous les projets ») : `src/articles.json`, relu de la
+ * Les articles écrits dans la console (Antoine, 22/12 : « Oui, pour tous les projets ») : `src/articles-du-site.json`, relu de la
  * même façon par le build de l'app, l'app, la console et le pré-rendu ; la page `$id` qui déclare `contenu = 'articles'`.
  */
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { lesAdressesAPreRendre } from '@/lib/seo/le-pre-rendu';
 
 const UN = { id: 'apprendre-le-velo', titre: 'Apprendre le vélo', chapeau: 'Une introduction.', date: '2026-12-20', texte: 'Un paragraphe.' };
 
-describe('src/articles.json relu', () => {
+describe('src/articles-du-site.json relu', () => {
   it('absent ou vide : aucun article ; bien formé : les articles, du plus récent au plus ancien', () => {
     expect(lesArticlesLus(undefined)).toEqual({ ok: true, articles: [] });
     const r = lesArticlesLus(JSON.stringify({ articles: [UN, { ...UN, id: 'plus-recent', date: '2026-12-22', photo: 'adulte', rubrique: 'Vélo-école' }] }));
@@ -80,7 +80,7 @@ describe('la console écrit les articles', () => {
     expect(sansLArticle(avant, 'autre')).toMatchObject({ ok: false });
   });
   it('l’écran sait quelle page sert les articles', () => {
-    const fichiers = new Map([['src/pages/blog.tsx', 'export const titre = "Blog";'], ['src/pages/blog/$id.tsx', "export const contenu = 'articles';\nexport default function A() { return null; }"], ['src/articles.json', avant]]);
+    const fichiers = new Map([['src/pages/blog.tsx', 'export const titre = "Blog";'], ['src/pages/blog/$id.tsx', "export const contenu = 'articles';\nexport default function A() { return null; }"], ['src/articles-du-site.json', avant]]);
     expect(lEtatDesArticles(fichiers)).toMatchObject({ page: '/blog/:id', articles: [{ id: 'apprendre-le-velo' }], illisible: null });
     expect(lEtatDesArticles(new Map([['src/pages/blog.tsx', '']]))).toMatchObject({ page: null });
   });
