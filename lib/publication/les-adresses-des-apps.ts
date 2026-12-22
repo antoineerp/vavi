@@ -91,6 +91,7 @@ export function lesHotesDuSite(projet: string, domaine: string | null, domaines:
  */
 export const ECRANS_DE_L_ESPACE = {
   contenu: { ecran: 'gerer', droit: 'contenu' },
+  articles: { ecran: 'articles', droit: 'contenu' },
   visites: { ecran: 'visites', droit: 'visites' },
   referencement: { ecran: 'referencement', droit: 'referencement' },
   messages: { ecran: 'messages', droit: 'messages' },

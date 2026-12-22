@@ -7,13 +7,14 @@
  * par le menu de la console (`app/projets/[id]/la-navigation.ts`) ET rendus à Claude par `get_project_state`, avec
  * l'adresse de chaque écran pour ce projet. Un écran ajouté au menu sans sa ligne ici ne compile pas. PUR.
  */
-export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'disponibilites' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes' | 'commandes';
+export type Ecran = '' | 'gerer' | 'textes' | 'donnees' | 'utilisateurs' | 'messages' | 'visites' | 'fonctions' | 'contenu' | 'referencement' | 'versions' | 'paiements' | 'confidentialite' | 'secrets' | 'connecteurs' | 'domaine' | 'recette' | 'regles' | 'planning' | 'disponibilites' | 'calendriers' | 'agents' | 'a-valider' | 'resultats' | 'plan' | 'comptes' | 'commandes' | 'articles';
 
 export interface EcranDeLaConsole { readonly fr: string; readonly en: string; readonly sert: string }
 
 export const ECRANS: Readonly<Record<Ecran, EcranDeLaConsole>> = {
   '': { fr: 'Vue d’ensemble', en: 'Overview', sert: 'preview, the Publish button (only the person puts the site online), export, the address online' },
   gerer: { fr: 'Gérer le contenu', en: 'Manage content', sert: 'the person rewrites texts, images, colours and fonts without Claude' },
+  articles: { fr: 'Articles', en: 'Articles', sert: 'the blog articles of src/articles-du-site.json, written, changed or removed by the person without Claude (title, introduction, section, date, photo, text); each saved article rebuilds the preview and is pre-rendered as its own page; it goes online with Publish. Shown once a page declares `contenu = \'articles\'`' },
   textes: { fr: 'Textes', en: 'Texts', sert: 'leads to Manage content' },
   contenu: { fr: 'Apparence et titres', en: 'Appearance and titles', sert: 'leads to Manage content' },
   recette: { fr: 'Recette (tests)', en: 'Acceptance tests', sert: 'each page opening for whom it is made, then the journeys of src/recette.json, replayed after each build' },

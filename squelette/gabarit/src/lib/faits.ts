@@ -10,7 +10,8 @@
  *   export const icone = '<NomLucide>'
  *   export const ordre = <nombre>
  *   export const description = '<texte>'   (ou par langue) : ce que Google montre sous le lien de cette page
- * Toute autre forme de ces cinq noms est une erreur de build, qui nomme la page et la forme attendue.
+ *   export const contenu = 'articles'   : la page `<x>/$id.tsx` qui sert chaque article de `src/articles-du-site.json` (une seule)
+ * Toute autre forme de ces six noms est une erreur de build, qui nomme la page et la forme attendue.
  */
 
 export type AccesDeclare =
@@ -30,6 +31,8 @@ export interface FaitDePage {
   readonly ordre: number | null;
   /** Ce que les moteurs montrent sous le lien de la page ; par langue dans une app à plusieurs langues. Absente : celle de l'app. */
   readonly description: string | Readonly<Record<string, string>> | null;
+  /** `articles` : la page sert chaque article de `src/articles-du-site.json` à `<chemin>` (son `:id` = l'id de l'article). */
+  readonly contenu?: 'articles';
 }
 
 export interface Faits { readonly pages: readonly FaitDePage[] }
@@ -84,6 +87,15 @@ export function faitDePage(fichier: string, source: string): FaitDePage {
   const icone = lu('icone');
   const ordre = lu('ordre');
   const description = lu('description');
+  // Un `contenu` qui n'est pas un texte (un objet de la page, écrit avant le 22/12) n'est pas cette déclaration.
+  const contenuLu = lu('contenu');
+  const contenu = contenuLu !== null && CHAINE.test(contenuLu) ? contenuLu : null;
+  if (contenu !== null && lireChaine(fichier, 'contenu', contenu) !== 'articles') {
+    throw new DeclarationIllisible(`src/pages/${fichier} : « contenu » s'écrit 'articles' — lu : ${contenu}`);
+  }
+  if (contenu !== null && (cheminDeLaPage(fichier).match(/:/g) ?? []).length !== 1) {
+    throw new DeclarationIllisible(`src/pages/${fichier} : « contenu = 'articles' » se déclare dans une page à un paramètre, comme src/pages/blog/$id.tsx`);
+  }
   if (ordre !== null && !/^-?\d+(\.\d+)?$/.test(ordre)) {
     throw new DeclarationIllisible(`src/pages/${fichier} : « ordre » s'écrit comme un nombre — lu : ${ordre}`);
   }
@@ -95,6 +107,7 @@ export function faitDePage(fichier: string, source: string): FaitDePage {
     icone: icone === null ? null : lireChaine(fichier, 'icone', icone),
     ordre: ordre === null ? null : Number(ordre),
     description: description === null ? null : lireTitre(fichier, description, 'description'),
+    ...(contenu !== null ? { contenu: 'articles' as const } : {}),
   };
 }
 
@@ -107,5 +120,7 @@ export function faitsDeLApp(pages: readonly { readonly fichier: string; readonly
     if (deja) throw new DeclarationIllisible(`src/pages/${p.fichier} et src/pages/${deja} servent la même adresse ${p.chemin}`);
     parChemin.set(p.chemin, p.fichier);
   }
+  const servants = lus.filter((p) => p.contenu === 'articles');
+  if (servants.length > 1) throw new DeclarationIllisible(`src/pages/${servants[0]!.fichier} et src/pages/${servants[1]!.fichier} déclarent toutes deux « contenu = 'articles' » : une seule page sert les articles`);
   return { pages: [...lus].sort((a, b) => a.chemin.localeCompare(b.chemin)) };
 }

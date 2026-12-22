@@ -4,8 +4,11 @@
  * l'article à la une (grande photo, titre très grand), la carte d'article (couverture, rubrique, date, temps de lecture),
  * l'en-tête et le corps d'un article à largeur de lecture, et l'inscription à la lettre, qui part par le formulaire de la
  * plateforme (jugé, gardé dans les Messages de la console, exportable). Les textes sont ceux de la page.
+ *
+ * Les articles eux-mêmes vivent dans `src/articles-du-site.json` (`@/lib/articles-du-site`, 22/12) : la personne en ajoute dans la console,
+ * et chacun est pré-rendu. `enCarte(article)` les met en carte, `<CorpsDArticle article={…} />` en montre le texte.
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -14,6 +17,10 @@ import { cn } from '../ui/cn';
 import { useEnvoiDuFormulaire } from '../lib/formulaire';
 import { langueCourante } from '../lib/langue';
 import { libellesPour } from '../lib/libelles';
+import { blocsDuTexte, morceauxEnLigne } from '../lib/articles-lus';
+import { adresseDeLArticle, minutesDeLecture, sourceDeLaPhoto, type ArticleDuSite } from '../lib/articles-du-site';
+import { IMAGES, type NomDImage } from '../images';
+import { Photo } from './Photo';
 
 /** Les minutes de lecture d'un texte (220 mots par minute, au moins 1). */
 export const tempsDeLecture = (texte: string): number => Math.max(1, Math.round((texte.trim().match(/\S+/g) ?? []).length / 220));
@@ -95,24 +102,58 @@ export function EnTeteDArticle({ titre, chapeau, rubrique, meta, photo }: Omit<A
   );
 }
 
+/** Une ligne d'un article : `**gras**`, `*italique*`, `[lien](/page)` (`morceauxEnLigne`). */
+function EnLigne({ texte }: { readonly texte: string }) {
+  return <>{morceauxEnLigne(texte).map((m, i) => m.type === 'gras' ? <strong key={i}>{m.texte}</strong> : m.type === 'italique' ? <em key={i}>{m.texte}</em>
+    : m.type === 'lien' ? (m.vers.startsWith('/') ? <Link key={i} to={m.vers}>{m.texte}</Link> : <a key={i} href={m.vers} {...(m.vers.startsWith('https:') ? { target: '_blank', rel: 'noreferrer' } : {})}>{m.texte}</a>)
+    : <Fragment key={i}>{m.texte}</Fragment>)}</>;
+}
+
+/** Les données structurées d'un article (BlogPosting), lues par Google et les assistants IA dans la page pré-rendue. */
+function DonneesDeLArticle({ article }: { readonly article: ArticleDuSite }) {
+  const image = sourceDeLaPhoto(article);
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: article.titre, description: article.description ?? article.chapeau,
+    datePublished: article.date, inLanguage: langueCourante(), ...(image ? { image } : {}), ...(article.rubrique ? { articleSection: article.rubrique } : {}) }).replace(/</g, '\\u003c');
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+}
+
 /**
  * Le corps d'un article, à largeur de lecture : paragraphes aérés, intertitres, citations en exergue, listes, images
- * légendées. `texte` : le texte d'une ligne, ses paragraphes séparés par une ligne vide (un « ## » ouvre un intertitre, un
- * « > » une citation) ; ou `children` pour un article écrit dans la page.
+ * légendées. `article` : un article de `src/articles-du-site.json` (`@/lib/articles-du-site`), son texte et ses données structurées ;
+ * `texte` : un texte écrit à la main (paragraphes séparés d'une ligne vide, `## ` un intertitre, `- ` une liste, `> ` une
+ * citation, `**gras**`, `[lien](/page)`) ; ou `children` pour un article écrit dans la page.
  */
-export function CorpsDArticle({ texte, children }: { readonly texte?: string; readonly children?: ReactNode }) {
-  const blocs = (texte ?? '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+export function CorpsDArticle({ article, texte, children }: { readonly article?: ArticleDuSite; readonly texte?: string; readonly children?: ReactNode }) {
+  const blocs = blocsDuTexte(article?.texte ?? texte ?? '');
   return (
     <div data-piece="corps-d-article" className="mx-auto max-w-[68ch] py-10 text-lg leading-[1.75] md:py-14
-      [&_h2]:mb-4 [&_h2]:mt-12 [&_h2]:font-titre [&_h2]:text-3xl [&_h2]:leading-tight [&_h2]:tracking-tight
+      [&_h2]:mb-4 [&_h2]:mt-12 [&_h2]:font-titre [&_h2]:text-3xl [&_h2]:leading-tight [&_h2]:tracking-tight [&_h3]:mb-3 [&_h3]:mt-10 [&_h3]:font-titre [&_h3]:text-2xl [&_h3]:leading-snug
       [&_p]:mb-6 [&_p:first-child]:first-letter:float-left [&_p:first-child]:first-letter:mr-2 [&_p:first-child]:first-letter:font-titre [&_p:first-child]:first-letter:text-6xl [&_p:first-child]:first-letter:leading-[0.9]
       [&_blockquote]:my-10 [&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:pl-6 [&_blockquote]:font-titre [&_blockquote]:text-2xl [&_blockquote]:italic
       [&_ul]:mb-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mb-2
       [&_figure]:my-10 [&_figcaption]:mt-2 [&_figcaption]:text-sm [&_figcaption]:text-muted-foreground [&_a]:underline [&_a]:underline-offset-4">
-      {blocs.map((b, i) => b.startsWith('## ') ? <h2 key={i}>{b.slice(3)}</h2> : b.startsWith('> ') ? <blockquote key={i}>{b.replace(/^>\s?/gm, '')}</blockquote> : <p key={i}>{b}</p>)}
+      {blocs.map((b, i) => b.type === 'intertitre' ? (b.niveau === 2 ? <h2 key={i}><EnLigne texte={b.texte} /></h2> : <h3 key={i}><EnLigne texte={b.texte} /></h3>)
+        : b.type === 'citation' ? <blockquote key={i}><EnLigne texte={b.texte} /></blockquote>
+        : b.type === 'liste' ? (b.ordonnee ? <ol key={i}>{b.elements.map((e, j) => <li key={j}><EnLigne texte={e} /></li>)}</ol> : <ul key={i}>{b.elements.map((e, j) => <li key={j}><EnLigne texte={e} /></li>)}</ul>)
+        : <p key={i}><EnLigne texte={b.texte} /></p>)}
       {children}
+      {article ? <DonneesDeLArticle article={article} /> : null}
     </div>
   );
+}
+
+/** La photo d'un article de `src/articles-du-site.json` : une photo du site (`<Photo>`) ou celle que la personne a envoyée ; rien sans photo. */
+export function PhotoDArticle({ article, className, tailles = '100vw', prioritaire = false }: { readonly article: ArticleDuSite; readonly className?: string; readonly tailles?: string; readonly prioritaire?: boolean }) {
+  const p = article.photo;
+  if (!p) return null;
+  if (typeof p === 'string') return p in IMAGES ? <Photo nom={p as NomDImage} className={className} tailles={tailles} prioritaire={prioritaire} /> : null;
+  return <img src={p.source} alt={p.alt} width={p.largeur} height={p.hauteur} loading={prioritaire ? 'eager' : 'lazy'} decoding="async" className={className} />;
+}
+
+/** Un article de `src/articles-du-site.json` mis en carte pour `<ArticleALaUne>` ou `<GrilleDArticles>` : son adresse, sa photo, sa date et son temps de lecture. */
+export function enCarte(a: ArticleDuSite, tailles = '(min-width: 768px) 33vw, 100vw'): Article {
+  return { vers: adresseDeLArticle(a) ?? '/', titre: a.titre, chapeau: a.chapeau, rubrique: a.rubrique ?? undefined,
+    meta: `${laDate(a.date)} · ${minutesDeLecture(a)} min`, photo: a.photo ? <PhotoDArticle article={a} tailles={tailles} className="size-full object-cover" /> : undefined };
 }
 
 const COURRIEL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -7,12 +7,19 @@
 import referencement from '../referencement.json';
 import { APP } from './app';
 import { descriptionDe, PAGES, titreDe } from './navigation';
+import { lArticleDeLAdresse, sourceDeLaPhoto } from './articles-du-site';
 
 interface Choisi { readonly titre?: string; readonly description?: string; readonly cachee?: boolean }
 const REF = referencement as { readonly pages: Readonly<Record<string, Choisi>>; readonly image?: string };
 
 export function laTeteDe(chemin: string): { readonly titre: string; readonly description: string; readonly image: string | null; readonly cachee: boolean } {
   const choisi = REF.pages[chemin] ?? {};
+  // Un article de `src/articles-du-site.json` : son titre, sa description (sinon son chapeau), sa photo.
+  const article = lArticleDeLAdresse(chemin);
+  if (article) {
+    return { titre: choisi.titre || `${article.titre} · ${APP.nom}`, description: choisi.description || article.description || article.chapeau,
+      image: sourceDeLaPhoto(article) ?? REF.image ?? null, cachee: choisi.cachee === true };
+  }
   const page = PAGES.find((p) => p.chemin === chemin);
   const titre = page ? titreDe(page) : null;
   return {

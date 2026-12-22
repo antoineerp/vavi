@@ -14,6 +14,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { faitsDeLApp } from './src/lib/faits';
 import { poserLesTextesSitues } from './src/lib/textes-situes';
+import { lesArticlesLus } from './src/lib/articles-lus';
 
 const SRC = fileURLToPath(new URL('./src', import.meta.url));
 const PAGES = join(SRC, 'pages');
@@ -82,7 +83,28 @@ function laTeteDeLAccueil(): Plugin {
   };
 }
 
+/**
+ * Les articles (`src/articles-du-site.json`, `src/lib/articles-lus.ts`) : relus avant le build, un article mal formé l'arrête en se
+ * nommant ; recopiés dans le build pour la plateforme, qui pré-rend chacun comme une page (lu sans JavaScript).
+ */
+function lesArticles(): Plugin {
+  const chemin = join(SRC, 'articles-du-site.json');
+  const lire = () => lesArticlesLus(existsSync(chemin) ? readFileSync(chemin, 'utf8') : undefined);
+  return {
+    name: 'articles',
+    buildStart() {
+      if (existsSync(chemin)) this.addWatchFile(chemin);
+      const r = lire();
+      if (!r.ok) this.error(r.detail);
+    },
+    generateBundle() {
+      const r = lire();
+      if (r.ok && r.articles.length) this.emitFile({ type: 'asset', fileName: 'articles-du-site.json', source: `${JSON.stringify({ articles: r.articles.map((a) => ({ id: a.id, titre: a.titre })) })}\n` });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [lesTextesSitues(), react(), tailwindcss(), lesFaits(), laTeteDeLAccueil()],
+  plugins: [lesTextesSitues(), react(), tailwindcss(), lesFaits(), laTeteDeLAccueil(), lesArticles()],
   resolve: { alias: { '@': SRC } },
 });
