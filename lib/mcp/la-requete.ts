@@ -6,10 +6,11 @@
 import { passerLaPorte } from './la-porte';
 import { adresseDeLaPlateforme, metadonneesDeLaRessource } from './l-adresse';
 import { servirLeMcp } from './le-serveur';
-import { etatDeLAccesReel, leContexteReel, lesBranchementsReels, lesDroitsDInviteReels } from './le-contexte-reel';
+import { etatDeLAccesReel, leContexteReel, leCourrielDuCompte, leProprietaireReel, lesBranchementsReels, lesDroitsDInviteReels } from './le-contexte-reel';
 import { estRevoque } from './l-etat-de-l-acces';
-import { LIMITES, tropDAppels, uneFenetre } from './les-limites';
-import { leCompteQuiAgit, type Portee } from './la-portee';
+import { LIMITES, LOT_AU_PLUS, tropDAppels, uneFenetre } from './les-limites';
+import { lInviteSurLeConnecteurCommun, leCompteQuiAgit, type Portee } from './la-portee';
+import type { ReponseRpc } from './le-serveur';
 
 const FENETRE = uneFenetre(LIMITES.mcp);
 
@@ -54,10 +55,45 @@ export async function repondreAuMcp(requete: Request, attacheDeLAdresse: string 
   if (!limite.passe) return tropDAppels(limite.apres, { jsonrpc: '2.0', id: null, error: { code: -32000, message: `Too many calls: try again in ${limite.apres} s.` } });
   let corps: unknown;
   try { corps = await requete.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 }); }
-  const r = await servirLeMcp(corps, await leContexteReel(compte, portee));
+  const courriel = await leCourrielDuCompte(p.compte).catch(() => null);
+  // Au connecteur commun, un appel qui nomme un projet partagé avec ce compte (droit `claude`) joue comme un branchement
+  // d'invité (22/12) ; chaque message d'un lot a donc son contexte.
+  type Contexte = { readonly panne: string } | { readonly ctx: Awaited<ReturnType<typeof leContexteReel>>; readonly invite: boolean };
+  const contexteDe = async (m: unknown): Promise<Contexte> => {
+    const appelDOutil = m && typeof m === 'object' && (m as { method?: unknown }).method === 'tools/call';
+    if (!p.acces.attache && appelDOutil) {
+      const x = await lInviteSurLeConnecteurCommun(p.compte, courriel, (m as { params?: { arguments?: unknown } }).params?.arguments,
+        { proprietaireDe: leProprietaireReel, lireLesDroits: lesDroitsDInviteReels });
+      if (x && 'panne' in x) return { panne: x.panne };
+      if (x) return { ctx: await leContexteReel(x.compte, x.portee, { courriel }), invite: true };
+    }
+    return { ctx: await leContexteReel(compte, portee, { courriel }), invite: Boolean(portee?.invite) };
+  };
+  const enPanne = (panne: string) => {
+    console.error(`[MCP] l'invitation n'a pas pu être relue : ${panne}`);
+    return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'vavi could not check this access; try again in a moment.' } }, { status: 503 });
+  };
+  let r: ReponseRpc | ReponseRpc[] | null;
+  let parInvite = false;
+  if (Array.isArray(corps) && corps.length > 0 && corps.length <= LOT_AU_PLUS) {
+    const reponses: ReponseRpc[] = [];
+    for (const m of corps) {
+      const x = await contexteDe(m);
+      if ('panne' in x) return enPanne(x.panne);
+      parInvite ||= x.invite;
+      const un = await servirLeMcp(m, x.ctx);
+      if (un !== null) reponses.push(...(Array.isArray(un) ? un : [un]));
+    }
+    r = reponses.length ? reponses : null;
+  } else {
+    const x = await contexteDe(corps);
+    if ('panne' in x) return enPanne(x.panne);
+    parInvite = x.invite;
+    r = await servirLeMcp(corps, x.ctx);
+  }
   if (r === null) return new Response(null, { status: 202 });
   const appel = !Array.isArray(corps) && (corps as { method?: unknown })?.method === 'tools/call' ? String((corps as { params?: { name?: unknown } }).params?.name) : null;
-  if (appel) console.log(`[MCP] ${appel} par ${p.compte.slice(0, 8)}${portee?.invite ? ` (invité au projet de ${compte.slice(0, 8)})` : portee ? ' (branchement lié)' : ''}`);
+  if (appel) console.log(`[MCP] ${appel} par ${p.compte.slice(0, 8)}${parInvite ? ' (invité, au nom du propriétaire)' : portee ? ' (branchement lié)' : ''}`);
   return Response.json(r, { headers: { 'cache-control': 'no-store' } });
 }
 

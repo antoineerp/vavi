@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adressePubliqueDeLApp } from '@/app/_partage/l-adresse-des-apps';
-import { lEspaceIci, laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { lEspaceIci, laConsole, laConsoleDuContenu, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { redirect } from 'next/navigation';
 import { MiseEnPageDeLEspace, leSiteDeLEspace } from '@/app/espace/la-mise-en-page';
 import { TEXTES } from '@/app/_partage/textes';
@@ -51,7 +51,7 @@ export default async function MiseEnPage({ children, params }: { children: React
     const ici = lEcranDeLEspace((await import('next/headers').then((h) => h.headers())).get('x-vavi-ecran') ?? '') ?? '';
     return <MiseEnPageDeLEspace projet={id} courriel={e.courriel} ici={ici}>{children}</MiseEnPageDeLEspace>;
   }
-  const moi = await laConsole(`/projets/${id}`);
+  const moi = await laConsoleDuProjet(id, `/projets/${id}`);
   const lePropre = await moi.projets.lire(moi.compte, id);
   // Une personne invitée au projet (30/11) : la mise en page au nom du propriétaire, et « Gérer le contenu » seul au menu.
   const c = lePropre.lu && !lePropre.valeur ? await laConsoleDuContenu(id, `/projets/${id}/gerer`) : { ...moi, invite: false as const };

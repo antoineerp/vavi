@@ -4,7 +4,7 @@
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { leTableauDesFonctions, type EtatDUneFonction, type UneFonction } from '@/lib/fonctions-de-l-app/le-tableau';
 import { reglerLInscription } from '../gestes';
@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const q = await searchParams;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) notFound();
-  const c = await laConsole(`/projets/${id}/fonctions`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/fonctions`);
   const m = MOTS[c.langue];
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) notFound();

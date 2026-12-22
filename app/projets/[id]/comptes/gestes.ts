@@ -5,7 +5,7 @@
  * secrètes », puis l'écran revient en ESSAYANT les clés posées (`?essai=`). Aucune valeur ne passe par l'adresse.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { scellerUnSecret } from '@/lib/mcp/les-jetons';
 import { leService, lireLesChamps } from '@/lib/comptes-a-creer/les-services';
 
@@ -16,7 +16,7 @@ export async function collerLesCles(id: string, service: string, formulaire: For
   if (!ID.test(id)) redirect('/projets');
   const s = leService(service);
   if (!s) redirect(`/projets/${id}/comptes`);
-  const c = await laConsole(`/projets/${id}/comptes`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/comptes`);
   const noms = await c.projets.nomsDesSecrets(c.compte, id);
   if (!noms.lu) return retour(id, { erreur: 'panne', service }, service);
   const lus = lireLesChamps(s, (n) => String(formulaire.get(n) ?? ''), new Set(noms.valeur), c.langue);

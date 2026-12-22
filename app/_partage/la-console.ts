@@ -15,6 +15,23 @@ export async function laConsole(suite: string) {
   return { compte: c.utilisateur.id, courriel: c.utilisateur.email ?? '', base, projets: projetsSurSupabase(base), langue: await laLangue() };
 }
 
+/**
+ * LA CONSOLE D'UN PROJET (Antoine, 22/12 : « que l'utilisateur voie exactement ce que je vois et puisse tout modifier ») :
+ * son propriétaire ; ou l'invité à qui le propriétaire a donné le droit `claude` (« Modifier l'app avec son propre
+ * Claude »), qui y agit au nom du propriétaire (`compte` est le sien, `moi` le compte connecté). Rien de son compte à
+ * lui : ni son offre, ni ses autres projets, ni la corbeille (`laConsole` seule). Ni l'un ni l'autre : le compte
+ * connecté, et l'écran ne trouve pas le projet, comme avant.
+ */
+export async function laConsoleDuProjet(id: string, suite: string) {
+  const c = await laConsole(suite);
+  const p = await c.projets.lire(c.compte, id);
+  if (!p.lu || p.valeur) return { ...c, moi: c.compte, collaborateur: false as const };
+  const { lesDroitsDeLInvite } = await import('@/lib/projets/les-invites');
+  const i = await lesDroitsDeLInvite(c.base, id, c.courriel);
+  if (i.lu && i.valeur && i.valeur.droits.includes('claude')) return { ...c, compte: i.valeur.proprietaire, moi: c.compte, collaborateur: true as const };
+  return { ...c, moi: c.compte, collaborateur: false as const };
+}
+
 /** L'espace où l'on est : à l'hôte d'un site, son projet et l'adresse de la session de l'espace (`null` : pas entrée) ;
  * `null` : la console, à son hôte. */
 export async function lEspaceIci(): Promise<{ readonly projet: string; readonly courriel: string | null } | null> {
@@ -81,7 +98,9 @@ export async function laMarqueDuProprietaire(base: ReturnType<typeof clientDeSer
 export async function laConsoleDuContenu(id: string, suite: string, droit: DroitDUnInvite = 'contenu') {
   const e = await lAccesDeLEspace(id, droit);
   if (e) return e;
-  const c = await laConsole(suite);
+  const c = await laConsoleDuProjet(id, suite);
+  // Le propriétaire, ou l'invité qui a le droit `claude` (22/12) : la console entière du projet.
+  if (c.collaborateur) return { ...c, invite: false as const, espace: false as const, qui: null };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && p.valeur) return { ...c, invite: false as const, espace: false as const, qui: null };
   const { leProprietaireSiInvite } = await import('@/lib/projets/les-invites');
@@ -98,7 +117,7 @@ export async function laConsoleDuContenu(id: string, suite: string, droit: Droit
  */
 export async function laConsoleDuGeste(id: string, suite: string, droit: DroitDUnInvite) {
   const e = await lAccesDeLEspace(id, droit);
-  const c = e ?? { ...(await laConsole(suite)), espace: false as const };
+  const c = e ?? { ...(await laConsoleDuProjet(id, suite)), espace: false as const };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) redirect('/projets');
   return { c, p };

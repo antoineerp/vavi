@@ -5,7 +5,7 @@
  * base posée avant le 08/12 est reposée depuis sa déclaration (rejouable, elle ne perd aucune ligne), puis le geste est refait.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { leProjetServi } from '@/lib/projets/les-projets';
 import { poserLaBase } from '@/lib/relais/poser-la-base';
@@ -19,7 +19,7 @@ const retour = (id: string, q: Record<string, string>): never => redirect(`/proj
 /** La porte d'une table réservable du projet, au nom de son propriétaire ; et de quoi reposer sa base. */
 async function laPorte(id: string, table: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/disponibilites`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/disponibilites`);
   const f = await c.projets.fichiers(c.compte, id);
   const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
   const p = await leProjetServi(c.base, id);

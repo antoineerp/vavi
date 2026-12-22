@@ -14,7 +14,7 @@ import { lesSecretsDuProjet } from '@/app/_partage/les-capacites-reelles';
 import { redirect } from 'next/navigation';
 import { PREFIXE_DU_CALENDRIER } from '@/lib/calendriers/les-calendriers';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
-import { lAccesDeLEspace, laConsole, laConsoleDuContenu, laConsoleDuGeste } from '@/app/_partage/la-console';
+import { lAccesDeLEspace, laConsole, laConsoleDuContenu, laConsoleDuGeste, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { mettreLApercuEnLigne, uneAUneParCompte } from '@/lib/projets/la-mise-en-ligne';
 import { magasinS3 } from '@/lib/publication/le-magasin';
 import { revenirDepuisLaConsole } from '@/lib/versions/revenir';
@@ -39,7 +39,7 @@ export async function publier(id: string) {
   if (!ID.test(id)) redirect('/projets');
   // Depuis l'espace du client (`/manage` du site, 30/11), qui en a reçu le droit : au nom du propriétaire, mêmes règles.
   const e = await lAccesDeLEspace(id, 'publier');
-  const c = e ?? await laConsole(`/projets/${id}`);
+  const c = e ?? await laConsoleDuProjet(id, `/projets/${id}`);
   // L'OFFRE, VÉRIFIÉE PAR LE SERVEUR : une offre publie ses natures, dans sa place ; sans offre, l'essai met un projet en
   // ligne 30 jours, une fois par compte (Antoine, 06/12), posé ici juste avant la mise en ligne.
   // Le quota de l'offre et la mise en ligne, l'un après l'autre pour un même compte : deux « Publier » au même instant
@@ -70,7 +70,7 @@ export async function publier(id: string) {
  */
 export async function claudeAFini(id: string, ecran = '') {
   if (!ID.test(id) || !['', 'gerer'].includes(ecran)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) retour(id, { erreur: 'panne' }, ecran);
   const ch = p.lu ? p.valeur?.chantier : null;
@@ -86,7 +86,7 @@ export async function claudeAFini(id: string, ecran = '') {
  */
 export async function ecrireLesNotes(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}`);
   const texte = String(formulaire.get('notes') ?? '').replace(/\r\n/g, '\n').trim().slice(0, LONGUEUR_DES_NOTES) || null;
   const avant = String(formulaire.get('avant') ?? '');
   const r = await c.projets.ecrireLesNotes(c.compte, id, texte, avant === '' ? null : avant);
@@ -100,7 +100,7 @@ export async function reglerLeCourriel(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
   const brut = String(formulaire.get('courriel') ?? '').trim();
   if (brut && (brut.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(brut))) retour(id, { erreur: 'courriel_mal_forme' }, 'messages');
-  const c = await laConsole(`/projets/${id}/messages`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/messages`);
   const r = await c.projets.regler(c.compte, id, { courrielDesMessages: brut || null });
   retour(id, r.lu ? { fait: 'courriel' } : { erreur: 'panne' }, 'messages');
 }
@@ -127,7 +127,7 @@ export async function reglerGoogle(id: string, formulaire: FormData) {
 
 export async function revenir(id: string, version: number) {
   if (!ID.test(id) || !Number.isInteger(version) || version < 1) redirect('/projets');
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}`);
   const r = await revenirDepuisLaConsole({ compte: c.compte, projets: c.projets, base: c.base, magasin: (() => { const m = magasinS3(); return m.lu ? m.magasin : null; })() }, id, version);
   if (!r.revenu) retour(id, { erreur: r.pourquoi }, 'versions');
   retour(id, r.revenu && r.apercu === 'a_construire' ? { fait: 'revenu', version: String(r.version), construire: 'oui' } : { fait: 'revenu', version: String(r.revenu ? r.version : 0) }, 'versions');
@@ -155,7 +155,7 @@ export async function poserUnSecret(id: string, formulaire: FormData) {
   const remplace = formulaire.get('remplacer') === 'oui';
   // Dans l'espace du client, qui a le droit `cles` (07/12) : REMPLACER une clé déjà posée, jamais en créer une.
   const e = await lAccesDeLEspace(id, 'cles');
-  const c = e ?? await laConsole(`/projets/${id}`);
+  const c = e ?? await laConsoleDuProjet(id, `/projets/${id}`);
   if (e) {
     const noms = await c.projets.nomsDesSecrets(c.compte, id);
     if (!noms.lu) return retour(id, { erreur: 'panne' }, 'secrets');
@@ -170,7 +170,7 @@ export async function retirerUnSecret(id: string, nom: string) {
   if (!ID.test(id)) redirect('/projets');
   const refus = refusDuNomDeSecret(nom);
   if (refus) retour(id, { erreur: refus }, 'secrets');
-  const c = await laConsole(`/projets/${id}/secrets`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/secrets`);
   const r = await c.projets.retirerUnSecret(c.compte, id, nom);
   retour(id, r.lu ? { fait: 'secret_retire', nom } : { erreur: 'panne' }, 'secrets');
 }
@@ -191,7 +191,7 @@ export async function brancherUnConnecteur(id: string, modele: string, formulair
   }
   const lu = lireUnConnecteur(brut);
   if (!lu.ok) return retour(id, { erreur: 'connecteur_mal_forme', detail: lu.raison }, 'connecteurs');
-  const c = await laConsole(`/projets/${id}/connecteurs`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const nom = secretDuConnecteur(lu.valeur.nom);
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, enSecret(lu.valeur)));
   retour(id, r.lu ? { fait: 'connecteur', nom: lu.valeur.nom } : { erreur: 'panne' }, 'connecteurs');
@@ -205,7 +205,7 @@ export async function poserLeClient(id: string, fournisseur: string, formulaire:
   const domaine = voulu && voulu === (await laCarteDesDomainesReelle()).parProjet.get(id) ? voulu : undefined;
   const lu = lireLeClient({ id: String(formulaire.get('id') ?? '').slice(0, 400), secret: String(formulaire.get('secret') ?? '').slice(0, 400), domaine });
   if (!lu.ok) return retour(id, { erreur: 'client_mal_forme', detail: lu.raison }, 'connecteurs');
-  const c = await laConsole(`/projets/${id}/connecteurs`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const nom = secretDuClient(fournisseur as NomDeFournisseur);
   const r = await c.projets.poserUnSecret(c.compte, id, nom, scellerUnSecret(id, nom, enTexteDuClient(lu.valeur)));
   retour(id, r.lu ? { fait: 'client' } : { erreur: 'panne' }, 'connecteurs');
@@ -213,7 +213,7 @@ export async function poserLeClient(id: string, fournisseur: string, formulaire:
 
 export async function retirerLeClient(id: string, fournisseur: string) {
   if (!ID.test(id) || !FOURNISSEURS_CONNUS.includes(fournisseur as NomDeFournisseur)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/connecteurs`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const r = await c.projets.retirerUnSecret(c.compte, id, secretDuClient(fournisseur as NomDeFournisseur));
   retour(id, r.lu ? { fait: 'client_retire' } : { erreur: 'panne' }, 'connecteurs');
 }
@@ -223,7 +223,7 @@ export async function relierUnCompte(id: string, modele: string) {
   if (!ID.test(id)) redirect('/projets');
   const m = MODELES_OAUTH.find((x) => x.id === modele);
   if (!m) redirect(`/projets/${id}/connecteurs`);
-  const c = await laConsole(`/projets/${id}/connecteurs`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu || !p.valeur) redirect('/projets');
   const client = await leClientDuProjet(c.base, id, m.fournisseur, { ouvrir: ouvrirUnSecret, sceller: scellerUnSecret });
@@ -242,7 +242,7 @@ export async function remplacerLaCleDUnConnecteur(id: string, nom: string, formu
   const cle = String(formulaire.get('cle') ?? '').trim();
   if (cle.length === 0 || cle.length > 4000) return retour(id, { erreur: 'secret_mal_forme' }, 'connecteurs');
   const e = await lAccesDeLEspace(id, 'cles');
-  const c = e ?? await laConsole(`/projets/${id}/connecteurs`);
+  const c = e ?? await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) return retour(id, { erreur: 'panne' }, 'connecteurs');
   if (!p.valeur) redirect('/projets');
@@ -256,7 +256,7 @@ export async function remplacerLaCleDUnConnecteur(id: string, nom: string, formu
 
 export async function retirerUnConnecteur(id: string, nom: string) {
   if (!ID.test(id) || !FORME_DU_NOM.test(nom)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/connecteurs`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/connecteurs`);
   const r = await c.projets.retirerUnSecret(c.compte, id, secretDuConnecteur(nom));
   retour(id, r.lu ? { fait: 'retire', nom } : { erreur: 'panne' }, 'connecteurs');
 }
@@ -294,7 +294,7 @@ export async function reecrire(id: string, situation: string, apres: string[]): 
 /** L'inscription à l'app : avec la validation de l'adresse par un lien, ou sans (décision d'Antoine du 25/11). */
 export async function reglerLInscription(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/fonctions`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/fonctions`);
   const r = await c.projets.regler(c.compte, id, { inscriptionSansValidation: formulaire.get('validation') === 'sans' });
   retour(id, r.lu ? { fait: 'inscription' } : { erreur: 'panne' }, 'fonctions');
 }
@@ -319,7 +319,7 @@ export async function deplacerLeProjet(id: string, geste: 'corbeille' | 'restaur
  */
 export async function lEtatDeLaPage(id: string): Promise<string | null> {
   if (!ID.test(id)) return null;
-  const c = await laConsole(`/projets/${id}`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu || !p.valeur) return null;
   return lEtatDuProjetEnUneLigne(p.valeur);

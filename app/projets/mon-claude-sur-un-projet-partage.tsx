@@ -8,10 +8,10 @@ import { lienDInstallation } from '@/lib/mcp/l-adresse';
 import { brancherMonClaude, retirerUnBranchement } from './branchements';
 
 const MOTS = {
-  fr: { brancher: 'Brancher mon Claude sur ce projet', ajouter: 'Ajouter à Claude.ai', code: 'Dans Claude Code :', retirer: 'Retirer',
-    dit: 'Votre Claude pourra modifier ce projet et le mettre en ligne, et rien d’autre. Votre conversation est sur votre abonnement Claude (l’offre gratuite n’accepte qu’un connecteur personnalisé).' },
-  en: { brancher: 'Connect my Claude to this project', ajouter: 'Add to Claude.ai', code: 'In Claude Code:', retirer: 'Remove',
-    dit: 'Your Claude can change this project and put it online, nothing else. Your conversation runs on your Claude plan (the free plan allows one custom connector only).' },
+  fr: { brancher: 'Un connecteur pour ce projet seul', ajouter: 'Ajouter à Claude.ai', code: 'Dans Claude Code :', retirer: 'Retirer',
+    dit: 'Votre connecteur vavi habituel suffit : dites à Claude de travailler sur ce projet. Ou, pour un connecteur qui n’ouvre que ce projet, créez-le ici. Votre conversation est sur votre abonnement Claude (l’offre gratuite n’accepte qu’un connecteur personnalisé).' },
+  en: { brancher: 'A connector for this project only', ajouter: 'Add to Claude.ai', code: 'In Claude Code:', retirer: 'Remove',
+    dit: 'Your usual vavi connector is enough: tell Claude to work on this project. Or, for a connector that opens this project only, create it here. Your conversation runs on your Claude plan (the free plan allows one custom connector only).' },
 } as const;
 
 /** PURE — la commande qui ajoute ce branchement à Claude Code (`claude mcp add`, transport HTTP). */

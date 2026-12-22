@@ -29,17 +29,20 @@ export interface LecturesDeLaVue {
   readonly domaines?: { readonly ressources: readonly string[]; readonly connexions: readonly string[] };
 }
 
+/** Le compte de la personne qui clique : l'invité qui agit par son Claude (20/12), sinon le compte. La vue signe le même. */
+export const quiClique = (c: Pick<Contexte, 'compte' | 'portee'>): string => c.portee?.invite?.compte ?? c.compte;
+
 const SANS_JETON = 'This tool is reserved to the vavi view, clicked by the person. You cannot call it: tell the person to use the Publish button in the vavi card, or in the vavi console.';
 
 /** `known` : l'empreinte de l'aperçu que la vue montre déjà ; la même, la page n'est pas relue (la vue la redemande
  * toutes les quelques secondes pendant que Claude construit). */
 export async function laFicheDuProjet(c: Contexte, a: { project: string; geste: string; known?: string }): Promise<Rendu> {
-  if (!lireUnJetonDeVue(a.geste, c.compte)) return refuser('confirmation_requise', SANS_JETON);
+  if (!lireUnJetonDeVue(a.geste, quiClique(c))) return refuser('confirmation_requise', SANS_JETON);
   return laFiche(c, a.project, a.known);
 }
 
 export async function mettreEnLigneDepuisLaVue(c: Contexte, a: { project: string; geste: string }): Promise<Rendu> {
-  if (!lireUnJetonDeVue(a.geste, c.compte)) return refuser('confirmation_requise', SANS_JETON);
+  if (!lireUnJetonDeVue(a.geste, quiClique(c))) return refuser('confirmation_requise', SANS_JETON);
   const vue = c.vue;
   if (!vue) return refuser('plateforme_en_panne', 'The subscription of this account could not be read on this vavi server.');
   // Le quota et la mise en ligne, sans qu'un autre « Publier » du compte s'intercale (comme la console).
@@ -74,7 +77,7 @@ export async function mettreEnLigneDepuisLaVue(c: Contexte, a: { project: string
  * Cliqué par la personne seule : sous le jeton de la vue, comme « Publier ».
  */
 export async function revenirDepuisLaVue(c: Contexte, a: { project: string; geste: string; version: number }): Promise<Rendu> {
-  if (!lireUnJetonDeVue(a.geste, c.compte)) return refuser('confirmation_requise', SANS_JETON);
+  if (!lireUnJetonDeVue(a.geste, quiClique(c))) return refuser('confirmation_requise', SANS_JETON);
   const r = await revenirDepuisLaConsole({ compte: c.compte, projets: c.projets, base: c.base, magasin: c.magasin }, a.project, a.version);
   if (!r.revenu) {
     return r.pourquoi === 'panne' ? refuser('base_illisible', `The project database did not answer (${r.detail}).`)

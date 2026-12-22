@@ -112,10 +112,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         {partages.lu && partages.valeur.length > 0 && (
           <section className="panneau" aria-labelledby="partages">
             <div className="panneau-tete"><div><h2 id="partages">{fr ? 'Projets partagés avec vous' : 'Projects shared with you'}</h2>
-              <p className="attenue">{fr ? 'Vous pouvez y modifier les textes et les images.' : 'You can edit their texts and images.'}</p></div></div>
+              <p className="attenue">{partages.valeur.some((x) => x.droits.includes('claude'))
+                ? (fr ? 'Ouvrez-les comme vos projets. Là où le propriétaire vous l’a permis, toute la console du projet vous est ouverte, et votre Claude le modifie avec le connecteur vavi.' : 'Open them like your own projects. Where the owner allowed it, the whole project console is open to you, and your Claude changes it through the vavi connector.')
+                : (fr ? 'Vous pouvez y modifier les textes et les images.' : 'You can edit their texts and images.')}</p></div></div>
             {branchement === 'echec' && <p role="alert">{fr ? 'Le branchement n’a pas pu être créé : le propriétaire ne vous a peut-être plus ouvert ce projet à Claude. Réessayez ou demandez-lui.' : 'The connection could not be created: the owner may no longer allow your Claude on this project. Try again or ask them.'}</p>}
             <ul className="liste">{partages.valeur.map((x) => (
-              <li key={x.id} style={{ display: 'block' }}><Link href={`/projets/${x.id}/gerer`}>{x.nom}</Link>
+              <li key={x.id} style={{ display: 'block' }}><Link href={x.droits.includes('claude') ? `/projets/${x.id}` : `/projets/${x.id}/gerer`}>{x.nom}</Link>
                 {x.droits.includes('claude') && branchements.lu && <MonClaudeSurUnProjetPartage langue={c.langue} projet={x.id} nom={x.nom} branchements={branchements.valeur} />}</li>
             ))}</ul>
           </section>

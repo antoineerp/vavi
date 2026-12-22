@@ -6,7 +6,7 @@
  * (`lib/projets/les-invites.ts`, `lib/projets/l-espace-du-client.ts`).
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { adresseMontreeDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { leCourrierDeLaPlateforme } from '@/lib/formulaires/sur-supabase';
 import { inviter, lAdresseDeLInvite, lesDroitsLus, lesInvites, retirer } from '@/lib/projets/les-invites';
@@ -21,7 +21,7 @@ const retour = (id: string, q: Record<string, string>): never => redirect(`/proj
 
 async function leProprietaire(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/gerer`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/gerer`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) retour(id, { erreur: 'panne' });
   if (!p.lu || !p.valeur) redirect('/projets');
@@ -52,7 +52,7 @@ export async function inviterUnClient(id: string, f: FormData) {
     texte: [`Bonjour,`, '', `${marque ? `${marque} vous ouvre` : 'Voici'} votre espace pour gérer « ${nom} » : ${lien}`, '',
       `Saisissez-y votre adresse (${a}) : vous recevez un lien pour entrer, sans mot de passe.`, '',
       // L'invité avec son Claude (20/12) : où brancher son propre compte Claude sur ce projet.
-      ...(droits.includes('claude') ? [`Vous pouvez aussi demander vous-même les changements du site à Claude, avec votre propre compte Claude : connectez-vous à ${adresseDeLaPlateforme()}/projets avec cette même adresse, puis cliquez « Brancher mon Claude sur ce projet ».`, ''] : []),
+      ...(droits.includes('claude') ? [`Vous pouvez aussi demander vous-même les changements du site à Claude, avec votre propre compte Claude : ajoutez le connecteur vavi dans Claude et connectez-vous avec cette même adresse (${adresseDeLaPlateforme()}/projets) : le projet y est, comme dans la console.`, ''] : []),
       `— ${qui}`].join('\n') }).catch(() => false) : false;
   console.log(`[console] ${id.slice(0, 8)} invité ajouté, ${droits.join('+')} (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
   retour(id, envoye ? { fait: deja ? 'invite_renvoyee' : 'invite', a: a! } : { fait: 'invite_sans_courriel', lien });

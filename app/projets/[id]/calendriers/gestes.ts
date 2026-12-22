@@ -5,7 +5,7 @@
  * Chacun vérifie le compte connecté et que le projet est à lui.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { poserLaBase } from '@/lib/relais/poser-la-base';
 import { ouvrirUnSecret, scellerUnSecret } from '@/lib/mcp/les-jetons';
@@ -17,7 +17,7 @@ const retour = (id: string, q: Record<string, string>): never => redirect(`/proj
 
 export async function brancherUnCalendrier(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/calendriers`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/calendriers`);
   const f = await c.projets.fichiers(c.compte, id);
   if (!f.lu) retour(id, { erreur: 'panne' });
   const m = f.lu ? leManifesteStocke(f.valeur.get('app.json')) : null;
@@ -39,7 +39,7 @@ export async function brancherUnCalendrier(id: string, formulaire: FormData) {
 
 export async function retirerUnCalendrier(id: string, nom: string) {
   if (!ID.test(id) || !estUnCalendrier(nom)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/calendriers`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/calendriers`);
   const s = await c.base.from('vavi_secrets').select('valeur').eq('projet', id).eq('nom', nom).maybeSingle<{ valeur: string }>();
   const o = s.data ? ouvrirUnSecret(id, nom, s.data.valeur) : null;
   const cal = o?.lu ? duSecret(nom, o.valeur) : null;
@@ -52,7 +52,7 @@ export async function retirerUnCalendrier(id: string, nom: string) {
 
 export async function relireLesCalendriers(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/calendriers`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/calendriers`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu || !p.valeur) return retour(id, { erreur: 'panne' });
   const r = await releverLeProjet(c.base, id, ouvrirUnSecret);

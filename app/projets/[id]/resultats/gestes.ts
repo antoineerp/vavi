@@ -1,13 +1,13 @@
 'use server';
 /** Le geste de l'écran « Résultats » : recevoir ou non le bilan du lundi. Il vérifie le compte connecté et que le projet est à lui. */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function poserLeBilan(id: string, bilan: boolean) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/resultats`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/resultats`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) redirect(`/projets/${id}/resultats?erreur=panne`);
   if (!p.valeur) redirect('/projets');

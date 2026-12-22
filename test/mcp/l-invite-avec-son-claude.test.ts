@@ -4,7 +4,7 @@
  *
  * Un invité qui a le droit `claude` branche SON Claude sur le projet du propriétaire : les outils jouent au nom du
  * propriétaire, sur ce projet seul ; le droit est relu à chaque appel (décoché ou invité retiré : l'accès tombe) ; il ne
- * crée aucun projet, ne pose une clé qu'avec le droit `cles` ; chaque chantier qu'il ouvre porte son adresse, que
+ * crée aucun projet ; chaque chantier qu'il ouvre porte son adresse, que
  * l'historique rend, et un chantier ouvert par un autre se dit avec son auteur. Rougit sur le code d'avant : un
  * branchement d'un autre compte que le propriétaire ne lisait rien (`projet inconnu`), et rien ne notait l'auteur.
  */
@@ -16,7 +16,9 @@ import { lesPaquetsDuGabarit, type Refus } from '@/lib/consignes';
 import { appelerUnOutil } from '@/lib/mcp/les-outils';
 import type { Contexte } from '@/lib/mcp/les-gestes';
 import { EXEMPLE_D_APP_JSON } from '@/lib/backend/app/l-exemple-d-app-json';
-import { dansLaPortee, laMigrationDeLInviteAvecSonClaude, leCompteQuiAgit, refusDeLInvite, type Branchement, type Portee } from '@/lib/mcp/la-portee';
+import { dansLaPortee, laMigrationDeLInviteAvecSonClaude, lInviteSurLeConnecteurCommun, leCompteQuiAgit, refusDeLInvite, type Branchement, type Portee, type ProjetPartageVu } from '@/lib/mcp/la-portee';
+import { autoriser } from '@/lib/mcp/l-autorisation';
+import { defiDe, inscrireUnClient } from '@/lib/mcp/les-jetons';
 import { DROITS_D_UN_INVITE, type DroitDUnInvite } from '@/lib/projets/les-invites';
 import type { Projets } from '@/lib/projets/les-projets';
 import { desProjetsEnMemoire } from '../aides/des-projets-en-memoire';
@@ -36,12 +38,12 @@ const unBranchement = (projet: string, invite: string | null = COURRIEL): Branch
 const desInvitations = (projet: string, droits: readonly DroitDUnInvite[] | null) => async (p: string, courriel: string) =>
   ({ lu: true as const, valeur: p === projet && courriel === COURRIEL && droits ? { proprietaire: PROPRIETAIRE, droits } : null });
 
-const contexte = (projets: Projets, compte: string, portee?: Portee): Contexte => ({
+const contexte = (projets: Projets, compte: string, portee?: Portee, partages?: readonly ProjetPartageVu[]): Contexte => ({
   compte, projets: dansLaPortee(projets, portee), magasin: unMagasinEnMemoire(), permis: lesPaquetsDuGabarit(GABARIT),
   adresse: 'https://vavi.test', refusPrecedents: new Map<string, Refus>(), scellerUnSecret: () => 'scelle',
   base: { rpc: async () => ({ data: null, error: null }) },
   construire: async () => { throw new Error('pas de build ici'); }, preRendre: async () => null,
-  ...(portee ? { portee } : {}),
+  ...(portee ? { portee } : {}), ...(partages ? { partages: async () => partages } : {}),
 } as unknown as Contexte);
 
 const rendu = async (c: Contexte, outil: string, args: Record<string, unknown>) => {
@@ -105,17 +107,14 @@ describe('l’invité avec son Claude', () => {
     expect(r).toMatchObject({ passe: false, panne: 'base en panne' });
   });
 
-  it('il ne crée aucun projet, et ne pose une clé qu’avec le droit « cles »', async () => {
+  it('il ne crée aucun projet ; le reste du projet lui est ouvert, clés et mise en ligne comprises (22/12)', async () => {
     const { memoire, id } = await unProjet();
-    const sansCles = await laRequete(unBranchement(id), ['claude'], id);
-    if ('refus' in sansCles) throw new Error(sansCles.refus);
-    const c = contexte(memoire, sansCles.compte, sansCles.portee);
+    const r = await laRequete(unBranchement(id), ['claude'], id);
+    if ('refus' in r) throw new Error(r.refus);
+    const c = contexte(memoire, r.compte, r.portee);
     expect(await rendu(c, 'create_project', { app_json: EXEMPLE_D_APP_JSON })).toMatchObject({ refuse: true, code: 'reserve_au_proprietaire' });
-    expect(await rendu(c, 'set_secret', { project: id, name: 'ANTHROPIC_API_KEY', value: 'sk-x' })).toMatchObject({ refuse: true, code: 'reserve_au_proprietaire' });
-    expect(memoire.etats.get(id)!.secrets.size).toBe(0);
-    expect(refusDeLInvite({ attache: randomUUID(), projet: id, invite: { compte: INVITE, courriel: COURRIEL, droits: ['claude', 'cles'] } }, 'set_secret')).toBeNull();
-    // La mise en ligne lui est ouverte (Antoine, 20/12 : « toujours »).
-    expect(refusDeLInvite(sansCles.portee, 'publish')).toBeNull();
+    expect(refusDeLInvite(r.portee, 'set_secret')).toBeNull();
+    expect(refusDeLInvite(r.portee, 'publish')).toBeNull();
     expect(refusDeLInvite(undefined, 'create_project')).toBeNull();
   });
 
@@ -128,5 +127,60 @@ describe('l’invité avec son Claude', () => {
     expect(o).toMatchObject({ refuse: true, code: 'chantier_ouvert' });
     expect(String(o.fait)).toMatch(/Someone else.*by the owner of the project/);
     expect(String(o.geste)).toMatch(/only if the person says/);
+  });
+
+  // 22/12 : premier essai réel, le Claude de l'invité de Teravelo ne trouvait pas le projet (connecteur commun, ou
+  // branchement « nouveau projet seul »). Rougit sur le code d'avant : le connecteur commun lisait le projet « inconnu »,
+  // `list_projects` ne montrait rien, la page Autoriser refusait le projet partagé.
+  describe('au connecteur commun (22/12)', () => {
+    const proprietaireDe = (id: string) => async (p: string) => ({ lu: true as const, valeur: p === id ? PROPRIETAIRE : null });
+
+    it('un appel qui nomme le projet partagé joue au nom du propriétaire, sur ce projet seul', async () => {
+      const { memoire, id } = await unProjet();
+      const x = await lInviteSurLeConnecteurCommun(INVITE, COURRIEL, { project: id }, { proprietaireDe: proprietaireDe(id), lireLesDroits: desInvitations(id, ['claude']) });
+      if (!x || 'panne' in x) throw new Error('pas de portée');
+      expect(x.compte).toBe(PROPRIETAIRE);
+      expect(x.portee).toMatchObject({ projet: id, invite: { compte: INVITE, courriel: COURRIEL } });
+      expect((await rendu(contexte(memoire, x.compte, x.portee), 'get_project_state', { project: id })).refuse).toBeUndefined();
+    });
+
+    it('sans le droit, sur son propre projet, ou sans projet nommé : rien ne change', async () => {
+      const { id } = await unProjet();
+      const d = { proprietaireDe: proprietaireDe(id), lireLesDroits: desInvitations(id, ['contenu']) };
+      expect(await lInviteSurLeConnecteurCommun(INVITE, COURRIEL, { project: id }, d)).toBeNull();
+      expect(await lInviteSurLeConnecteurCommun(PROPRIETAIRE, COURRIEL, { project: id }, { ...d, lireLesDroits: desInvitations(id, ['claude']) })).toBeNull();
+      expect(await lInviteSurLeConnecteurCommun(INVITE, COURRIEL, {}, d)).toBeNull();
+      expect(await lInviteSurLeConnecteurCommun(INVITE, null, { project: id }, d)).toBeNull();
+    });
+
+    it('list_projects montre le projet partagé, et dit pourquoi un projet partagé sans le droit reste fermé', async () => {
+      const { memoire, id } = await unProjet();
+      const c = contexte(memoire, INVITE, undefined, [{ id, nom: 'Teravelo', claude: true }, { id: randomUUID(), nom: 'Autre', claude: false }]);
+      const l = await rendu(c, 'list_projects', {});
+      expect(l.projects).toEqual([]);
+      const partages = l.shared_with_you as { id?: string; name: string; you_can: string }[];
+      expect(partages[0]).toMatchObject({ id, name: 'Teravelo' });
+      expect(partages[1]?.id).toBeUndefined();
+      expect(partages[1]?.you_can).toMatch(/owner has not ticked/);
+      // Un branchement « nouveau projet seul » dit comment rejoindre le projet partagé.
+      const vide = await rendu(contexte(memoire, INVITE, { attache: randomUUID(), projet: null }, [{ id, nom: 'Teravelo', claude: true }]), 'list_projects', {});
+      expect(String(vide.this_connection)).toMatch(/adds vavi again/);
+    });
+
+    it('la page Autoriser accepte le projet partagé, et crée le branchement de l’invité', async () => {
+      process.env.VAVI_BASE_URL = 'https://vavi.test';
+      const { id } = await unProjet();
+      const client = inscrireUnClient({ redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] });
+      if (!client.lu) throw new Error('client');
+      const crees: string[] = [];
+      const r = await autoriser({ client_id: client.valeur.client_id, redirect_uri: 'https://claude.ai/api/mcp/auth_callback', code_challenge_method: 'S256',
+        code_challenge: defiDe('v'.repeat(50)), jeton: 'session', portee: id }, {
+        compteDeLaSession: async () => INVITE, courrielDuCompte: async () => COURRIEL,
+        branchements: { lire: async () => ({ lu: true, valeur: null }), creer: async () => ({ lu: false, pourquoi: 'projet inconnu' }),
+          creerPourUnInvite: async (compte, courriel, projet) => { crees.push(`${compte}|${courriel}|${projet}`); return { lu: true, valeur: randomUUID() }; } },
+      }, Date.now(), 'https://vavi.test');
+      expect(r.lu).toBe(true);
+      expect(crees).toEqual([`${INVITE}|${COURRIEL}|${id}`]);
+    });
   });
 });
