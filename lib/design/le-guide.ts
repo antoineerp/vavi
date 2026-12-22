@@ -16,7 +16,7 @@ import { ECRIRE_LA_DIRECTION, LE_LANGAGE_DU_TRAVAIL, leLangageDe, leLangageDuTra
 /** Le guide de toute page publique, quelle que soit la nature (elle a une vitrine). */
 const VITRINE = [
   'A public page is never poor: it looks like a current professional site about THIS subject, from its first screen.',
-  'The home page carries at least six real sections, each one a real site on this subject would have: an opening with a large photo of the subject and one clear action; proof taken from what the person gave (facts, references, figures they stated; never invented); what is offered; how it works or the approach; work, products or places shown in photos; a contact or a last word of the subject (never the generic full-width call-to-action band).',
+  'The home page tells a story in at least six chapters, the one of `intention.recit`, never a list of information blocks: an opening scene (someone at a moment of the subject, a large photo, one clear action); what they want or what holds them back; the discovery of what is offered, shown in use; how it unfolds (the approach, the people who do it); what it changes, in photos and in the words of people (proof taken from what the person gave: facts, references, figures they stated; never invented); the invitation that ends it (a contact or a last word of the subject, never the generic full-width call-to-action band). Each chapter answers the question the previous one left.',
   'Alternate at least two compositions on a page (a full-width photo carrying the title, text beside a photo, a mosaic of photos of different sizes, a carousel, cards that each show their own photo). Never three sections in a row with the same grid.',
   'Use at least four real photos of the subject, found with `search_images` (the subject in one to three concrete English words: a place, a material, a gesture, an object), shown with `<Photo nom="…" />`; the photo of the first screen has `prioritaire`.',
   'Follow the direction of app.json: its `intention` line by line, its register, its signature on the first screen, its colours (`bg-ancre text-sur-ancre` for dark bands, `text-seconde-texte` for the second hue) and the visual language below.',
@@ -36,7 +36,7 @@ const PAR_NATURE: Readonly<Partial<Record<Manifeste['nature'], readonly string[]
   app: [QUATRE_PAGES_D_UNE_APP, 'The public home page shows what the person gets from the app (the product itself, its own screens filled with its examples) before it explains; the work screens follow the direction too (`langage`).'],
 };
 
-const VERIFIER = 'Before `build_preview`, check: does the first screen look like THIS subject? Six sections or more, with different rhythms, on one type scale and one spacing? Four real photos that show the subject, in one light? Nothing generic, nothing invented, nothing left empty? Then look at the whole page `build_preview` shows you, as an art director, and fix what you see.';
+const VERIFIER = 'Before `build_preview`, check: does the first screen look like THIS subject? Read the home page from top to bottom as a visitor: does it tell a story, each chapter answering the previous one, with people on it and a voice speaking? Does its signature effect come from this subject? Six chapters or more, with different rhythms, on one type scale and one spacing? Four real photos that show the subject, in one light? Nothing generic, nothing invented, nothing left empty? Then look at the whole page `build_preview` shows you, as an art director, and fix what you see.';
 
 /** L'app a-t-elle une vitrine publique (le guide de la vitrine la concerne) ? */
 export const aUneVitrine = (m: Manifeste): boolean => !ceQueLAppPorte(m).privee && m.nature !== 'jeu';
@@ -58,6 +58,13 @@ export function lesEcartsDeLAccueil(m: Manifeste, v: MesureVue): readonly string
   return e;
 }
 
+/**
+ * LE RÉCIT MANQUANT (Antoine, 22/12 : « surtout pas une succession d'information mais une histoire qui se raconte ») : une
+ * vitrine dont la direction n'a pas encore d'`intention.recit` reçoit, en tête de son guide, de l'écrire avant ses pages.
+ * Jamais un refus : une direction d'avant se lit telle quelle. PUR.
+ */
+export const LE_RECIT_A_ECRIRE = 'The direction has no `intention.recit` yet: before writing or rewriting the public pages, write in it the story the home page tells, chapter by chapter (who it is about, where they start, what they discover, how it unfolds, what changes for them, the invitation), with `configure_backend`, then build the page as that story.';
+
 export interface GuideDeDesign {
   readonly guide: readonly string[];
   /** Le langage visuel (`le-langage.ts`) : typographie, rythme, profondeur, mouvement, et le style du registre choisi. */
@@ -74,7 +81,7 @@ export function leGuideDeDesign(m: Manifeste, o: { readonly reprise?: boolean } 
   const regles = REGLES.filter((r) => r.sujet !== 'methode' && (!r.natures || r.natures.includes(m.nature)) && (!r.porte || Boolean(porte[r.porte]))
     && (!r.seulement || r.seulement === (o.reprise ? 'reprise' : 'creation')));
   return {
-    guide: [...(vitrine ? VITRINE : []), ...(PAR_NATURE[m.nature] ?? []).filter((l) => vitrine || l !== QUATRE_PAGES_D_UNE_APP), ...(vitrine ? [VERIFIER] : [])],
+    guide: [...(vitrine && !o.reprise && !m.direction.intention?.recit ? [LE_RECIT_A_ECRIRE] : []), ...(vitrine ? VITRINE : []), ...(PAR_NATURE[m.nature] ?? []).filter((l) => vitrine || l !== QUATRE_PAGES_D_UNE_APP), ...(vitrine ? [VERIFIER] : [])],
     // Les écrans de travail suivent la direction (30/11) : une app à vitrine reçoit aussi leur langage ; une app privée, lui seul.
     langage: vitrine ? [...leLangageDe(m.direction), ...(m.nature === 'app' ? LE_LANGAGE_DU_TRAVAIL : [])] : m.nature === 'app' ? leLangageDuTravail(m.direction) : [],
     ...(m.direction.intention ? { direction: m.direction.intention } : {}),
