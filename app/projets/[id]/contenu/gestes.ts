@@ -13,6 +13,8 @@ import { banqueDeLaPlateforme } from '@/lib/images/la-banque';
 import { TAILLE_MAX_D_UNE_PHOTO, laCleDeLaPhoto, leFichierDeLaPhoto, leFormatDUnePhoto, sansLesMetadonnees } from '@/lib/images/la-photo-fournie';
 import { changerLaDescriptionFournie, changerLaPhotoFournie, changerLeFichierDeLaVideo, changerLeReglageDeSection, changerLesTraductions } from '@/lib/contenus/le-contenu';
 import { leReglageRelu } from '@/lib/contenus/les-sections';
+import { changerLesArticles } from '@/lib/contenus/le-contenu';
+import { avecLArticle, lArticleDuFormulaire, sansLArticle, type ArticleSaisi } from '@/lib/contenus/les-articles';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { TAILLE_MAX_D_UNE_VIDEO, estUnMov, laCleDeLaVideo, leFichierDeLaVideo, leFormatDUneVideo, sansLeLieu } from '@/lib/images/la-video';
 import { garderLeGabaritCourant } from '@/lib/projets/le-gabarit-du-projet';
@@ -394,4 +396,47 @@ export async function reglerUneSection(id: string, nom: string, reglage: unknown
   const r = await changerLeReglageDeSection(await lesDependances(id, true), id, nom, reglage === null ? null : leReglageRelu(reglage), leReglageRelu(defauts));
   if (r.change) console.log(`[contenu] ${id.slice(0, 8)} section ${nom} (version ${r.version}, aperçu ${r.apercu})`);
   return r;
+}
+
+const ID_D_ARTICLE_SAISI = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
+
+/**
+ * « Articles » (Antoine, 22/12) : un article écrit ou changé par la personne, sans Claude (`lib/contenus/les-articles.ts`).
+ * `article` vide : un nouvel article. Sa photo : la sienne envoyée (gardée comme une photo fournie), une photo du site, ou
+ * aucune. Le projet monte au gabarit qui sert et pré-rend les articles, dans la même version.
+ */
+export async function enregistrerUnArticle(id: string, article: string, f: FormData) {
+  if (!ID.test(id) || (article !== '' && !ID_D_ARTICLE_SAISI.test(article))) redirect('/projets');
+  const cible = article ? `article-${article}` : 'nouvel-article';
+  const envoyee = f.get('photo');
+  let photo: ArticleSaisi['photo'];
+  let d: Awaited<ReturnType<typeof lesDependances>>;
+  if (envoyee instanceof File && envoyee.size > 0) {
+    const g = await garderLaPhotoEnvoyee(id, f, 'articles', true, cible);
+    d = g.d;
+    photo = { source: g.source, largeur: g.largeur, hauteur: g.hauteur, alt: String(f.get('alt') ?? '').trim().slice(0, 300) };
+  } else {
+    d = await lesDependances(id, true);
+    const choisie = String(f.get('photo_du_site') ?? '');
+    photo = choisie === '' ? undefined : choisie === '-' ? null : choisie;
+  }
+  const saisi: ArticleSaisi = { ...lArticleDuFormulaire(f), ...(photo !== undefined ? { photo } : {}) };
+  const magasin = magasinS3();
+  const gabarit = magasin.lu ? await garderLeGabaritCourant(magasin.magasin).catch(() => undefined) : undefined;
+  let lId = article;
+  const r = await changerLesArticles(d, id, (avant) => {
+    const x = avecLArticle(avant, saisi, article || undefined);
+    if (x.ok) lId = x.id;
+    return x;
+  }, article ? `article changé dans la console : « ${saisi.titre.slice(0, 60)} »` : `article ajouté dans la console : « ${saisi.titre.slice(0, 60)} »`, gabarit);
+  console.log(`[contenu] ${id.slice(0, 8)} article ${lId || '(nouveau)'} ${r.change ? `enregistré (version ${r.version}, aperçu ${r.apercu})` : `refusé : ${r.pourquoi}${r.detail ? ` (${r.detail})` : ''}`}`);
+  retour(id, r, article ? 'article' : 'article_ajoute', 'articles', r.change && lId ? `article-${lId}` : cible);
+}
+
+/** « Articles » : un article retiré du site par la personne ; l'aperçu est rebâti (la version d'avant le garde, dans « Versions »). */
+export async function retirerUnArticle(id: string, article: string) {
+  if (!ID.test(id) || !ID_D_ARTICLE_SAISI.test(article)) redirect('/projets');
+  const r = await changerLesArticles(await lesDependances(id, true), id, (avant) => sansLArticle(avant, article), `article retiré dans la console : ${article}`);
+  console.log(`[contenu] ${id.slice(0, 8)} article ${article} ${r.change ? `retiré (version ${r.version})` : `non retiré : ${r.pourquoi}`}`);
+  retour(id, r, 'article_retire', 'articles');
 }

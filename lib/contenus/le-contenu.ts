@@ -20,6 +20,7 @@ import { reecrireLesTraductions, type TraductionReecrite } from './les-traductio
 import { estFige } from '@/squelette/registre';
 import type { DependancesDeLaReecriture } from './reecrire';
 import { avecLeReglageDeSection, CHEMIN_DES_SECTIONS, type ReglageDeSection } from './les-sections';
+import { CHEMIN_DES_ARTICLES } from './les-articles';
 
 export const CHEMIN_DU_REFERENCEMENT = 'src/referencement.json';
 export const COULEURS = ['fond', 'texte', 'accent', 'surface', 'bordure'] as const;
@@ -309,3 +310,10 @@ export const changerLesTraductions = (d: DependancesDeLaReecriture, id: string, 
 /** Une section que la page a nommée, réglée dans l'aperçu (`les-sections.ts`) ; `null` : elle revient à ce que la page a écrit. */
 export const changerLeReglageDeSection = (d: DependancesDeLaReecriture, id: string, nom: string, reglage: ReglageDeSection | null, defauts: ReglageDeSection): Promise<Changement> =>
   ecrire(d, id, CHEMIN_DES_SECTIONS, (avant) => avecLeReglageDeSection(avant, nom, reglage, defauts), reglage ? `mise en page de la section ${nom} réglée dans la console` : `section ${nom} rendue à la page dans la console`);
+
+/**
+ * Un article écrit, changé ou retiré dans l'écran « Articles » (`les-articles.ts`, Antoine 22/12) : `src/articles.json` en une
+ * version, l'aperçu rebâti ; `gabarit` : le projet monte au gabarit qui sait servir et pré-rendre les articles.
+ */
+export const changerLesArticles = (d: DependancesDeLaReecriture, id: string, calculer: (avant: string | undefined) => { ok: true; texte: string } | { ok: false; detail: string }, pourquoi: string, gabarit?: string): Promise<Changement> =>
+  ecrire(d, id, CHEMIN_DES_ARTICLES, calculer, pourquoi, gabarit);

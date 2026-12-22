@@ -13,6 +13,7 @@ import { TEXTES } from '@/app/_partage/textes';
 import { BarreDuCompte } from '@/app/_partage/la-barre-du-compte';
 import { Icone } from '@/app/_partage/les-icones';
 import { lEtat, laTeinte } from '@/app/_partage/le-pilotage';
+import { lEtatDesArticles } from '@/lib/contenus/les-articles';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { laBoutique } from '@/lib/vente/la-boutique';
 import { BarreLaterale } from './la-barre-laterale';
@@ -71,6 +72,8 @@ export default async function MiseEnPage({ children, params }: { children: React
   const demarchage = m?.lu ? agents || Boolean(m.manifeste.fonctions.courriel || m.manifeste.fonctions.sms) : false;
   // « Services extérieurs » dès que l'app demande un compte chez un autre service (Antoine, 04/12).
   const servicesExterieurs = m?.lu && f.lu ? lesComptesDeLApp({ manifeste: m.manifeste, fichiers: f.valeur, secrets: new Set(), stripeRelie: null, langue: c.langue }).length > 0 : false;
+  // « Articles » dès qu'une page sert les articles du blog (Antoine, 22/12).
+  const articles = f.lu ? lEtatDesArticles(f.valeur).page !== null : false;
   const projet = p.lu ? p.valeur : null;
   // La marque blanche (30/11) : l'invité d'une agence voit son nom, pas vavi.
   const marque = c.invite ? await Promise.all([laMarque(c.base, c.compte), lEtatDuCompte(lesAbonnementsReels(), c.compte)])
@@ -84,7 +87,7 @@ export default async function MiseEnPage({ children, params }: { children: React
   return (
     <div className="coquille projet">
       <BarreDuCompte langue={c.langue} courriel={c.courriel} ici="projets" marque={marque}>
-        <BarreLaterale id={id} menu={c.invite ? [{ titre: c.langue === 'fr' ? 'Projet' : 'Project', ecrans: [{ ecran: 'gerer', nom: c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content' }] }] : leMenu(c.langue, { vend, comptes, donnees, planning, calendriers, agents, demarchage, servicesExterieurs })} />
+        <BarreLaterale id={id} menu={c.invite ? [{ titre: c.langue === 'fr' ? 'Projet' : 'Project', ecrans: [{ ecran: 'gerer', nom: c.langue === 'fr' ? 'Gérer le contenu' : 'Manage content' }, ...(articles ? [{ ecran: 'articles' as const, nom: 'Articles' }] : [])] }] : leMenu(c.langue, { vend, comptes, donnees, planning, calendriers, agents, demarchage, servicesExterieurs, articles })} />
       </BarreDuCompte>
       <div className="pilote">
         <header className="bandeau-projet" style={{ ['--teinte' as string]: laTeinte(id) }}>
