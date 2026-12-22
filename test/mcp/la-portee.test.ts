@@ -37,7 +37,8 @@ function desBranchementsEnMemoire(): Branchements & { readonly lignes: Map<strin
   const lignes = new Map<string, Branchement>();
   return {
     lignes,
-    async creer(compte, projet) { const attache = randomUUID(); lignes.set(attache, { attache, compte, projet, creeLe: new Date().toISOString() }); return { lu: true, valeur: attache }; },
+    async creer(compte, projet) { const attache = randomUUID(); lignes.set(attache, { attache, compte, projet, creeLe: new Date().toISOString(), invite: null }); return { lu: true, valeur: attache }; },
+    async creerPourUnInvite(compte, courriel, projet) { const attache = randomUUID(); lignes.set(attache, { attache, compte, projet, creeLe: new Date().toISOString(), invite: courriel }); return { lu: true, valeur: attache }; },
     async lire(attache) { return { lu: true, valeur: lignes.get(attache) ?? null }; },
     async lister(compte) { return { lu: true, valeur: [...lignes.values()].filter((b) => b.compte === compte) }; },
     async lier(attache, projet) { const b = lignes.get(attache); if (!b || b.projet !== null) return { lu: true, valeur: false }; lignes.set(attache, { ...b, projet }); return { lu: true, valeur: true }; },

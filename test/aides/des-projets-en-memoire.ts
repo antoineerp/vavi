@@ -12,6 +12,8 @@ interface Etat { proprietaire: string; nom: string; fichiers: Map<string, string
 
 export function desProjetsEnMemoire(): Projets & { readonly etats: Map<string, Etat> } {
   const etats = new Map<string, Etat>();
+  /** L'auteur de chaque chantier (20/12 : l'invité avec son Claude), comme la colonne `vavi_chantiers.auteur`. */
+  const auteurs = new Map<string, string | null>();
   const lu = <T>(valeur: T) => ({ lu: true as const, valeur });
   const pasLu = (pourquoi: string) => ({ lu: false as const, pourquoi });
   const sien = (compte: string, id: string) => { const e = etats.get(id); return e && e.proprietaire === compte ? e : null; };
@@ -47,15 +49,16 @@ export function desProjetsEnMemoire(): Projets & { readonly etats: Map<string, E
       if (version > e.versions.length) return pasLu(`la version ${version} n’existe pas`);
       return lu(arbreRejoue(e.versions.slice(0, version).map((v) => ({ ecrits: v.ecritsTextes, supprimes: v.supprimes }))));
     },
-    async versions(compte, id, combien) { const e = sien(compte, id); return e ? lu([...e.versions].reverse().slice(0, combien)) : pasLu('projet inconnu'); },
+    async versions(compte, id, combien) { const e = sien(compte, id); return e ? lu([...e.versions].reverse().slice(0, combien).map((v) => ({ ...v, auteur: (v.chantier && auteurs.get(v.chantier)) || null }))) : pasLu('projet inconnu'); },
     appliquer,
-    async ouvrirChantier(compte, id, intention, reprendre) {
+    async ouvrirChantier(compte, id, intention, reprendre, auteur = null) {
       const e = sien(compte, id);
       if (!e) return pasLu('projet inconnu');
-      if (e.chantier && !reprendre) return lu({ ouvert: false as const, autre: { id: e.chantier.id, intention: e.chantier.intention, ouvertLe: e.chantier.ouvertLe, dernierGesteLe: e.chantier.dernierGesteLe } });
-      if (e.chantier) return lu({ ouvert: true as const, chantier: e.chantier.id, repris: true });
+      if (e.chantier && !reprendre) return lu({ ouvert: false as const, autre: { id: e.chantier.id, intention: e.chantier.intention, ouvertLe: e.chantier.ouvertLe, dernierGesteLe: e.chantier.dernierGesteLe, auteur: auteurs.get(e.chantier.id) ?? null } });
+      if (e.chantier) { auteurs.set(e.chantier.id, auteur); return lu({ ouvert: true as const, chantier: e.chantier.id, repris: true }); }
       const maintenant = new Date().toISOString();
       e.chantier = { id: randomUUID(), intention, versionDeDepart: e.versions.length, ouvertLe: maintenant, dernierGesteLe: maintenant, gestes: 0, fait: [], reste: null };
+      auteurs.set(e.chantier.id, auteur);
       return lu({ ouvert: true as const, chantier: e.chantier.id, repris: false });
     },
     async fermerChantier(compte, id, chantier) { const e = sien(compte, id); if (e?.chantier?.id === chantier) e.chantier = null; return lu(true as const); },

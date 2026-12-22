@@ -12,12 +12,20 @@
  *   · `create_project` n'est permis qu'au branchement encore vide, et le projet créé y est lié aussitôt.
  * Sans attache (le connecteur commun, les jetons d'avant le 06/12) : tous les projets du compte, comme avant.
  *
+ * L'INVITÉ AVEC SON CLAUDE (Antoine, 20/12) : un invité du projet à qui le propriétaire a donné le droit `claude` crée,
+ * depuis SON compte vavi, un branchement lié au projet du propriétaire (`invite` : son adresse). Claude agit alors au nom
+ * du propriétaire, sur ce projet seul, avec l'abonnement Claude de l'invité ; l'hébergement reste sur l'offre du
+ * propriétaire. Le droit est relu à CHAQUE appel (`leCompteQuiAgit`) : l'invité retiré, ou son droit décoché, l'accès
+ * tombe au suivant. L'invité ne crée aucun projet, ne pose une clé que s'il a le droit `cles` (`refusDeLInvite`), et
+ * chaque chantier qu'il ouvre porte son adresse (`vavi_chantiers.auteur`), que l'historique montre.
+ *
  * Ce que vavi ne tient PAS : la mémoire de Claude.ai elle-même (ses souvenirs entre conversations). Le pas à pas
  * `how_to: "one_project_per_client"` dit à la personne comment la cloisonner de son côté.
  */
 import type { Issue } from './les-jetons';
 import type { Projets } from '@/lib/projets/les-projets';
 import { adresseDeLaPlateforme, CHEMIN_MCP } from './l-adresse';
+import { lAdresseDeLInvite, lesDroitsDeLInvite, SQL_DU_DROIT_CLAUDE, type DroitDUnInvite } from '@/lib/projets/les-invites';
 
 export const CHEMIN_DE_LA_MIGRATION_DES_BRANCHEMENTS = 'supabase/migrations/20261206200000_les_branchements.sql';
 
@@ -40,19 +48,41 @@ ALTER TABLE public.vavi_projets ADD CONSTRAINT vavi_projets_notes_check CHECK (n
 NOTIFY pgrst, 'reload schema';
 `;
 
+export const CHEMIN_DE_LA_MIGRATION_DE_L_INVITE_AVEC_SON_CLAUDE = 'supabase/migrations/20261220160000_l_invite_avec_son_claude.sql';
+
+export const SQL_DE_L_INVITE_AVEC_SON_CLAUDE = String.raw`
+-- L'INVITÉ AVEC SON CLAUDE (20/12) : le droit « claude », l'adresse de l'invité sur son branchement, l'auteur d'un chantier.
+${SQL_DU_DROIT_CLAUDE.trim()}
+ALTER TABLE public.vavi_branchements ADD COLUMN IF NOT EXISTS invite TEXT
+  CHECK (invite IS NULL OR (invite = lower(invite) AND length(invite) <= 254));
+ALTER TABLE public.vavi_chantiers ADD COLUMN IF NOT EXISTS auteur TEXT CHECK (auteur IS NULL OR length(auteur) <= 254);
+NOTIFY pgrst, 'reload schema';
+`;
+
+export function laMigrationDeLInviteAvecSonClaude(): string {
+  return ['-- L\'INVITÉ AVEC SON CLAUDE — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/mcp/la-portee.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DE_L_INVITE_AVEC_SON_CLAUDE.trim(), ''].join('\n');
+}
+
 export function laMigrationDesBranchements(): string {
   return ['-- LES BRANCHEMENTS LIÉS À UN PROJET — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/mcp/la-portee.ts.',
     '-- Ne pas modifier à la main : modifier la source, puis relancer le script.', SQL_DES_BRANCHEMENTS.trim(), ''].join('\n');
 }
 
-/** Ce qu'un appel peut toucher : le projet du branchement (`null` : pas encore créé). */
-export interface Portee { readonly attache: string; readonly projet: string | null }
+/** L'invité qui agit par ce branchement (20/12) : son adresse et ses droits, relus à l'appel. */
+export interface InviteQuiAgit { readonly compte: string; readonly courriel: string; readonly droits: readonly DroitDUnInvite[] }
 
-export interface Branchement { readonly attache: string; readonly compte: string; readonly projet: string | null; readonly creeLe: string }
+/** Ce qu'un appel peut toucher : le projet du branchement (`null` : pas encore créé) ; `invite` : un invité agit. */
+export interface Portee { readonly attache: string; readonly projet: string | null; readonly invite?: InviteQuiAgit }
+
+/** `invite` : l'adresse de l'invité dont c'est le branchement, sur le projet d'un autre (20/12) ; `null` : le propriétaire. */
+export interface Branchement { readonly attache: string; readonly compte: string; readonly projet: string | null; readonly creeLe: string; readonly invite: string | null }
 
 export interface Branchements {
   /** Un branchement neuf du compte, lié à ce projet (qui doit être le sien) ou au projet à créer (`null`). */
   creer(compte: string, projet: string | null): Promise<Issue<string>>;
+  /** Un branchement de l'invité (son compte, son adresse) au projet où il a le droit `claude` ; `projet inconnu` sinon. */
+  creerPourUnInvite(compte: string, courriel: string, projet: string): Promise<Issue<string>>;
   /** `null` : aucun (retiré, ou jamais créé). */
   lire(attache: string): Promise<Issue<Branchement | null>>;
   lister(compte: string): Promise<Issue<readonly Branchement[]>>;
@@ -85,6 +115,39 @@ export function horsDeLaPortee(portee: Portee | undefined, args: unknown): strin
   return nomme === portee.projet ? null : String(nomme);
 }
 
+/** Les outils qu'un invité n'appelle jamais : il travaille sur le projet du propriétaire, il n'en crée aucun. */
+const JAMAIS_POUR_UN_INVITE = new Set(['create_project']);
+
+/**
+ * PURE — pourquoi cet outil est refusé à l'invité qui agit par ce branchement ; `null` : permis. Une clé secrète ne se
+ * pose qu'avec le droit `cles` (celui de l'espace du client). Ce que vavi tient déjà pour tous : la base ne retire jamais
+ * une table ni une colonne quand app.json la quitte, donc aucun outil n'efface de données.
+ */
+export function refusDeLInvite(portee: Portee | undefined, outil: string): string | null {
+  const i = portee?.invite;
+  if (!i) return null;
+  if (JAMAIS_POUR_UN_INVITE.has(outil)) return 'You work on a project you were invited to: you cannot create another project from this connection. Nothing was done.';
+  if (outil === 'set_secret' && !i.droits.includes('cles')) return 'The owner of this project did not allow you to set its secret keys. Ask them to do it, or to tick “Replace the keys” for you in the vavi console. Nothing was stored.';
+  return null;
+}
+
+export type CompteQuiAgit =
+  | { readonly passe: true; readonly compte: string; readonly invite?: InviteQuiAgit }
+  | { readonly passe: false; readonly panne?: string; readonly pourquoi: string };
+
+/**
+ * Le compte au nom duquel les outils jouent pour ce branchement : son compte ; pour le branchement d'un invité, le
+ * propriétaire du projet, tant que l'adresse y est invitée avec le droit `claude` (relu ici, à chaque appel).
+ */
+export async function leCompteQuiAgit(b: Branchement, lireLesDroits: (projet: string, courriel: string) => Promise<Issue<{ readonly proprietaire: string; readonly droits: readonly DroitDUnInvite[] } | null>>): Promise<CompteQuiAgit> {
+  if (!b.invite) return { passe: true, compte: b.compte };
+  if (!b.projet) return { passe: false, pourquoi: 'branchement d’invité sans projet' };
+  const d = await lireLesDroits(b.projet, b.invite);
+  if (!d.lu) return { passe: false, panne: d.pourquoi, pourquoi: 'vavi n’a pas pu relire cette invitation' };
+  if (!d.valeur || !d.valeur.droits.includes('claude')) return { passe: false, pourquoi: 'le propriétaire du projet a retiré cet accès' };
+  return { passe: true, compte: d.valeur.proprietaire, invite: { compte: b.compte, courriel: b.invite, droits: d.valeur.droits } };
+}
+
 /**
  * Les projets vus à travers la portée : la liste ne montre que le projet du branchement, et toute lecture ou écriture d'un
  * autre se dit « projet inconnu », comme un projet d'un autre compte. Sans portée : les projets tels quels.
@@ -111,8 +174,9 @@ export function dansLaPortee(projets: Projets, portee: Portee | undefined): Proj
 }
 
 type Base = { from(t: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const ligne = (x: { attache: string; compte: string; projet: string | null; cree_le: string }): Branchement =>
-  ({ attache: x.attache, compte: x.compte, projet: x.projet, creeLe: x.cree_le });
+const ligne = (x: { attache: string; compte: string; projet: string | null; cree_le: string; invite?: string | null }): Branchement =>
+  ({ attache: x.attache, compte: x.compte, projet: x.projet, creeLe: x.cree_le, invite: x.invite ?? null });
+const COLONNES = 'attache, compte, projet, cree_le, invite';
 
 export function branchementsSurSupabase(base: Base): Branchements {
   return {
@@ -125,13 +189,22 @@ export function branchementsSurSupabase(base: Base): Branchements {
       const r = await base.from('vavi_branchements').insert({ compte, projet }).select('attache').single();
       return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data.attache as string };
     },
+    async creerPourUnInvite(compte, courriel, projet) {
+      const a = lAdresseDeLInvite(courriel);
+      if (!a || !estUneAttache(projet)) return { lu: false, pourquoi: 'projet inconnu' };
+      const d = await lesDroitsDeLInvite(base as never, projet, a);
+      if (!d.lu) return d;
+      if (!d.valeur || !d.valeur.droits.includes('claude') || d.valeur.proprietaire === compte) return { lu: false, pourquoi: 'projet inconnu' };
+      const r = await base.from('vavi_branchements').insert({ compte, projet, invite: a }).select('attache').single();
+      return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data.attache as string };
+    },
     async lire(attache) {
       if (!estUneAttache(attache)) return { lu: true, valeur: null };
-      const r = await base.from('vavi_branchements').select('attache, compte, projet, cree_le').eq('attache', attache).maybeSingle();
+      const r = await base.from('vavi_branchements').select(COLONNES).eq('attache', attache).maybeSingle();
       return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data ? ligne(r.data) : null };
     },
     async lister(compte) {
-      const r = await base.from('vavi_branchements').select('attache, compte, projet, cree_le').eq('compte', compte).order('cree_le', { ascending: false });
+      const r = await base.from('vavi_branchements').select(COLONNES).eq('compte', compte).order('cree_le', { ascending: false });
       return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: (r.data ?? []).map(ligne) };
     },
     async lier(attache, projet) {

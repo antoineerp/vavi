@@ -33,6 +33,7 @@ export const CODES_DE_REFUS = {
   texte_trop_long: 'Shorten each text named in `fait` to the limit given there, keeping its meaning, then call the tool again.',
   hors_du_branchement: 'This vavi connection opens one project only (the person bound it to one client). Work on that project alone; never ask for another one. If the person wants another project or a new client, tell them to add the vavi connector of that project (vavi console, « Mes projets », « Un branchement par client ») and to use it in its own conversation.',
   confirmation_requise: 'Only the person can do this, in the vavi console. Give them the link in `fait` and wait.',
+  reserve_au_proprietaire: 'The person was invited to this project by its owner: tell them in plain words that only the owner can do this (or open it to them in the vavi console), then go on with the rest of their request.',
 } as const;
 
 export type CodeDeRefus = keyof typeof CODES_DE_REFUS;

@@ -23,6 +23,7 @@ import { lesProjetsPartages } from '@/lib/projets/les-invites';
 import { lienPourOuvrirDansClaude } from '@/lib/mcp/l-adresse';
 import { branchementsSurSupabase } from '@/lib/mcp/la-portee';
 import { LesBranchements } from './les-branchements';
+import { MonClaudeSurUnProjetPartage } from './mon-claude-sur-un-projet-partage';
 import { LesEtapes } from '@/app/commencer/les-etapes';
 import { aBrancheClaude } from '@/lib/administration/sur-supabase';
 import { lienDuPremierMessage } from '@/lib/administration/le-premier-pas';
@@ -112,8 +113,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <section className="panneau" aria-labelledby="partages">
             <div className="panneau-tete"><div><h2 id="partages">{fr ? 'Projets partagés avec vous' : 'Projects shared with you'}</h2>
               <p className="attenue">{fr ? 'Vous pouvez y modifier les textes et les images.' : 'You can edit their texts and images.'}</p></div></div>
+            {branchement === 'echec' && <p role="alert">{fr ? 'Le branchement n’a pas pu être créé : le propriétaire ne vous a peut-être plus ouvert ce projet à Claude. Réessayez ou demandez-lui.' : 'The connection could not be created: the owner may no longer allow your Claude on this project. Try again or ask them.'}</p>}
             <ul className="liste">{partages.valeur.map((x) => (
-              <li key={x.id}><Link href={`/projets/${x.id}/gerer`}>{x.nom}</Link></li>
+              <li key={x.id} style={{ display: 'block' }}><Link href={`/projets/${x.id}/gerer`}>{x.nom}</Link>
+                {x.droits.includes('claude') && branchements.lu && <MonClaudeSurUnProjetPartage langue={c.langue} projet={x.id} nom={x.nom} branchements={branchements.valeur} />}</li>
             ))}</ul>
           </section>
         )}
@@ -239,7 +242,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
             </div>
           </>
         )}
-        {l.lu && branchements.lu && <LesBranchements langue={c.langue} branchements={branchements.valeur} projets={projets.map((p) => ({ id: p.id, nom: p.nom }))} {...(branchement ? { etat: branchement } : {})} />}
+        {l.lu && branchements.lu && <LesBranchements langue={c.langue} branchements={branchements.valeur.filter((b) => !b.invite)} projets={projets.map((p) => ({ id: p.id, nom: p.nom }))} {...(branchement ? { etat: branchement } : {})} />}
         {corbeille.lu && corbeille.valeur.length > 0 && (
           <section className="panneau" style={{ marginTop: '1rem' }} aria-labelledby="corbeille">
             <div className="panneau-tete"><div><h2 id="corbeille">{fr ? 'Corbeille' : 'Bin'}</h2>

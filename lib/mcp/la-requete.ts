@@ -6,10 +6,10 @@
 import { passerLaPorte } from './la-porte';
 import { adresseDeLaPlateforme, metadonneesDeLaRessource } from './l-adresse';
 import { servirLeMcp } from './le-serveur';
-import { etatDeLAccesReel, leContexteReel, lesBranchementsReels } from './le-contexte-reel';
+import { etatDeLAccesReel, leContexteReel, lesBranchementsReels, lesDroitsDInviteReels } from './le-contexte-reel';
 import { estRevoque } from './l-etat-de-l-acces';
 import { LIMITES, tropDAppels, uneFenetre } from './les-limites';
-import type { Portee } from './la-portee';
+import { leCompteQuiAgit, type Portee } from './la-portee';
 
 const FENETRE = uneFenetre(LIMITES.mcp);
 
@@ -30,6 +30,8 @@ export async function repondreAuMcp(requete: Request, attacheDeLAdresse: string 
   // Un connecteur lié n'accepte que l'accès donné pour lui ; un accès lié ne sort jamais de son projet, à aucune adresse.
   if (attacheDeLAdresse && p.acces.attache !== attacheDeLAdresse) return nonAutorise('cet accès n’a pas été donné pour ce branchement', p.refuser('cet accès n’a pas été donné pour ce branchement'));
   let portee: Portee | undefined;
+  // Le compte au nom duquel les outils jouent : le sien ; pour un invité avec son Claude (20/12), le propriétaire du projet.
+  let compte = p.compte;
   if (p.acces.attache) {
     const b = await lesBranchementsReels().lire(p.acces.attache);
     if (!b.lu) {
@@ -37,16 +39,25 @@ export async function repondreAuMcp(requete: Request, attacheDeLAdresse: string 
       return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'vavi could not check this access; try again in a moment.' } }, { status: 503 });
     }
     if (!b.valeur || b.valeur.compte !== p.compte) return nonAutorise('branchement retiré par la personne', p.refuser('branchement retiré par la personne'));
-    portee = { attache: b.valeur.attache, projet: b.valeur.projet };
+    const qui = await leCompteQuiAgit(b.valeur, lesDroitsDInviteReels);
+    if (!qui.passe) {
+      if (qui.panne) {
+        console.error(`[MCP] l'invitation n'a pas pu être relue : ${qui.panne}`);
+        return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'vavi could not check this access; try again in a moment.' } }, { status: 503 });
+      }
+      return nonAutorise(qui.pourquoi, p.refuser(qui.pourquoi));
+    }
+    compte = qui.compte;
+    portee = { attache: b.valeur.attache, projet: b.valeur.projet, ...(qui.invite ? { invite: qui.invite } : {}) };
   }
   const limite = FENETRE.passe(p.compte);
   if (!limite.passe) return tropDAppels(limite.apres, { jsonrpc: '2.0', id: null, error: { code: -32000, message: `Too many calls: try again in ${limite.apres} s.` } });
   let corps: unknown;
   try { corps = await requete.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 }); }
-  const r = await servirLeMcp(corps, await leContexteReel(p.compte, portee));
+  const r = await servirLeMcp(corps, await leContexteReel(compte, portee));
   if (r === null) return new Response(null, { status: 202 });
   const appel = !Array.isArray(corps) && (corps as { method?: unknown })?.method === 'tools/call' ? String((corps as { params?: { name?: unknown } }).params?.name) : null;
-  if (appel) console.log(`[MCP] ${appel} par ${p.compte.slice(0, 8)}${portee ? ' (branchement lié)' : ''}`);
+  if (appel) console.log(`[MCP] ${appel} par ${p.compte.slice(0, 8)}${portee?.invite ? ` (invité au projet de ${compte.slice(0, 8)})` : portee ? ' (branchement lié)' : ''}`);
   return Response.json(r, { headers: { 'cache-control': 'no-store' } });
 }
 

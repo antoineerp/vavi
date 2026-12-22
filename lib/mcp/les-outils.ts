@@ -10,7 +10,7 @@
  * du CONSTRUCTEUR, qui agissent sur les projets du compte autorisé.
  */
 import { z } from 'zod';
-import type { Outil } from '@/lib/consignes';
+import { refuser, type Outil } from '@/lib/consignes';
 import { schemaJson } from './schema-json';
 import * as g from './les-gestes';
 import * as v from './les-gestes-de-la-vue';
@@ -18,7 +18,7 @@ import { META_DE_LA_VUE, META_DE_LA_VUE_SEULE } from './la-vue';
 import { LONGUEUR_DES_NOTES } from '@/lib/projets/le-sql-des-projets';
 import { laFormeDAppJson } from '@/lib/backend/app/l-exemple-d-app-json';
 import { Nature } from '@/lib/backend/app/manifeste';
-import { horsDeLaPortee } from './la-portee';
+import { horsDeLaPortee, refusDeLInvite } from './la-portee';
 
 const projet = z.string().min(1).max(64).describe('The project id, as `list_projects` returns it.');
 const chantier = z.string().min(1).max(64).describe('The id of the open work session, as `ouvrir_chantier` returned it.');
@@ -298,6 +298,9 @@ export async function appelerUnOutil(c: g.Contexte, nom: string, args: unknown):
   // Un branchement lié à un projet (`la-portee.ts`) : tout autre projet est refusé avant même que l'entrée ne soit relue.
   const autre = horsDeLaPortee(c.portee, args);
   if (autre !== null) return { connu: true, rendu: g.refuserHorsDuBranchement(autre) };
+  // Un invité avec son Claude (20/12) : ce que le propriétaire ne lui a pas ouvert est refusé avant de jouer.
+  const interdit = refusDeLInvite(c.portee, nom);
+  if (interdit !== null) return { connu: true, rendu: refuser('reserve_au_proprietaire', interdit) };
   const e = d.entree.safeParse(args ?? {});
   if (!e.success) return { connu: true, invalide: e.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ') };
   const rendu = await d.geste(c, e.data);

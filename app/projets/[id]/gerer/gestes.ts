@@ -14,6 +14,7 @@ import { ADRESSE_DE_L_ESPACE } from '@/lib/projets/l-espace-du-client';
 import { laMarque, laMarqueSeMontre } from '@/lib/projets/la-marque';
 import { lEtatDuCompte } from '@/lib/abonnements/l-abonnement';
 import { lesAbonnementsReels } from '@/app/_partage/les-abonnements-reels';
+import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const retour = (id: string, q: Record<string, string>): never => redirect(`/projets/${id}/gerer?${new URLSearchParams({ ...q, cible: 'inviter' })}#inviter`);
@@ -49,7 +50,10 @@ export async function inviterUnClient(id: string, f: FormData) {
   const envoye = courrier ? await courrier({ a: a!, repondreA: c.courriel || null, nom: qui,
     sujet: `Votre espace pour gérer « ${nom} »`,
     texte: [`Bonjour,`, '', `${marque ? `${marque} vous ouvre` : 'Voici'} votre espace pour gérer « ${nom} » : ${lien}`, '',
-      `Saisissez-y votre adresse (${a}) : vous recevez un lien pour entrer, sans mot de passe.`, '', `— ${qui}`].join('\n') }).catch(() => false) : false;
+      `Saisissez-y votre adresse (${a}) : vous recevez un lien pour entrer, sans mot de passe.`, '',
+      // L'invité avec son Claude (20/12) : où brancher son propre compte Claude sur ce projet.
+      ...(droits.includes('claude') ? [`Vous pouvez aussi demander vous-même les changements du site à Claude, avec votre propre compte Claude : connectez-vous à ${adresseDeLaPlateforme()}/projets avec cette même adresse, puis cliquez « Brancher mon Claude sur ce projet ».`, ''] : []),
+      `— ${qui}`].join('\n') }).catch(() => false) : false;
   console.log(`[console] ${id.slice(0, 8)} invité ajouté, ${droits.join('+')} (courriel ${envoye ? 'envoyé' : 'non envoyé'})`);
   retour(id, envoye ? { fait: deja ? 'invite_renvoyee' : 'invite', a: a! } : { fait: 'invite_sans_courriel', lien });
 }
