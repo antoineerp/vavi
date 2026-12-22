@@ -5,7 +5,7 @@
  * session. Le code va dans le fragment : il ne passe jamais par un serveur ni dans un journal.
  */
 import { notFound, redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { adresseDeLApp } from '@/app/_partage/l-adresse-des-apps';
 import { lesComptesReels } from '@/app/_partage/les-comptes-reels';
 import { unCodeDuProprietaire } from '@/lib/comptes/les-comptes';
@@ -19,7 +19,7 @@ export async function GET(requete: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!ID_DE_PROJET.test(id)) notFound();
   const ou = new URL(requete.url).searchParams.get('ou') === 'en_ligne' ? 'en_ligne' : 'apercu';
-  const c = await laConsole(`/projets/${id}/entrer?ou=${ou}`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/entrer?ou=${ou}`);
   const [p, f] = await Promise.all([c.projets.lire(c.compte, id), c.projets.fichiers(c.compte, id)]);
   if (!p.lu || !p.valeur) notFound();
   // Une app sans compte (un site vitrine) n'a pas de porte : on l'ouvre, simplement.

@@ -3,7 +3,7 @@
  * ses tables lues de son app.json. Commun à la page, aux gestes et à l'export.
  */
 import 'server-only';
-import { lAccesDeLEspace, laConsole } from '@/app/_partage/la-console';
+import { lAccesDeLEspace, laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { leManifesteStocke } from '@/lib/projets/l-arbre-d-un-projet';
 import { schemaDuProjet } from '@/lib/relais/le-schema-d-une-app';
 import { lesTablesDeLaConsole, type TableDeLaConsole } from '@/lib/donnees/les-donnees';
@@ -19,7 +19,7 @@ export type LeProjet =
  */
 export async function leProjet(id: string, deja?: Pick<Awaited<ReturnType<typeof laConsole>>, 'compte' | 'langue' | 'base' | 'projets'>): Promise<LeProjet> {
   const e = deja ? null : await lAccesDeLEspace(id, 'donnees');
-  const c = deja ?? e ?? await laConsole(`/projets/${id}/donnees`);
+  const c = deja ?? e ?? await laConsoleDuProjet(id, `/projets/${id}/donnees`);
   // Dans l'espace du client : qui le gère (l'agence, ou « votre prestataire »), dit à la place de vavi et de Claude.
   const qui = e?.qui ?? null;
   const schema = schemaDuProjet(id);

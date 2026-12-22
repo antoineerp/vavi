@@ -5,7 +5,7 @@
  * projet est à lui ; les trois premiers servent aussi l'espace du client, à qui en a le droit (07/12).
  */
 import { redirect } from 'next/navigation';
-import { laConsole, laConsoleDuGeste } from '@/app/_partage/la-console';
+import { laConsoleDuGeste, laConsoleDuProjet as laConsoleDUnProjet } from '@/app/_partage/la-console';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lirePlafond, TOUTE_L_APP } from '@/lib/agents/la-conso';
 import { SECRET_DES_APPELS_ENTRANTS, uneCleNeuve } from '@/lib/agents/l-appel-entrant';
@@ -24,7 +24,7 @@ async function laConsoleDuProjet(id: string) {
 
 /** Le propriétaire seul (la clé des appels entrants se lit en clair : jamais dans l'espace du client). */
 async function laConsoleDuProprietaire(id: string) {
-  const c = await laConsole(`/projets/${id}/agents`);
+  const c = await laConsoleDUnProjet(id, `/projets/${id}/agents`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu) return retour(id, { erreur: 'panne' });
   if (!p.valeur) redirect('/projets');

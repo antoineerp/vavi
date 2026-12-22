@@ -52,7 +52,7 @@ import { plateformePour } from '@/lib/relais/agir-pour-un-compte';
 import { joindreUnePiece, SEAU_DES_PIECES, type DependancesDesPieces } from '@/lib/capacites/les-pieces-jointes';
 import { lesLignesDesignees } from '@/lib/capacites/le-fichier-d-une-adresse';
 import { donneesSurSupabase } from '@/lib/donnees/sur-supabase';
-import { lesDroitsDeLInvite } from '@/lib/projets/les-invites';
+import { lesDroitsDeLInvite, lesProjetsPartages } from '@/lib/projets/les-invites';
 import type { LignesDuProjet } from './les-gestes';
 
 const REFUS_PRECEDENTS = new Map<string, Refus>();
@@ -149,7 +149,8 @@ function lesLignesReelles(base: ReturnType<typeof clientDeService>): LignesDuPro
 }
 
 /** `portee` : le seul projet qu'un branchement lié ouvre (`la-portee.ts`) ; absente, tous les projets du compte. */
-export async function leContexteReel(compte: string, portee?: Portee): Promise<ContexteDuServeur> {
+/** `courriel` : l'adresse du compte qui appelle ; au connecteur commun, ses projets partagés sont listés (22/12). */
+export async function leContexteReel(compte: string, portee?: Portee, o: { readonly courriel?: string | null } = {}): Promise<ContexteDuServeur> {
   const base = clientDeService();
   const projets = dansLaPortee(projetsSurSupabase(base), portee);
   const magasin = magasinS3();
@@ -192,6 +193,10 @@ export async function leContexteReel(compte: string, portee?: Portee): Promise<C
     outils: {
       compte, projets, base, magasin: magasin.lu ? magasin.magasin : null,
       ...(portee ? { portee, branchements: lesBranchementsReels() } : {}),
+      ...(o.courriel && (!portee || (portee.projet === null && !portee.invite)) ? { partages: async () => {
+        const r = await lesProjetsPartages(base, o.courriel!);
+        return r.lu ? r.valeur.map((x) => ({ id: x.id, nom: x.nom, claude: x.droits.includes('claude') })) : null;
+      } } : {}),
       lignes: lesLignesReelles(base),
       construire: (arbre, b) => enFile('build', () => construireLApp(arbre, b)),
       preRendre: (projet, dist, m) => enFile('pré-rendu', async () => {
@@ -355,6 +360,23 @@ export async function compteDeLaSession(jeton: string): Promise<string | null> {
 let branchements: Branchements | null = null;
 /** Les branchements de Claude liés à un seul projet, en base (`vavi_branchements`). */
 export const lesBranchementsReels = (): Branchements => (branchements ??= branchementsSurSupabase(clientDeService()));
+
+const COURRIELS_DES_COMPTES = new Map<string, string>();
+/** L'adresse d'un compte vavi, lue une fois par processus ; `null` : illisible. */
+export async function leCourrielDuCompte(compte: string): Promise<string | null> {
+  const connu = COURRIELS_DES_COMPTES.get(compte);
+  if (connu) return connu;
+  const u = await clientDeService().auth.admin.getUserById(compte);
+  const a = u.data.user?.email?.toLowerCase() ?? null;
+  if (a) COURRIELS_DES_COMPTES.set(compte, a);
+  return a;
+}
+
+/** Le propriétaire d'un projet hors corbeille ; `null` : aucun. */
+export async function leProprietaireReel(projet: string): Promise<{ lu: true; valeur: string | null } | { lu: false; pourquoi: string }> {
+  const r = await clientDeService().from('vavi_projets').select('proprietaire').eq('id', projet).is('supprime_le', null).maybeSingle<{ proprietaire: string }>();
+  return r.error ? { lu: false, pourquoi: r.error.message } : { lu: true, valeur: r.data?.proprietaire ?? null };
+}
 
 /** Les droits d'une adresse invitée au projet et son propriétaire (`lib/projets/les-invites`), relus à chaque appel d'un invité. */
 export const lesDroitsDInviteReels = (projet: string, courriel: string) => lesDroitsDeLInvite(clientDeService(), projet, courriel);

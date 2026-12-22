@@ -67,7 +67,7 @@ import type { Course } from '@/lib/agents/le-moteur';
 import { LE_PAS_A_PAS_DE_N8N, SECRET_DES_APPELS_ENTRANTS } from '@/lib/agents/l-appel-entrant';
 import { CHEMIN_DES_PAQUETS, PAQUETS_MAX, lesPaquetsAjoutes, leFichierDesPaquets, verifierAuRegistre } from '@/lib/paquets/les-paquets';
 import { lIndex } from '@/squelette/l-index';
-import type { Branchements, Portee } from './la-portee';
+import type { Branchements, Portee, ProjetPartageVu } from './la-portee';
 
 export interface Contexte {
   readonly compte: string;
@@ -119,6 +119,8 @@ export interface Contexte {
   /** Le seul projet que ce branchement ouvre (`la-portee.ts`, 06/12) ; absente, tous ceux du compte. `projets` est alors
    * déjà vu à travers elle (`dansLaPortee`). */
   readonly portee?: Portee;
+  /** Les projets partagés avec ce compte, par invitation (22/12) : `list_projects` les montre au connecteur commun ; absent : aucun. */
+  readonly partages?: () => Promise<readonly ProjetPartageVu[] | null>;
   /** Pour lier au branchement vide le projet que `create_project` crée. */
   readonly branchements?: Pick<Branchements, 'lier'>;
   /** Les lignes des apps (`attach_files`) ; absent : l'outil renvoie au dépôt dans la console. */
@@ -280,8 +282,18 @@ const vueDuProjet = (c: Contexte, p: Projet) => ({
 export async function listerLesProjets(c: Contexte): Promise<Rendu> {
   const l = await c.projets.lister(c.compte);
   if (!l.lu) return panne(l.pourquoi);
-  const plan = c.abonnement ? await c.abonnement() : null;
-  return fait({ projects: l.valeur.map((p) => vueDuProjet(c, p)), ...(plan ? { plan } : {}) });
+  // L'offre est celle du compte : un invité (22/12) ne lit pas celle du propriétaire.
+  const plan = c.abonnement && !c.portee?.invite ? await c.abonnement() : null;
+  // Les projets qu'un autre compte a partagés avec celui-ci (22/12) : ouverts à son Claude si le propriétaire l'a coché.
+  const partages = c.partages ? await c.partages() : null;
+  const ouverts = (partages ?? []).filter((x) => x.claude);
+  const fermes = (partages ?? []).filter((x) => !x.claude);
+  return fait({ projects: l.valeur.map((p) => vueDuProjet(c, p)), ...(plan ? { plan } : {}),
+    ...(partages?.length ? { shared_with_you: [
+      ...ouverts.map((x) => ({ id: x.id, name: x.nom, you_can: 'change it and put it online, like your own: use its id with every tool' })),
+      ...fermes.map((x) => ({ name: x.nom, you_can: 'nothing from Claude: its owner has not ticked “The whole console and their own Claude” for this person (vavi console, Manage content › Invite). Tell the person, in their language, to ask the owner.' })),
+    ] } : {}),
+    ...(c.portee && c.portee.projet === null && partages?.some((x) => x.claude) ? { this_connection: 'opens only the new project Claude will create, not the projects shared with the person. To work on a shared project, the person removes this vavi connector in Claude and adds vavi again, choosing “All my projects” or that project on the vavi page that opens.' } : {}) });
 }
 
 /** Les branchements liés qui créent leur projet en ce moment : deux `create_project` à la fois n'en créent qu'un. */

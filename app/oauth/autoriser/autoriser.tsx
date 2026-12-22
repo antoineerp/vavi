@@ -13,14 +13,14 @@ const TEXTES = {
     autoriser: 'Autoriser Claude', connecte: 'Connecté en tant que', attente: 'Un instant…',
     demande: (nom: string) => `Demandé par « ${nom} ».`, retour: 'Après votre accord, vous revenez sur :', inconnu: 'Cette demande ne vient pas d’un assistant inscrit : n’autorisez pas.',
     retirer: 'Vous pourrez retirer cet accès à tout moment depuis « Mes projets ».',
-    portee: 'Ce que Claude pourra ouvrir', tous: 'Tous mes projets', nouveau: 'Un nouveau projet seulement (celui que Claude va créer)', un: 'Un seul projet :',
+    portee: 'Ce que Claude pourra ouvrir', tous: 'Tous mes projets, et ceux qu’on m’a ouverts', nouveau: 'Un nouveau projet seulement (celui que Claude va créer ; aucun projet existant)', partage: 'partagé avec vous', un: 'Un seul projet :',
     porteeAide: 'Avec un seul projet, Claude ne voit, ne lit et ne modifie aucun autre de vos projets : le serveur de vavi le refuse.',
     lie: (nom: string | null) => nom ? `Ce connecteur n’ouvre que le projet « ${nom} ». Claude ne pourra voir aucun autre de vos projets.` : 'Ce connecteur n’ouvre qu’un seul projet : celui que Claude va créer. Claude ne pourra voir aucun autre de vos projets.' },
   en: { titre: 'Authorize Claude', intro: 'Claude will be able to create and change your vavi projects. It cannot put a site online: only you do, with the Publish button.',
     autoriser: 'Authorize Claude', connecte: 'Signed in as', attente: 'One moment…',
     demande: (nom: string) => `Requested by “${nom}”.`, retour: 'After you agree, you go back to:', inconnu: 'This request does not come from a registered assistant: do not authorize it.',
     retirer: 'You can remove this access at any time from “My projects”.',
-    portee: 'What Claude will be able to open', tous: 'All my projects', nouveau: 'One new project only (the one Claude will create)', un: 'One project only:',
+    portee: 'What Claude will be able to open', tous: 'All my projects, and those shared with me', nouveau: 'One new project only (the one Claude will create; no existing project)', partage: 'shared with you', un: 'One project only:',
     porteeAide: 'With one project, Claude cannot see, read or change any of your other projects: vavi’s server refuses it.',
     lie: (nom: string | null) => nom ? `This connector opens the project “${nom}” only. Claude will not see any of your other projects.` : 'This connector opens one project only: the one Claude will create. Claude will not see any of your other projects.' },
 } as const;
@@ -31,11 +31,11 @@ export interface DemandeLue { readonly nom: string; readonly hote: string; reado
 /** Le choix de ce que Claude ouvrira (06/12) ; la décision est prise par le serveur, qui crée le branchement. */
 function LaPortee({ session, langue, choix, choisir }: { session: Session; langue: 'fr' | 'en'; choix: string; choisir: (x: string) => void }) {
   const t = TEXTES[langue];
-  const [projets, setProjets] = useState<readonly { id: string; nom: string }[]>([]);
+  const [projets, setProjets] = useState<readonly { id: string; nom: string; partage?: boolean }[]>([]);
   const [un, setUn] = useState('');
   useEffect(() => {
     void fetch('/api/oauth/projets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton: session.jeton }) })
-      .then((r) => r.json()).then((d: { projets?: { id: string; nom: string }[] }) => { setProjets(d.projets ?? []); setUn(d.projets?.[0]?.id ?? ''); }).catch(() => undefined);
+      .then((r) => r.json()).then((d: { projets?: { id: string; nom: string; partage?: boolean }[] }) => { setProjets(d.projets ?? []); setUn(d.projets?.[0]?.id ?? ''); }).catch(() => undefined);
   }, [session.jeton]);
   return (
     <fieldset className="carte">
@@ -43,7 +43,7 @@ function LaPortee({ session, langue, choix, choisir }: { session: Session; langu
       <label><input type="radio" name="portee" checked={choix === 'tous'} onChange={() => choisir('tous')} /> {t.tous}</label>
       <label><input type="radio" name="portee" checked={choix === 'nouveau'} onChange={() => choisir('nouveau')} /> {t.nouveau}</label>
       {projets.length > 0 && <label><input type="radio" name="portee" checked={choix !== 'tous' && choix !== 'nouveau'} onChange={() => choisir(un)} /> {t.un}{' '}
-        <select value={un} onChange={(e) => { setUn(e.target.value); choisir(e.target.value); }}>{projets.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select></label>}
+        <select value={un} onChange={(e) => { setUn(e.target.value); choisir(e.target.value); }}>{projets.map((p) => <option key={p.id} value={p.id}>{p.partage ? `${p.nom} (${t.partage})` : p.nom}</option>)}</select></label>}
       <p className="attenue">{t.porteeAide}</p>
     </fieldset>
   );

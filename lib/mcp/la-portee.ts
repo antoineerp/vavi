@@ -16,8 +16,7 @@
  * depuis SON compte vavi, un branchement lié au projet du propriétaire (`invite` : son adresse). Claude agit alors au nom
  * du propriétaire, sur ce projet seul, avec l'abonnement Claude de l'invité ; l'hébergement reste sur l'offre du
  * propriétaire. Le droit est relu à CHAQUE appel (`leCompteQuiAgit`) : l'invité retiré, ou son droit décoché, l'accès
- * tombe au suivant. L'invité ne crée aucun projet, ne pose une clé que s'il a le droit `cles` (`refusDeLInvite`), et
- * chaque chantier qu'il ouvre porte son adresse (`vavi_chantiers.auteur`), que l'historique montre.
+ * tombe au suivant. L'invité ne crée aucun projet (`refusDeLInvite`), et chaque chantier qu'il ouvre porte son adresse (`vavi_chantiers.auteur`), que l'historique montre.
  *
  * Ce que vavi ne tient PAS : la mémoire de Claude.ai elle-même (ses souvenirs entre conversations). Le pas à pas
  * `how_to: "one_project_per_client"` dit à la personne comment la cloisonner de son côté.
@@ -119,15 +118,15 @@ export function horsDeLaPortee(portee: Portee | undefined, args: unknown): strin
 const JAMAIS_POUR_UN_INVITE = new Set(['create_project']);
 
 /**
- * PURE — pourquoi cet outil est refusé à l'invité qui agit par ce branchement ; `null` : permis. Une clé secrète ne se
- * pose qu'avec le droit `cles` (celui de l'espace du client). Ce que vavi tient déjà pour tous : la base ne retire jamais
- * une table ni une colonne quand app.json la quitte, donc aucun outil n'efface de données.
+ * PURE — pourquoi cet outil est refusé à l'invité qui agit par ce branchement ; `null` : permis. Tout le projet lui est
+ * ouvert, clés comprises (Antoine, 22/12 : « qu'il puisse tout modifier », comme dans la console) ; il n'en crée pas
+ * d'autre. Ce que vavi tient déjà pour tous : la base ne retire jamais une table ni une colonne quand app.json la
+ * quitte, donc aucun outil n'efface de données.
  */
 export function refusDeLInvite(portee: Portee | undefined, outil: string): string | null {
   const i = portee?.invite;
   if (!i) return null;
   if (JAMAIS_POUR_UN_INVITE.has(outil)) return 'You work on a project you were invited to: you cannot create another project from this connection. Nothing was done.';
-  if (outil === 'set_secret' && !i.droits.includes('cles')) return 'The owner of this project did not allow you to set its secret keys. Ask them to do it, or to tick “Replace the keys” for you in the vavi console. Nothing was stored.';
   return null;
 }
 
@@ -146,6 +145,31 @@ export async function leCompteQuiAgit(b: Branchement, lireLesDroits: (projet: st
   if (!d.lu) return { passe: false, panne: d.pourquoi, pourquoi: 'vavi n’a pas pu relire cette invitation' };
   if (!d.valeur || !d.valeur.droits.includes('claude')) return { passe: false, pourquoi: 'le propriétaire du projet a retiré cet accès' };
   return { passe: true, compte: d.valeur.proprietaire, invite: { compte: b.compte, courriel: b.invite, droits: d.valeur.droits } };
+}
+
+/** Un projet partagé avec ce compte (son invitation) : `claude`, le propriétaire y a coché « Modifier l'app avec son propre Claude ». */
+export interface ProjetPartageVu { readonly id: string; readonly nom: string; readonly claude: boolean }
+
+/**
+ * LE CONNECTEUR COMMUN ET LES PROJETS PARTAGÉS (Antoine, 22/12 : le Claude de l'invité de Teravelo ne trouvait pas le
+ * projet). Un appel du connecteur commun (sans attache) qui nomme un projet dont ce compte n'est pas le propriétaire,
+ * mais où son adresse est invitée avec le droit `claude`, joue comme un branchement d'invité : au nom du propriétaire,
+ * sur ce projet seul, le droit relu à cet appel. `null` : rien à changer (son projet, aucun projet nommé, pas de droit :
+ * le projet reste « inconnu », comme avant). Avant : l'invité devait créer un branchement dans « Mes projets ».
+ */
+export async function lInviteSurLeConnecteurCommun(compte: string, courriel: string | null, args: unknown, d: {
+  readonly proprietaireDe: (projet: string) => Promise<Issue<string | null>>;
+  readonly lireLesDroits: (projet: string, courriel: string) => Promise<Issue<{ readonly proprietaire: string; readonly droits: readonly DroitDUnInvite[] } | null>>;
+}): Promise<{ readonly compte: string; readonly portee: Portee } | { readonly panne: string } | null> {
+  const nomme = args && typeof args === 'object' ? (args as { project?: unknown }).project : undefined;
+  if (!courriel || !estUneAttache(nomme)) return null;
+  const p = await d.proprietaireDe(nomme);
+  if (!p.lu) return { panne: p.pourquoi };
+  if (!p.valeur || p.valeur === compte) return null;
+  const droits = await d.lireLesDroits(nomme, courriel);
+  if (!droits.lu) return { panne: droits.pourquoi };
+  if (!droits.valeur || !droits.valeur.droits.includes('claude')) return null;
+  return { compte: droits.valeur.proprietaire, portee: { attache: `commun:${compte}`, projet: nomme, invite: { compte, courriel: courriel.toLowerCase(), droits: droits.valeur.droits } } };
 }
 
 /**

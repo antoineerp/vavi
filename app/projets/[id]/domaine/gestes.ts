@@ -4,7 +4,7 @@
  * la première visite sur OVH), vérifier où il en est (actif dès que le domaine répond en HTTPS par vavi), le retirer. Le projet est vérifié au compte.
  */
 import { redirect } from 'next/navigation';
-import { laConsole } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { leDomaineDesApps } from '@/lib/publication/les-adresses-des-apps';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { laCibleDns, lePlanDns } from '@/lib/domaines/le-domaine';
@@ -18,7 +18,7 @@ const retour = (id: string, q: Record<string, string>): never => redirect(`/proj
 
 async function leProjetDuCompte(id: string) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/domaine`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/domaine`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu || !p.valeur) retour(id, { erreur: 'panne' });
   const certificats = lesCertificats(process.env, hoteDeLaConsole());
@@ -71,7 +71,7 @@ export async function retirer(id: string) {
 /** La personne change le nom lisible de son site (`<nom>.<domaine des apps>`, `lib/domaines/les-noms`). */
 export async function renommer(id: string, formulaire: FormData) {
   if (!ID.test(id)) redirect('/projets');
-  const c = await laConsole(`/projets/${id}/domaine`);
+  const c = await laConsoleDuProjet(id, `/projets/${id}/domaine`);
   const p = await c.projets.lire(c.compte, id);
   if (!p.lu || !p.valeur) return retour(id, { erreur: 'panne' });
   const r = await renommerLeSite(c.base, id, String(formulaire.get('nom') ?? '').slice(0, 60));

@@ -13,7 +13,9 @@ export interface DependancesDeLAutorisation {
   /** Le compte de cette session vavi ; `null` : pas de session. */
   compteDeLaSession(jeton: string): Promise<string | null>;
   /** Les branchements liés à un projet (06/12) ; absents, seul l'accès à tout le compte s'accorde. */
-  branchements?: Pick<Branchements, 'lire' | 'creer'>;
+  branchements?: Pick<Branchements, 'lire' | 'creer'> & Partial<Pick<Branchements, 'creerPourUnInvite'>>;
+  /** L'adresse de ce compte (22/12) : un projet partagé avec elle, droit `claude`, se choisit aussi ; absente : ses projets seuls. */
+  courrielDuCompte?(compte: string): Promise<string | null>;
 }
 
 const pasLu = <T = never>(pourquoi: string): Issue<T> => ({ lu: false, pourquoi });
@@ -39,7 +41,14 @@ async function lAttache(o: Record<string, unknown>, compte: string, d: Dependanc
   if (o.portee !== 'nouveau' && !estUneAttache(o.portee)) return pasLu('choix du projet illisible');
   if (!d.branchements) return pasLu('ce branchement n’est pas disponible');
   const c = await d.branchements.creer(compte, o.portee === 'nouveau' ? null : o.portee);
-  return c.lu ? c : pasLu(c.pourquoi === 'projet inconnu' ? 'ce projet n’est pas à ce compte' : 'vavi n’a pas pu créer ce branchement ; réessayez');
+  if (c.lu) return c;
+  // Un projet partagé avec cette adresse, où le propriétaire a coché « Modifier l'app avec son propre Claude » (22/12).
+  if (c.pourquoi === 'projet inconnu' && o.portee !== 'nouveau' && d.branchements.creerPourUnInvite && d.courrielDuCompte) {
+    const courriel = await d.courrielDuCompte(compte);
+    const i = courriel ? await d.branchements.creerPourUnInvite(compte, courriel, o.portee) : null;
+    if (i?.lu) return i;
+  }
+  return pasLu(c.pourquoi === 'projet inconnu' ? 'ce projet n’est pas à ce compte, ou son propriétaire ne l’a pas ouvert à votre Claude' : 'vavi n’a pas pu créer ce branchement ; réessayez');
 }
 
 export async function autoriser(corps: unknown, d: DependancesDeLAutorisation, maintenant = Date.now(), base = adresseDeLaPlateforme()): Promise<Issue<{ redirection: string; compte: string }>> {

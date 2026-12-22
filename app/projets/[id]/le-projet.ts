@@ -1,7 +1,7 @@
 /** Ce que chaque écran d'un projet lit d'abord : le compte connecté, le projet à lui, ses textes. */
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { TEXTES } from '@/app/_partage/textes';
 import { sansLaPlateforme } from '@/lib/projets/l-espace-du-client';
 import type { DroitDUnInvite } from '@/lib/projets/les-invites';
@@ -14,7 +14,7 @@ export async function leProjet(id: string, ecran: string, o: { readonly contenu?
   const suite = `/projets/${id}${ecran ? `/${ecran}` : ''}`;
   // L'écran sert aussi l'espace du client (`/manage` du site, 30/11) : le contenu, les visites, le référencement ; les
   // agents, le travail à valider, les clés (07/12).
-  const c = o.contenu || o.droit ? await laConsoleDuContenu(id, suite, o.droit ?? 'contenu') : { ...(await laConsole(suite)), invite: false as const, espace: false as const, qui: null };
+  const c = o.contenu || o.droit ? await laConsoleDuContenu(id, suite, o.droit ?? 'contenu') : { ...(await laConsoleDuProjet(id, suite)), invite: false as const, espace: false as const, qui: null };
   const p = await c.projets.lire(c.compte, id);
   if (p.lu && !p.valeur) notFound();
   // Dans l'espace du client : ni vavi ni Claude dans les mots de l'écran.

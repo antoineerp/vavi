@@ -4,7 +4,7 @@
  * puis l'aperçu rebâti sans modèle, comme pour un texte réécrit. Le résultat revient à la page par son adresse.
  */
 import { redirect } from 'next/navigation';
-import { laConsole, laConsoleDuContenu } from '@/app/_partage/la-console';
+import { laConsole, laConsoleDuContenu, laConsoleDuProjet } from '@/app/_partage/la-console';
 import { construireLApercu as batir, estUnRefus } from '@/lib/mcp/les-gestes';
 import { leContexteReel } from '@/lib/mcp/le-contexte-reel';
 import { changerDeDirection, changerLApparence, changerLeLogo, changerLeReferencement, changerLeSite, changerUneImage, CHEMIN_DU_REFERENCEMENT, lApparenceDuFormulaire, leReferencementStocke, lesRedirectionsTapees, type Apparence, type Changement } from '@/lib/contenus/le-contenu';
@@ -28,7 +28,7 @@ const UUID = ID;
 
 /** `images` : le geste sert aussi une personne invitée au projet (ses photos ; jamais l'apparence ni le référencement). */
 async function lesDependances(id: string, images: boolean | 'referencement' = false) {
-  const c = images ? await laConsoleDuContenu(id, `/projets/${id}/gerer`, images === 'referencement' ? 'referencement' : 'contenu') : await laConsole(`/projets/${id}/gerer`);
+  const c = images ? await laConsoleDuContenu(id, `/projets/${id}/gerer`, images === 'referencement' ? 'referencement' : 'contenu') : await laConsoleDuProjet(id, `/projets/${id}/gerer`);
   return { compte: c.compte, projets: c.projets, construire: async (projet: string) => {
     const ctx = await leContexteReel(c.compte);
     const b = await batir(ctx.outils, { project: projet });
