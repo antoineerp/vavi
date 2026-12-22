@@ -77,14 +77,17 @@ describe('la direction rédigée dans app.json', () => {
 
 describe('les effets de la peau', () => {
   const base = unManifeste({ nature: 'site' }).direction;
-  it('07/12 — la bande sombre est dessinée : bord déchiré, grain, lueurs ; sans dégradé, le bord et le grain restent', () => {
+  it('22/12 — la bande sombre n’impose plus de bord en vague : bords droits, grain et lueurs gardés ; le guide ne l’exige plus', () => {
     const bande = (css: string): string => /@utility bande-ancre \{([^\n]*)\}/.exec(css)?.[1] ?? '';
     const avec = bande(lesEffets(base));
-    expect(avec).toMatch(/mask-image:[\s\S]*conic-gradient[\s\S]*feTurbulence|feTurbulence[\s\S]*mask-image/);
+    expect(avec).toMatch(/feTurbulence/);
     expect(avec).toMatch(/radial-gradient[\s\S]*var\(--accent\)[\s\S]*var\(--seconde\)/);
+    expect(avec).not.toMatch(/mask/);
     const sans = bande(lesEffets({ ...base, degrade: false }));
-    expect(sans).toMatch(/mask-image/);
-    expect(sans).not.toMatch(/radial-gradient|linear-gradient/);
+    expect(sans).not.toMatch(/mask|radial-gradient|linear-gradient/);
+    const guide = LE_LANGAGE.join(' ');
+    expect(guide).not.toMatch(/at least one band in inverted contrast|edges cut by hand|dark band as a plain rectangle/);
+    expect(guide).toMatch(/`bande-ancre` when the direction calls for it/);
   });
   it('07/12 — l’échelle calme : la direction la choisit, les titres et le chapeau changent, le rythme des sections reste', () => {
     const titre = (css: string, nom: string): string => new RegExp(`@utility ${nom} \\{([^\\n]*)\\}`).exec(css)?.[1] ?? '';
