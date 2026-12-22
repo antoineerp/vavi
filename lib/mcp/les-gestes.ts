@@ -733,7 +733,7 @@ export function leMouvementDit(m: Manifeste, mouvement: readonly MouvementDeLaPa
     ...(images?.length ? { images_after_the_screens: images.map((x, i) => `${i + 1}. ${x.page}, « ${x.effet} » caught in motion, halfway through its scroll`) } : {}),
     ...(casses.length || vides.length ? { to_fix: [...casses, ...vides] } : {}),
     next: aucun && bouge && publique
-      ? `No studio effect on these pages yet: give the site the signature gesture of its direction (\`intention.gesteSignature\`), from \`@/briques/effets\` (rule \`les-effets-de-studio\`), where it serves the subject. Never a refusal.`
+      ? `No studio effect on these pages yet: give the site the signature gesture of its direction (\`intention.gesteSignature\`), drawn from its subject and its genre: an effect written for this site (marked \`data-effet\`) or one of \`@/briques/effets\` (rule \`les-effets-de-studio\`), where it serves the story. Never a refusal.`
       : 'Look at the images in motion as an art director: does each effect serve what it shows, at the right place, without hiding a text to read? Fix what does not move or stays empty. Never a refusal.',
   };
 }

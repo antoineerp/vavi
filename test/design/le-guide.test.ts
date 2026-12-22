@@ -12,7 +12,7 @@ import { unManifeste } from '../aides/un-manifeste';
 describe('le guide de design', () => {
   it('un site reçoit le guide de la vitrine, ses pages, sa vérification ; aucune règle de méthode', () => {
     const g = leGuideDeDesign(unManifeste({ nature: 'site' }));
-    expect(g.guide.join(' ')).toMatch(/six real sections[\s\S]*at least four public pages[\s\S]*always a contact page[\s\S]*Before `build_preview`, check/);
+    expect(g.guide.join(' ')).toMatch(/story in at least six chapters[\s\S]*at least four public pages[\s\S]*always a contact page[\s\S]*Before `build_preview`, check/);
     expect(g.regles.map((r) => r.id)).toContain('des-photos-reelles');
     expect(g.regles.map((r) => r.id)).not.toContain('iterer');
     expect(g.regles.map((r) => r.id)).not.toContain('la-mise-en-page-reprise');
@@ -20,7 +20,7 @@ describe('le guide de design', () => {
   it('une app privée n’a pas de vitrine, donc pas de guide de vitrine', () => {
     const g = leGuideDeDesign(unManifeste({ nature: 'app', roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }],
       tables: [{ nom: 'note', libelle: 'Notes', appartenance: 'personnelle', lecture: ['gerant'], ecriture: ['gerant'], champs: [{ nom: 'texte', libelle: 'Texte', type: 'texte' }] }] }));
-    expect(g.guide.join(' ')).not.toMatch(/six real sections/);
+    expect(g.guide.join(' ')).not.toMatch(/six chapters/);
   });
 });
 
@@ -64,7 +64,7 @@ describe('les écrans de travail suivent la direction', () => {
     expect(texte).toMatch(/What betrays a generated admin/);
     expect(texte).toMatch(/^.*Register outil/m);
     expect(leGuideDeDesign(privee('editorial')).langage.join(' ')).toMatch(/Register editorial/);
-    expect(texte).not.toMatch(/six real sections|four real photos/);
+    expect(texte).not.toMatch(/six chapters|four real photos/);
   });
   it('la coquille et la carte sont des formes parmi d’autres, jamais imposées', () => {
     const regles = leGuideDeDesign(privee('outil')).regles;
