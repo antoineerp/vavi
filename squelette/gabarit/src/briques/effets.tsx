@@ -105,7 +105,7 @@ function TempsLu({ i, t, actif, surLu }: { readonly i: number; readonly t: Temps
   const vu = useInView(ref, { margin: '-45% 0px -45% 0px' });
   useEffect(() => { if (vu) surLu(i); }, [vu, surLu, i]);
   return (
-    <div ref={ref} className={cn('flex min-h-[60vh] flex-col justify-center gap-3 py-8 transition-opacity duration-500 md:min-h-[70vh]', actif ? 'opacity-100' : 'md:opacity-40')}>
+    <div ref={ref} className={cn('flex flex-col justify-center gap-3 py-8 transition-opacity duration-500 md:min-h-[48vh]', actif ? 'opacity-100' : 'md:opacity-55')}>
       <div className="mb-4 overflow-hidden rounded-lg md:hidden [&_img]:aspect-[4/3] [&_img]:w-full [&_img]:object-cover">{t.visuel}</div>
       <h3 className="titre-bloc">{t.titre}</h3>
       {t.texte ? <div className="chapeau">{t.texte}</div> : null}

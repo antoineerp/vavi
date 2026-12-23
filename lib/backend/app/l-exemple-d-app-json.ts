@@ -30,7 +30,7 @@ export const EXEMPLE_D_APP_JSON = {
       composition: 'How the pages are laid out and where the rhythm breaks.', typographie: 'The character of headlines and text.',
       matiere: 'Surfaces, textures, the photos and their treatment.', voix: 'The voice of the texts.',
       pourquoiDesCouleurs: 'Why these colours for this subject.',
-      recit: 'The story the home page tells, chapter by chapter: who, where they start, what they discover, what changes, the invitation.',
+      recit: 'The story the home page tells, chapter by chapter, drawn from what this trade is made of, in its own number and order.',
     },
   },
   organisations: 'une',

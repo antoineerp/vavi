@@ -35,10 +35,10 @@ describe('ce qui trahit la page rendue', () => {
     expect(ceQuiTrahitLaPage(unManifeste({ nature: 'site' }), tout)).toHaveLength(FORMES_RELEVEES.length);
     expect(ceQuiTrahitLaPage(privee, tout)).toEqual([]);
   });
-  it('le dessin de l’accueil : absent ou trop simple, dit ; travaillé, rien ; jamais sur une boutique (Antoine, 11/11 et 26/11)', () => {
+  it('le dessin de l’accueil (Antoine, 23/12, remplace le 26/11) : facultatif, absent rien ; trop simple, dit avec « ou retire-le » ; jamais sur une boutique', () => {
     const site = unManifeste({ nature: 'site' });
-    expect(leDessinDeLaPage(site, { ...vide, dessin: { n: 0, exemple: '' } })).toMatch(/no hand-drawn illustration/);
-    expect(leDessinDeLaPage(site, { ...vide, dessin: { n: 22, exemple: 'Le geste' } })).toMatch(/« Le geste » has 22 shapes: too basic/);
+    expect(leDessinDeLaPage(site, { ...vide, dessin: { n: 0, exemple: '' } })).toBeUndefined();
+    expect(leDessinDeLaPage(site, { ...vide, dessin: { n: 22, exemple: 'Le geste' } })).toMatch(/« Le geste » has 22 shapes: too basic[\s\S]*remove it if it does not serve this subject/);
     expect(leDessinDeLaPage(site, { ...vide, dessin: { n: 90, exemple: 'Le geste' } })).toBeUndefined();
     expect(leDessinDeLaPage(unManifeste({ nature: 'boutique', fonctions: { panier: true },
       roles: [{ nom: 'gerant', libelle: 'Gérant', obtenu: 'proprietaire' }, { nom: 'client', libelle: 'Client', obtenu: 'inscription' }],
@@ -48,10 +48,10 @@ describe('ce qui trahit la page rendue', () => {
       vente: { pays: 'FR', devise: 'EUR', livraison: { pays: ['FR'], prix: 5 } } }), { ...vide, dessin: { n: 0, exemple: '' } })).toBeUndefined();
     expect(leDessinDeLaPage(site, vide)).toBeUndefined();
   });
-  it('le logo de l’en-tête (Antoine, 02/12) : le nom tapé ou un pictogramme, dit ; dessiné, ou déposé par le propriétaire, rien', () => {
+  it('le logo de l’en-tête (Antoine, 23/12, remplace le 02/12) : sans symbole dessiné, dit ; un symbole à côté du nom en vraie police, ou le déposé, rien', () => {
     const site = unManifeste({ nature: 'site' });
-    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 0, exemple: 'TERAVELO' } })).toMatch(/plain text/);
-    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 2, exemple: 'TERAVELO' } })).toMatch(/2 shapes: a pictogram/);
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 0, exemple: 'TERAVELO' } })).toMatch(/no drawn symbol[\s\S]*font of the direction/);
+    expect(leLogoDeLaPage(site, { ...vide, logo: { n: 2, exemple: 'TERAVELO' } })).toBeUndefined();
     expect(leLogoDeLaPage(site, { ...vide, logo: { n: 14, exemple: '' } })).toBeUndefined();
     expect(leLogoDeLaPage(site, { ...vide, logo: { n: -1, exemple: '' } })).toBeUndefined();
     const depose = { ...site, direction: { ...site.direction, logo: 'https://exemple.test/logo.png' } } as typeof site;

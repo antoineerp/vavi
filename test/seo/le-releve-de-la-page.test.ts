@@ -58,7 +58,7 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     const vues = ceQuiTrahitLaPage(unManifeste({ nature: 'site' }), g).map((x) => x.what);
     expect(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.n > 0]))).toEqual({
       'bande-d-appel': true, 'heros-centre': true,
-      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, 'cartes-a-texte-seul': true, 'aplat-de-couleur': true, 'mot-souligne': true, dessin: false, logo: false,
+      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, 'cartes-a-texte-seul': true, 'aplat-de-couleur': true, 'mot-souligne': true, 'surtitres-partout': false, dessin: false, logo: false,
     });
     expect(vues.length).toBe(11);
     // 04/12 (image d'Antoine) : la rangée « Nos valeurs », quatre cartes blanches à titre et phrase sur un fond uni, seule.
@@ -73,5 +73,12 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     expect(Object.entries(c).filter(([k, v]) => k !== 'dessin' && v.n > 0)).toEqual([]);
     // Le dessin (26/11) : ses formes comptées, les trames de la brique à part.
     expect(c.dessin).toEqual({ n: 64, exemple: 'Une scène' });
+  }, 60_000);
+
+  it('23/12 — le surtitre sur chaque titre relevé ; le logo de la marque lu sous la base où la capture sert l’app', async () => {
+    const titre = (s: string) => `<section><p style="font-size:12px;letter-spacing:.2em;text-transform:uppercase">${s}</p><h2>Un titre</h2><p>Un texte.</p></section>`;
+    const r = await relever(`<html><head>${STYLE}</head><body><header><a href="/__vavi_base__/"><svg width="40" height="40">${'<circle cx="10" cy="10" r="4"/>'.repeat(8)}</svg>Marque</a></header><main>${['Un', 'Deux', 'Trois'].map(titre).join('')}<section><h2>Seul</h2></section></main></body></html>`);
+    expect(r['surtitres-partout']).toEqual({ n: 3, exemple: 'Un' });
+    expect(r.logo.n).toBe(8);
   }, 60_000);
 });

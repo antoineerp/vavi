@@ -32,9 +32,9 @@ export const FORMES_QUI_TRAHISSENT = [
   { id: 'emojis', auMoins: 2, quoi: 'decorative emoji in the text',
     auLieu: 'a thin `lucide-react` icon where it helps the eye, or nothing' },
   { id: 'halos', auMoins: 1, quoi: 'glows and halos (blurred colour spots, a coloured shadow without offset)',
-    auLieu: 'the direction’s depth: `ombre-teintee` where something floats, `maillage` behind one opening or call' },
+    auLieu: 'the direction’s depth: `ombre-teintee` where something floats, nothing glowing behind a title' },
   { id: 'degrade-etendu', auMoins: 1, quoi: 'a gradient over the page background, or on a whole headline or paragraph',
-    auLieu: 'the direction’s palette, and a gradient on one or two words at most (`texte-degrade`)' },
+    auLieu: 'the direction’s palette, and headlines in the ink of the page' },
   { id: 'ligne-legale-absente', auMoins: 1, quoi: 'no link to the legal pages that vavi serves (legal notice, privacy)',
     auLieu: 'end the footer you compose with `<LigneLegale />` of `@/briques/chrome`' },
   { id: 'meme-carte-partout', auMoins: 6, quoi: 'the same large rounded card with the same soft shadow on every block',
@@ -45,6 +45,8 @@ export const FORMES_QUI_TRAHISSENT = [
     auLieu: 'colour that fades: `fondu` on the section, or `bande-ancre` (it fades from the anchor towards the accent), a photo, or the page background' },
   { id: 'mot-souligne', auMoins: 1, quoi: 'a word of a headline underlined or circled with a hand-drawn stroke',
     auLieu: 'let the headline carry itself: its font, its size and its words; set one word apart, if needed, by the italic or the weight of the same family' },
+  { id: 'surtitres-partout', auMoins: 3, quoi: 'a small uppercase overline above almost every section title (the most recognisable mark of a generated page)',
+    auLieu: 'titles that stand alone; keep an overline once or twice a page, only where it says something (a place, a year, a step)' },
 ] as const;
 
 export interface FormeQuiTrahit { readonly what: string; readonly found: string; readonly instead: string }
@@ -74,24 +76,20 @@ export const FORMES_D_UN_DESSIN_TRAVAILLE = 60;
 export function leDessinDeLaPage(m: Manifeste, releve: ReleveVu | null | undefined): string | undefined {
   if (!releve || !aUneVitrine(m) || (m.nature !== 'site' && m.nature !== 'app')) return undefined;
   const d = releve['dessin'];
-  if (!d) return undefined;
-  if (d.n === 0) return 'The home page has no hand-drawn illustration: add one `<Dessin>` of `@/briques/Dessin` where it explains what the site is for (rule `le-dessin`).';
-  if (d.n < FORMES_D_UN_DESSIN_TRAVAILLE) return `The drawing « ${d.exemple} » has ${d.n} shapes: too basic for a scene. Draw it as an illustrator would (rule \`le-dessin\`): three planes and a focal point, people with a posture and hands, objects with their details, shadows and materials with the ready hatchings (\`url(#dessin-hachures-foreground)\`), varied outlines; ${FORMES_D_UN_DESSIN_TRAVAILLE} shapes or more.`;
+  // 23/12 (Antoine : « un dessin seulement quand il sert le sujet ») : son absence n'est plus dite ; présent, il est travaillé.
+  if (!d || d.n === 0) return undefined;
+  if (d.n < FORMES_D_UN_DESSIN_TRAVAILLE) return `The drawing « ${d.exemple} » has ${d.n} shapes: too basic for a scene. Draw it as an illustrator would (rule \`le-dessin\`): three planes and a focal point, people with a posture and hands, objects with their details, shadows and materials with the ready hatchings (\`url(#dessin-hachures-foreground)\`), varied outlines; ${FORMES_D_UN_DESSIN_TRAVAILLE} shapes or more. Or remove it if it does not serve this subject: most sites have none.`;
   return undefined;
 }
 
-/** Un logo de moins de formes n'est qu'un pictogramme posé à côté du nom. */
-export const FORMES_D_UN_LOGO_TRAVAILLE = 6;
-
 /**
- * Le logo de l'en-tête rendu (règle `le-logo`, Antoine 02/12) : rendu avec le build vert, jamais un refus. Le logo déposé
- * par le propriétaire (`direction.logo`) le remplace : rien à dire.
+ * Le logo de l'en-tête rendu (règle `le-logo`, Antoine 02/12, précisée le 23/12 : un symbole dessiné et le nom dans une
+ * vraie police) : rendu avec le build vert, jamais un refus. Le logo déposé par le propriétaire (`direction.logo`) le
+ * remplace : rien à dire. Ce qu'il remplace : un seuil de six formes, qui poussait à tracer les lettres en chemins.
  */
 export function leLogoDeLaPage(m: Manifeste, releve: ReleveVu | null | undefined): string | undefined {
   if (!releve || m.direction?.logo) return undefined;
   const l = releve['logo'];
-  if (!l || l.n < 0) return undefined;
-  if (l.n === 0) return 'The header shows the name as plain text: draw this project\'s logo in SVG (`src/Logo.tsx`) and put it in `src/Chrome.tsx` where the brand links to the home page (rule `le-logo`).';
-  if (l.n < FORMES_D_UN_LOGO_TRAVAILLE) return `The logo has ${l.n} shapes: a pictogram next to the name, not a mark. Draw it as a graphic designer would (rule \`le-logo\`): a symbol drawn from the subject, a drawn wordmark, ${FORMES_D_UN_LOGO_TRAVAILLE} shapes or more.`;
-  return undefined;
+  if (!l || l.n !== 0) return undefined;
+  return 'The header shows the name with no drawn symbol: draw this project\'s symbol in SVG beside the name set in a font of the direction (`src/Logo.tsx`, rule `le-logo`), and put it in `src/Chrome.tsx` where the brand links to the home page.';
 }

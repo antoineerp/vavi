@@ -31,6 +31,13 @@ import { Panne, Patience } from './etats';
 import type { Geste } from './vitrine';
 import { COLONNES_DE_MOSAIQUE, ESPACEMENT, laSection, type Colonnes } from '../lib/sections';
 
+/**
+ * Une section prête montée seule dans la page, enfant direct de `<main>` (INCIDENT 23/12 : le titre de `<Contact>` collé
+ * au bord gauche de l'écran sur deux sites d'essai), prend le conteneur des autres sections ; posée dans le conteneur de la
+ * page, elle n'y ajoute rien.
+ */
+const SEULE_DANS_LA_PAGE = '[main>&]:mx-auto [main>&]:w-full [main>&]:max-w-6xl [main>&]:px-4';
+
 /** L'espacement réglable d'une section prête : son nom, sa classe. */
 function lEspacement(nom: string): { readonly attributs: Readonly<Record<string, string>>; readonly classe: string } {
   const s = laSection(nom, { espacement: 'normal' });
@@ -69,7 +76,7 @@ export function Galerie({ surtitre, titre, chapeau, photos, colonnes = 3, sectio
   const [ouverte, ouvrir] = useState<number | null>(null);
   const vue = ouverte === null ? null : photos[ouverte];
   return (
-    <section data-piece="galerie" {...s.attributs} className={cn('apparait', ESPACEMENT[s.espacement])}>
+    <section data-piece="galerie" {...s.attributs} className={cn('apparait', SEULE_DANS_LA_PAGE, ESPACEMENT[s.espacement])}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className={cn('columns-2 gap-3 md:gap-4 [&>*]:mb-3 md:[&>*]:mb-4', COLONNES_DE_MOSAIQUE[s.colonnes])}>
         {photos.map((p, i) => (
@@ -110,7 +117,7 @@ export function Tarifs<T extends NomDeTable>({ table, demande, formule, surtitre
   const langue = langueCourante();
   const monnaie = devise ?? APP.vente?.devise ?? 'EUR';
   return (
-    <section data-piece="tarifs" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
+    <section data-piece="tarifs" {...lEspacement(section ?? titre).attributs} className={cn('apparait', SEULE_DANS_LA_PAGE, lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
         {lu.lignes.map((l, i) => {
@@ -152,7 +159,7 @@ export function Avis<T extends NomDeTable>({ table, demande, avis, surtitre, tit
   if ('rendu' in lu) return <>{lu.rendu}</>;
   if (lu.lignes.length === 0) return null;
   return (
-    <section data-piece="avis" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
+    <section data-piece="avis" {...lEspacement(section ?? titre).attributs} className={cn('apparait', SEULE_DANS_LA_PAGE, lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <div className="columns-1 gap-5 md:columns-2 lg:columns-3 [&>*]:mb-5">
         {lu.lignes.map((l, i) => {
@@ -184,7 +191,7 @@ export function Plan({ adresse, horaires, titre }: { readonly adresse: string; r
   const [montre, montrer] = useState(false);
   const q = encodeURIComponent(adresse);
   return (
-    <section data-piece="plan" className="grid gap-6 section md:grid-cols-[1fr_1.6fr]">
+    <section data-piece="plan" className={cn('grid gap-6 section md:grid-cols-[1fr_1.6fr]', SEULE_DANS_LA_PAGE)}>
       <div className="space-y-5">
         <h2 className="titre-section">{titre ?? L.nousTrouver}</h2>
         <p className="flex items-start gap-2 text-lg"><MapPin className="mt-1 size-5 shrink-0 text-accent-texte" />{adresse}</p>
@@ -216,13 +223,22 @@ const LONGUEUR: Readonly<Record<ChampDuContact, number>> = { nom: 120, courriel:
 
 /**
  * Le contact : un formulaire envoyé à la boîte du projet (`formKey`), validé avant l'envoi (nom, courriel et message
- * obligatoires, `telephone` facultatif s'il est demandé), et à côté les coordonnées que la demande donne. « Envoyé » ne
- * se dit que sur la réponse de la plateforme ; un refus montre sa raison et son geste.
+ * obligatoires, `telephone` facultatif s'il est demandé), et les coordonnées que la demande donne. « Envoyé » ne se dit
+ * que sur la réponse de la plateforme ; un refus montre sa raison et son geste.
+ *
+ * Sa `forme` se choisit pour le site (Antoine, 23/12 : « oui » à « plusieurs formes de page Contact ») : `cote` (le titre
+ * et les coordonnées à côté du formulaire), `coordonnees` (l'adresse, le téléphone et les horaires en grand, le
+ * formulaire dessous), `lettre` (une colonne étroite, des champs soulignés), `photo` (une photo du lieu, `visuel`, à côté
+ * du formulaire). Ce qu'elle remplace : une seule mise en page, la même carte blanche et le même bouton pleine largeur sur
+ * chaque site, et un titre posé hors du conteneur quand la page montait la brique seule.
  */
-export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = false, coordonnees, section }: {
+export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = false, coordonnees, section, forme = 'cote', visuel }: {
   readonly formKey: string; readonly titre: string; readonly chapeau?: string; readonly telephone?: boolean;
   readonly coordonnees?: { readonly adresse?: string; readonly telephone?: string; readonly courriel?: string; readonly horaires?: readonly string[] };
   readonly section?: string;
+  readonly forme?: 'cote' | 'coordonnees' | 'lettre' | 'photo';
+  /** Pour `photo` : une `<Photo nom="…" />` du lieu ou des gens. */
+  readonly visuel?: ReactNode;
 }) {
   const L = libellesPour(langueCourante());
   const { etat, envoyer } = useEnvoiDuFormulaire();
@@ -242,36 +258,59 @@ export function Contact({ formKey, titre, chapeau, telephone: avecTelephone = fa
     poserLesErreurs(vues);
     if (Object.keys(vues).length === 0) void envoyer({ formKey, donnees }).then((r) => { if (r.forme === 'donnee') form.reset(); });
   };
-  return (
-    <section data-piece="contact" {...lEspacement(section ?? titre).attributs} className={cn('grid gap-10 md:grid-cols-[1fr_1.4fr]', lEspacement(section ?? titre).classe)}>
-      <div className="space-y-5">
-        <h2 className="titre-section">{titre}</h2>
-        {chapeau ? <p className="chapeau">{chapeau}</p> : null}
-        {coordonnees ? (
-          <ul className="space-y-3">
-            {coordonnees.adresse ? <li className="flex items-start gap-2"><MapPin className="mt-1 size-4 shrink-0 text-accent-texte" />{coordonnees.adresse}</li> : null}
-            {coordonnees.telephone ? <li className="flex items-start gap-2"><Phone className="mt-1 size-4 shrink-0 text-accent-texte" /><a href={`tel:${coordonnees.telephone.replace(/\s/g, '')}`} className="underline-offset-4 hover:underline">{coordonnees.telephone}</a></li> : null}
-            {coordonnees.courriel ? <li className="flex items-start gap-2"><Mail className="mt-1 size-4 shrink-0 text-accent-texte" /><a href={`mailto:${coordonnees.courriel}`} className="underline-offset-4 hover:underline">{coordonnees.courriel}</a></li> : null}
-            {coordonnees.horaires?.map((h) => <li key={h} className="text-muted-foreground">{h}</li>)}
-          </ul>
-        ) : null}
+  const espacement = lEspacement(section ?? titre);
+  const souligne = forme === 'lettre';
+  const enGrand = forme === 'coordonnees';
+  const champ = souligne ? 'rounded-none border-0 border-b border-foreground/40 bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:border-foreground' : '';
+  const lesCoordonnees = coordonnees ? (
+    <ul className={cn(enGrand ? 'grid gap-8 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-3')}>
+      {coordonnees.adresse ? <li className={cn('flex items-start gap-2', enGrand && 'titre-bloc')}><MapPin className="mt-1 size-4 shrink-0 text-accent-texte" />{coordonnees.adresse}</li> : null}
+      {coordonnees.telephone ? <li className={cn('flex items-start gap-2', enGrand && 'titre-bloc')}><Phone className="mt-1 size-4 shrink-0 text-accent-texte" /><a href={`tel:${coordonnees.telephone.replace(/\s/g, '')}`} className="underline-offset-4 hover:underline">{coordonnees.telephone}</a></li> : null}
+      {coordonnees.courriel ? <li className={cn('flex items-start gap-2 break-all', enGrand && 'titre-bloc')}><Mail className="mt-1 size-4 shrink-0 text-accent-texte" /><a href={`mailto:${coordonnees.courriel}`} className="underline-offset-4 hover:underline">{coordonnees.courriel}</a></li> : null}
+      {coordonnees.horaires?.length ? <li className="grid gap-1 text-muted-foreground">{coordonnees.horaires.map((h) => <span key={h}>{h}</span>)}</li> : null}
+    </ul>
+  ) : null;
+  const leFormulaire = etat.forme === 'envoye' ? (
+    <p role="status" className="flex items-start gap-2 rounded-lg bg-secondary p-6 text-lg"><Check className="mt-1 size-5 shrink-0 text-accent-texte" />{L.messageEnvoye}</p>
+  ) : (
+    <form noValidate onSubmit={soumettre} className={cn('space-y-5', forme === 'cote' && 'rounded-lg border border-border bg-card p-6 md:p-8', enGrand && 'grid gap-5 space-y-0 md:grid-cols-2')}>
+      {champs.map((c) => (
+        <div key={c} className={cn('space-y-1.5', enGrand && c === 'message' && 'md:col-span-2')}>
+          <Label htmlFor={`contact-${c}`}>{libelle[c]}</Label>
+          {c === 'message'
+            ? <Textarea id={`contact-${c}`} name={c} rows={5} maxLength={LONGUEUR[c]} aria-invalid={Boolean(erreurs[c])} className={champ} />
+            : <Input id={`contact-${c}`} name={c} type={c === 'courriel' ? 'email' : c === 'telephone' ? 'tel' : 'text'} autoComplete={c === 'nom' ? 'name' : c === 'courriel' ? 'email' : 'tel'} maxLength={LONGUEUR[c]} aria-invalid={Boolean(erreurs[c])} className={champ} />}
+          {erreurs[c] ? <p className="text-sm text-destructive">{erreurs[c]}</p> : null}
+        </div>
+      ))}
+      {etat.forme === 'refus' ? <p role="alert" className={cn('text-sm text-destructive', enGrand && 'md:col-span-2')}>{etat.raison} — {etat.geste}</p> : null}
+      <div className={cn(enGrand && 'md:col-span-2')}>
+        <button type="submit" disabled={etat.forme === 'envoi'}
+          className={cn(buttonVariants({ size: 'lg', variant: souligne ? 'outline' : 'default' }), 'rounded-bouton', forme === 'cote' ? 'w-full' : 'px-8')}>
+          {etat.forme === 'envoi' ? L.envoiEnCours : L.envoyer}
+        </button>
       </div>
-      {etat.forme === 'envoye' ? (
-        <p role="status" className="flex items-start gap-2 rounded-lg bg-secondary p-6 text-lg"><Check className="mt-1 size-5 shrink-0 text-accent-texte" />{L.messageEnvoye}</p>
+    </form>
+  );
+  const entete = (
+    <div className="space-y-5">
+      <h2 className="titre-section">{titre}</h2>
+      {chapeau ? <p className="chapeau">{chapeau}</p> : null}
+    </div>
+  );
+  return (
+    <section data-piece="contact" data-forme={forme} {...espacement.attributs} className={cn(SEULE_DANS_LA_PAGE, espacement.classe)}>
+      {forme === 'coordonnees' ? (
+        <div className="space-y-12">{entete}{lesCoordonnees}<div className="border-t border-border/60 pt-10">{leFormulaire}</div></div>
+      ) : forme === 'lettre' ? (
+        <div className="mx-auto max-w-xl space-y-10">{entete}{lesCoordonnees}{leFormulaire}</div>
+      ) : forme === 'photo' ? (
+        <div className="grid items-stretch gap-10 md:grid-cols-2">
+          <div className="min-h-64 overflow-hidden rounded-lg [&_img]:size-full [&_img]:object-cover">{visuel}</div>
+          <div className="space-y-8 self-center">{entete}{lesCoordonnees}{leFormulaire}</div>
+        </div>
       ) : (
-        <form noValidate onSubmit={soumettre} className="space-y-4 rounded-lg border border-border bg-card p-6 md:p-8">
-          {champs.map((c) => (
-            <div key={c} className="space-y-1.5">
-              <Label htmlFor={`contact-${c}`}>{libelle[c]}</Label>
-              {c === 'message'
-                ? <Textarea id={`contact-${c}`} name={c} rows={5} maxLength={LONGUEUR[c]} aria-invalid={Boolean(erreurs[c])} />
-                : <Input id={`contact-${c}`} name={c} type={c === 'courriel' ? 'email' : c === 'telephone' ? 'tel' : 'text'} autoComplete={c === 'nom' ? 'name' : c === 'courriel' ? 'email' : 'tel'} maxLength={LONGUEUR[c]} aria-invalid={Boolean(erreurs[c])} />}
-              {erreurs[c] ? <p className="text-sm text-destructive">{erreurs[c]}</p> : null}
-            </div>
-          ))}
-          {etat.forme === 'refus' ? <p role="alert" className="text-sm text-destructive">{etat.raison} — {etat.geste}</p> : null}
-          <button type="submit" disabled={etat.forme === 'envoi'} className={cn(buttonVariants({ size: 'lg' }), 'w-full rounded-bouton')}>{etat.forme === 'envoi' ? L.envoiEnCours : L.envoyer}</button>
-        </form>
+        <div className="grid gap-10 md:grid-cols-[1fr_1.4fr]"><div className="space-y-5">{entete}{lesCoordonnees}</div>{leFormulaire}</div>
       )}
     </section>
   );
@@ -282,7 +321,7 @@ export function QuestionsFrequentes({ surtitre, titre, questions, section }: {
   readonly surtitre?: string; readonly titre: string; readonly questions: readonly { readonly question: string; readonly reponse: ReactNode }[]; readonly section?: string;
 }) {
   return (
-    <section data-piece="questions" {...lEspacement(section ?? titre).attributs} className={cn('grid gap-8 md:grid-cols-[1fr_1.6fr]', lEspacement(section ?? titre).classe)}>
+    <section data-piece="questions" {...lEspacement(section ?? titre).attributs} className={cn('grid gap-8 md:grid-cols-[1fr_1.6fr]', SEULE_DANS_LA_PAGE, lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} />
       <Accordion type="single" collapsible className="border-t border-border">
         {questions.map((q) => (
@@ -311,7 +350,7 @@ export function SectionAOnglets({ surtitre, titre, chapeau, onglets, cote = fals
   const premier = onglets[0]?.nom;
   if (!premier) return null;
   return (
-    <section data-piece="onglets" {...lEspacement(section ?? titre).attributs} className={cn('apparait', lEspacement(section ?? titre).classe)}>
+    <section data-piece="onglets" {...lEspacement(section ?? titre).attributs} className={cn('apparait', SEULE_DANS_LA_PAGE, lEspacement(section ?? titre).classe)}>
       <TeteDeSection surtitre={surtitre} titre={titre} chapeau={chapeau} />
       <Tabs defaultValue={premier} orientation={cote ? 'vertical' : 'horizontal'} className={cn('gap-8', cote && 'md:grid md:grid-cols-[minmax(12rem,1fr)_3fr] md:gap-12')}>
         <TabsList className={cn('w-full justify-start gap-6 overflow-x-auto rounded-none border-0 border-b border-border bg-transparent p-0 [scrollbar-width:none]',
