@@ -425,7 +425,7 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     const r = await servirLeMcp({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'get_design_guide', arguments: { project } } },
       { outils: c, langue: 'fr', gabaritPackageJson: GABARIT, noteDuChantier: async () => null }) as { result: { content: { type: string; mimeType?: string }[]; structuredContent: Record<string, unknown> } };
     const s = r.result.structuredContent;
-    expect((s.guide as string[]).join(' ')).toMatch(/six chapters.*search_images/);
+    expect((s.guide as string[]).join(' ')).toMatch(/chapters come from what THIS trade.*search_images/);
     expect((s.rules as string[]).some((t) => t.includes('search_images'))).toBe(true);
     expect((s.rules as string[]).some((t) => t.includes('`verifier`'))).toBe(false);
     expect(s._images).toBeUndefined();

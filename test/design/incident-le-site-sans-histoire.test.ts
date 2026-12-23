@@ -24,7 +24,7 @@ describe('le site raconte une histoire (22/12)', () => {
   });
   it('l’accueil est un récit en chapitres liés, jamais une liste de blocs d’information', () => {
     const guide = leGuideDeDesign(avecRecit).guide.join(' ');
-    expect(guide).toMatch(/tells a story in at least six chapters[\s\S]*never a list of information blocks[\s\S]*answers the question the previous one left/);
+    expect(guide).toMatch(/tells a story[\s\S]*never a list of information blocks[\s\S]*answers the question the previous one left/);
     expect(guide).not.toMatch(/six real sections/);
     expect(LE_LANGAGE.join(' ')).toMatch(/never a succession of information blocks[\s\S]*reordering the sections would break the story/);
     expect(CE_QUI_TRAHIT.join(' ')).toMatch(/stack of self-contained information blocks[\s\S]*instead, the story of `intention.recit`/);

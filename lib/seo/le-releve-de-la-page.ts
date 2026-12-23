@@ -20,11 +20,12 @@
 export const FORMES_RELEVEES = [
   'bande-d-appel', 'heros-centre', 'carrousel-d-ouverture',
   'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout', 'ligne-legale-absente',
-  'cartes-a-texte-seul', 'aplat-de-couleur', 'mot-souligne',
+  'cartes-a-texte-seul', 'aplat-de-couleur', 'mot-souligne', 'surtitres-partout',
 ] as const;
 export type FormeRelevee = (typeof FORMES_RELEVEES)[number];
 /** `dessin` (26/11) : le dessin le plus travaillé de l'accueil, `n` ses formes (0 : aucun dessin), `exemple` son titre. */
 /** `logo` (02/12) : les formes du SVG du lien de la marque de l'en-tête (0 : pas de SVG ; -1 : une image, le logo déposé). */
+/** `surtitres-partout` (23/12) : les titres de section précédés d'une petite ligne en capitales espacées. */
 export type ReleveDeLaPage = Readonly<Record<FormeRelevee | 'dessin' | 'logo', { readonly n: number; readonly exemple: string }>>;
 
 export const RELEVER_LA_PAGE = `(() => {
@@ -198,6 +199,19 @@ export const RELEVER_LA_PAGE = `(() => {
     if (t.querySelector('[data-piece="mot-souligne"]') || trait) noter('mot-souligne', t.textContent);
   }
 
+  // ── LES SURTITRES PARTOUT (23/12, Antoine : « oui » à « surtitres rares ») : combien de titres de section (h1, h2, hors
+  // chrome) ont, juste avant eux, une petite ligne en capitales espacées. Mesuré par le style (taille, casse, espacement),
+  // jamais par les mots.
+  for (const t of document.querySelectorAll('h1, h2')) {
+    if (t.closest('header, footer, nav')) continue;
+    const avant = t.previousElementSibling;
+    if (!avant || !avant.textContent || !avant.textContent.trim() || avant.textContent.trim().length > 80) continue;
+    const st = getComputedStyle(avant);
+    const petit = px(st.fontSize) <= 15;
+    const espace = px(st.letterSpacing) >= px(st.fontSize) * 0.06;
+    if (petit && espace && st.textTransform === 'uppercase') noter('surtitres-partout', avant.textContent);
+  }
+
   // ── LE DESSIN (26/11) : combien de formes porte le plus travaillé des dessins de l'accueil (les trames de la brique à part).
   releve['dessin'] = { n: 0, exemple: '' };
   for (const d of document.querySelectorAll('[data-piece="dessin"] svg')) {
@@ -206,7 +220,10 @@ export const RELEVER_LA_PAGE = `(() => {
   }
 
   // ── LE LOGO (02/12) : le lien de l'en-tête vers l'accueil porte-t-il un logo dessiné (un SVG, ses formes) ou le déposé ?
-  const marque = document.querySelector('header a[href="/"]');
+  // Le lien de la marque mène à l'accueil : rendue pour la capture, l'app est servie sous une base (/__vavi_base__/), si
+  // bien que son lien n'est jamais « / » (INCIDENT 23/12 : « le nom est en texte » dit sur trois sites qui avaient un logo).
+  const base = new URL(document.baseURI).pathname;
+  const marque = [...document.querySelectorAll('header a[href]')].find((a) => { const p = new URL(a.href, location.href).pathname; return p === '/' || p === base; }) || null;
   const svg = marque ? marque.querySelector('svg') : null;
   releve['logo'] = { n: svg ? [...svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline, line')].filter((e) => !e.closest('defs')).length : marque && marque.querySelector('img') ? -1 : 0, exemple: court(marque ? marque.textContent : '') };
 
