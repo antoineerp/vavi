@@ -170,3 +170,13 @@ describe('10/12 — l’ouverture centrée permise quand le sujet l’entoure', 
     expect(l).toMatch(/pill badge[\s\S]*instead[\s\S]*A centred opening is right when the subject itself surrounds the title[\s\S]*only logos the person gave/);
   });
 });
+
+describe('le mot souligné à la main (Antoine, 23/12 : « encore trop le design IA »)', () => {
+  it('ni le langage ni les règles ne le proposent plus, et il est dit parmi ce qui trahit un site généré', () => {
+    const guide = leLangageDe(unManifeste({ nature: 'site' }).direction).join('\n');
+    const proposes = guide.replace(CE_QUI_TRAHIT.join('\n'), '');
+    expect(proposes).not.toMatch(/MotSouligne|underlined by hand|word underlined/);
+    expect(CE_QUI_TRAHIT.some((l) => /headline underlined, circled/.test(l))).toBe(true);
+    expect(readFileSync('lib/design/regles/toutes.ts', 'utf8')).not.toMatch(/<MotSouligne/);
+  });
+});

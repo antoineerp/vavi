@@ -22,7 +22,7 @@ const icone = '<svg width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>
 const VALEURS = `<h2 style="font-size:72px">Nos valeurs</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:32px">${['Humaine', 'Éducative', 'Loisir', 'Plaisir et santé'].map((t) => `<div style="background:#fffdf7;border-radius:28px;padding:32px;min-height:180px"><h3>${t}</h3><p>Pour rencontrer et partager.</p></div>`).join('')}</div>`;
 const GENEREE = `<html><head>${STYLE}</head><body><header><nav><a href="/">Marque</a></nav></header><main>
 <section class="c" style="position:relative"><div class="halo"></div><span class="pill">Nouveau</span>
-<h1 class="grad">Le meilleur service pour tous vos besoins du quotidien</h1><p>Un sous-titre.</p>
+<h1 class="grad">Le meilleur <span style="position:relative">service<svg style="position:absolute;left:0;bottom:-6px;width:100%;height:8px" aria-hidden="true"><path d="M0 4 Q 50 0 100 4"/></svg></span> pour tous vos besoins du quotidien</h1><p>Un sous-titre.</p>
 <div><a class="btn" href="/a" style="background:#c2410c;color:#fff">Commencer</a><a class="btn" href="/b" style="border:1px solid #000">En savoir plus</a></div></section>
 <section class="c" style="background:#fdf2ea"><h2>Pourquoi nous</h2><div class="row">${[1, 2, 3].map(() => `<div><div class="ico">${icone}</div><h3>Rapide 🚀</h3></div>`).join('')}</div></section>
 <section class="c" style="background:#fff"><h2>En chiffres</h2><div class="row"><div><div class="n">500+</div>clients</div><div><div class="n">98%</div>satisfaits</div><div><div class="n">24/7</div>support</div></div></section>
@@ -58,9 +58,9 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     const vues = ceQuiTrahitLaPage(unManifeste({ nature: 'site' }), g).map((x) => x.what);
     expect(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.n > 0]))).toEqual({
       'bande-d-appel': true, 'heros-centre': true,
-      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, 'cartes-a-texte-seul': true, 'aplat-de-couleur': true, dessin: false, logo: false,
+      'carrousel-d-ouverture': false, 'icones-en-pastille': true, emojis: true, halos: true, 'degrade-etendu': true, 'meme-carte-partout': true, 'ligne-legale-absente': true, 'cartes-a-texte-seul': true, 'aplat-de-couleur': true, 'mot-souligne': true, dessin: false, logo: false,
     });
-    expect(vues.length).toBe(10);
+    expect(vues.length).toBe(11);
     // 04/12 (image d'Antoine) : la rangée « Nos valeurs », quatre cartes blanches à titre et phrase sur un fond uni, seule.
     const v = await relever(`<html><head>${STYLE}</head><body style="background:#ece7dd"><main>${VALEURS}</main></body></html>`);
     expect(v['cartes-a-texte-seul']).toEqual({ n: 4, exemple: 'Nos valeurs' });
