@@ -20,7 +20,7 @@ const CAS: Array<[string, Record<string, unknown>, string]> = [
   ['un réveil d’agent deviné (essai du 26/11)', { agents: [{ nom: 'resume', libelle: 'Résumé', dit: 'Résume les messages du jour.', reveil: { type: 'horaire', heure: '08:00' } }] }, 'lu comme {"type":"horaire","heure":8,"cadence":"quotidien"}'],
   ['un réveil d’agent en `quand`', { agents: [{ nom: 'resume', libelle: 'Résumé', dit: 'Résume les messages du jour.', reveil: { quand: 'horaire', heure: '8h' } }] }, '`reveil`'],
   ['un réveil d’agent en un mot', { agents: [{ nom: 'resume', libelle: 'Résumé', dit: 'Résume les messages du jour.', reveil: 'weekly' }] }, '"cadence":"hebdomadaire"'],
-  ['une police hors liste', { direction: { ...DIRECTION, polices: { titres: 'Merriweather', texte: 'Roboto' } } }, 'Fraunces à la place'],
+  ['une police hors liste', { direction: { ...DIRECTION, polices: { titres: 'Merriweather', texte: 'Roboto' } } }, 'Literata à la place'],
   ['un nom de table en mots', { tables: [{ ...devis, nom: 'Demandes de devis' }] }, 'nommée `demandes_de_devis`'],
   ['un champ sans libellé, nommé en mots', { tables: [{ ...devis, champs: [{ nom: 'Téléphone', type: 'phone' }] }] }, 'nommé `telephone`'],
   ['langues en chaîne', { langues: 'fr' }, '`langues` lu comme'],

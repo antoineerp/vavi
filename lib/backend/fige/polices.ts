@@ -35,6 +35,35 @@ export const POLICES: ReadonlyMap<string, Police> = new Map([
   variable('geist', 'Geist', 'sans-serif'),
   variable('jetbrains-mono', 'JetBrains Mono', 'monospace'),
   variable('geist-mono', 'Geist Mono', 'monospace'),
+  // HORS DU STYLE IA (Antoine, 23/12 : « les 24 ») : des polices que les générateurs ne prennent pas d'eux-mêmes, par usage.
+  // Sérifs de caractère.
+  variable('bodoni-moda', 'Bodoni Moda', 'serif'),
+  variable('literata', 'Literata', 'serif'),
+  variable('besley', 'Besley', 'serif'),
+  variable('petrona', 'Petrona', 'serif'),
+  variable('brygada-1918', 'Brygada 1918', 'serif'),
+  variable('alegreya', 'Alegreya', 'serif'),
+  // Grotesques avec du nerf.
+  variable('schibsted-grotesk', 'Schibsted Grotesk', 'sans-serif'),
+  variable('familjen-grotesk', 'Familjen Grotesk', 'sans-serif'),
+  variable('hanken-grotesk', 'Hanken Grotesk', 'sans-serif'),
+  variable('libre-franklin', 'Libre Franklin', 'sans-serif'),
+  variable('chivo', 'Chivo', 'sans-serif'),
+  variable('albert-sans', 'Albert Sans', 'sans-serif'),
+  // Sobres et très lisibles.
+  variable('public-sans', 'Public Sans', 'sans-serif'),
+  variable('ibm-plex-sans', 'IBM Plex Sans', 'sans-serif'),
+  variable('atkinson-hyperlegible-next', 'Atkinson Hyperlegible Next', 'sans-serif'),
+  variable('epilogue', 'Epilogue', 'sans-serif'),
+  variable('onest', 'Onest', 'sans-serif'),
+  variable('jost', 'Jost', 'sans-serif'),
+  // Affiche et étiquette.
+  variable('big-shoulders-display', 'Big Shoulders Display', 'sans-serif'),
+  variable('anybody', 'Anybody', 'sans-serif'),
+  variable('unbounded', 'Unbounded', 'sans-serif'),
+  variable('darker-grotesque', 'Darker Grotesque', 'sans-serif'),
+  variable('martian-mono', 'Martian Mono', 'monospace'),
+  variable('spline-sans-mono', 'Spline Sans Mono', 'monospace'),
 ]);
 
 export const NOMS_DES_POLICES = [...POLICES.keys()] as [string, ...string[]];
@@ -42,13 +71,50 @@ export const NOMS_DES_POLICES = [...POLICES.keys()] as [string, ...string[]];
 /**
  * Les polices que le propriétaire a retirées : une app livrée qui en porte une se relit et se construit encore, mais
  * aucune génération ne la propose ni ne la choisit. Ce qu'elle remplace : un catalogue entier proposé à chaque cadrage.
+ * 23/12 (Antoine, « on retire ») : celles que les IA prennent presque toujours, chacune avec la plus proche de celles qui
+ * restent (même famille, même allure), qui la remplace quand Claude en nomme une dans une direction nouvelle.
  */
-export const POLICES_RETIREES: ReadonlySet<string> = new Set(['Space Grotesk']);
+export const REMPLACANTES: ReadonlyMap<string, string> = new Map([
+  ['Space Grotesk', 'Schibsted Grotesk'], ['Inter', 'Public Sans'], ['DM Sans', 'Albert Sans'], ['Manrope', 'Onest'],
+  ['Plus Jakarta Sans', 'Hanken Grotesk'], ['Outfit', 'Jost'], ['Sora', 'Epilogue'], ['Syne', 'Familjen Grotesk'],
+  ['Geist', 'IBM Plex Sans'], ['Fraunces', 'Besley'], ['Playfair Display', 'Bodoni Moda'],
+]);
+export const POLICES_RETIREES: ReadonlySet<string> = new Set(REMPLACANTES.keys());
 export const POLICES_PROPOSEES = NOMS_DES_POLICES.filter((p) => !POLICES_RETIREES.has(p)) as [string, ...string[]];
 
-/** Les polices retirées qu'une direction prend, hors celles que l'app portait déjà. PUR. */
-export const lesPolicesRetirees = (d: { readonly polices: Readonly<Record<'titres' | 'texte', string>> }, avant?: { readonly polices: Readonly<Record<'titres' | 'texte', string>> }): string[] =>
-  [...new Set([d.polices.titres, d.polices.texte])].filter((p) => POLICES_RETIREES.has(p) && p !== avant?.polices.titres && p !== avant?.polices.texte);
+const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** Toutes les polices que nomme un app.json brut : sa direction et ses autres directions. PUR. */
+const lesPolicesNommees = (json: unknown): Set<string> => {
+  const j = objet(json) ? json : {};
+  const ds = [j.direction, ...(Array.isArray(j.autresDirections) ? j.autresDirections : [])];
+  return new Set(ds.flatMap((d) => (objet(d) && objet(d.polices) ? Object.values(d.polices).filter((v): v is string => typeof v === 'string') : [])));
+};
+
+/**
+ * Une police retirée que Claude nomme dans app.json, quand l'app ne la portait pas déjà (`avant`, l'app.json en place) :
+ * remplacée par sa plus proche, et DIT. Une app qui la portait la garde (zéro écrivain : rien ne change sans qu'on le
+ * demande). Ce qu'elle remplace : `lesPolicesRetirees`, jamais appelée, et un retrait qui n'était que des mots. PUR.
+ */
+export function lesPolicesRemplacees(json: unknown, avant?: unknown): { readonly valeur: unknown; readonly repare: readonly string[] } {
+  if (!objet(json)) return { valeur: json, repare: [] };
+  const deja = lesPolicesNommees(avant);
+  const repare: string[] = [];
+  const changer = (d: unknown): unknown => {
+    if (!objet(d) || !objet(d.polices)) return d;
+    const p: Record<string, unknown> = { ...d.polices };
+    for (const [cle, v] of Object.entries(p)) {
+      const r = typeof v === 'string' && !deja.has(v) ? REMPLACANTES.get(v) : undefined;
+      if (!r) continue;
+      repare.push(`the font « ${v} » is no longer offered (it marks sites made by an AI): ${r} instead, the closest one; choose another of the list if it suits the direction better`);
+      p[cle] = r;
+    }
+    return { ...d, polices: p };
+  };
+  const j: Record<string, unknown> = { ...json, direction: changer(json.direction) };
+  if (!('direction' in json)) delete j.direction;
+  if (Array.isArray(json.autresDirections)) j.autresDirections = json.autresDirections.map(changer);
+  return { valeur: j, repare: [...new Set(repare)] };
+}
 
 /** Un schéma JSON montré au modèle, sans les polices retirées dans ses énumérations. PUR. */
 export const sansLesPolicesRetirees = <T,>(schema: T): T =>

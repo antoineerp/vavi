@@ -22,7 +22,7 @@ describe('le langage visuel', () => {
   });
   it('avant le projet : comment écrire la direction, le langage, le guide de la nature', () => {
     const g = leGuideAvantLeProjet('boutique');
-    expect(g.direction.join(' ')).toMatch(/art director[\s\S]*Never violet[\s\S]*Space Grotesk is not proposed/);
+    expect(g.direction.join(' ')).toMatch(/art director[\s\S]*Never violet[\s\S]*they are no longer offered/);
     expect(g.langage.join(' ')).toMatch(/Typography is the design/);
     expect(g.guide.join(' ')).toMatch(/catalogue shows each product/);
   });
@@ -168,5 +168,15 @@ describe('10/12 — l’ouverture centrée permise quand le sujet l’entoure', 
   it('le gabarit reste interdit, l’ouverture centrée entourée du sujet est dite permise', () => {
     const l = CE_QUI_TRAHIT.find((x) => /centred hero/.test(x)) ?? '';
     expect(l).toMatch(/pill badge[\s\S]*instead[\s\S]*A centred opening is right when the subject itself surrounds the title[\s\S]*only logos the person gave/);
+  });
+});
+
+describe('le mot souligné à la main (Antoine, 23/12 : « encore trop le design IA »)', () => {
+  it('ni le langage ni les règles ne le proposent plus, et il est dit parmi ce qui trahit un site généré', () => {
+    const guide = leLangageDe(unManifeste({ nature: 'site' }).direction).join('\n');
+    const proposes = guide.replace(CE_QUI_TRAHIT.join('\n'), '');
+    expect(proposes).not.toMatch(/MotSouligne|underlined by hand|word underlined/);
+    expect(CE_QUI_TRAHIT.some((l) => /headline underlined, circled/.test(l))).toBe(true);
+    expect(readFileSync('lib/design/regles/toutes.ts', 'utf8')).not.toMatch(/<MotSouligne/);
   });
 });

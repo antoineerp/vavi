@@ -22,7 +22,7 @@ export const EXEMPLE_D_APP_JSON = {
   demandes: [],
   direction: {
     couleurs: { fond: '#f7f7f5', texte: '#1c1c1a', accent: '#1f5f8b', surface: '#ffffff', bordure: '#dcdcd6', second: '#c8794a', ancre: '#14232e' },
-    polices: { titres: 'Fraunces', texte: 'Inter' },
+    polices: { titres: 'Besley', texte: 'Public Sans' },
     rayon: 'doux', travail: 'affirme', couleursDemandees: false,
     registre: 'classique', mouvement: 'vivant', signatureVisuelle: 'photo', echelle: 'affirmee', verre: true, degrade: true,
     intention: {

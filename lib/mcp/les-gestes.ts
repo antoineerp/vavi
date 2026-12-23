@@ -22,6 +22,7 @@ import { derive } from '@/squelette/poser';
 import { lesFonctionsPasEncoreServies, ceQueClaudeEnFait } from '@/squelette/les-types-des-tables';
 import { estFige, CHEMINS_MONTRES, POSES_PAR_UN_OUTIL } from '@/squelette/registre';
 import { lireCeQueClaudeEnvoie, type Manifeste } from '@/lib/backend/app/manifeste';
+import { lesPolicesRemplacees } from '@/lib/backend/fige/polices';
 import { EXEMPLE_D_APP_JSON_TEXTE, EXEMPLE_DE_BOUTIQUE_TEXTE, LE_PANIER_EN_UNE_LIGNE } from '@/lib/backend/app/l-exemple-d-app-json';
 import { poserLaBase, type AppelDeLaBase } from '@/lib/relais/poser-la-base';
 import type { Projets, Projet } from '@/lib/projets/les-projets';
@@ -254,12 +255,17 @@ const laVente = (json: unknown): boolean => {
   return j.nature === 'boutique' || j.fonctions?.panier === true || j.vente !== undefined;
 };
 
-function leManifesteEnvoye(brut: unknown): Etape<Recu> {
+function leManifesteEnvoye(brut: unknown, avant?: string): Etape<Recu> {
   let json = brut;
   if (typeof brut === 'string') {
     try { json = JSON.parse(brut); } catch (e) { return bloque(refuser('app_json_refuse', `app.json is not valid JSON: ${(e as Error).message}.`, { fichier: 'app.json' })); }
   }
-  const r = lireCeQueClaudeEnvoie(json);
+  // Les polices retirées (23/12) : remplacées si l'app ne les portait pas déjà, et dit avec le reste.
+  let enPlace: unknown;
+  try { enPlace = avant === undefined ? undefined : JSON.parse(avant); } catch { enPlace = undefined; }
+  const polices = lesPolicesRemplacees(json, enPlace);
+  const lu = lireCeQueClaudeEnvoie(polices.valeur);
+  const r = { ...lu, repare: [...polices.repare, ...lu.repare] };
   // La forme attendue, entière, avec le refus : Claude corrige d'après elle, sans lire un autre projet (essai du 25/11).
   if (!r.ok) return bloque(refuser('app_json_refuse', `app.json does not hold: ${r.erreurs.slice(0, 20).join(' | ')}`, { fichier: 'app.json',
     geste: `Fix app.json at the places given in \`fait\`, then send it whole again. A complete valid app.json, to follow for its shape (never read another project of the person for it): ${
@@ -773,7 +779,7 @@ export async function configurerLeBackend(c: Contexte, a: { project: string; wor
   if (actuel !== undefined && a.read_fingerprint !== empreinteDuFichier(actuel)) {
     return refuser('conflit', 'app.json changed since you read it.', { fichier: 'app.json', fichiers: ['app.json'] });
   }
-  const recu = leManifesteEnvoye(a.app_json);
+  const recu = leManifesteEnvoye(a.app_json, actuel);
   if (!recu.ok) return recu.refus;
   const m = recu.valeur.manifeste;
   // La base d'abord : une déclaration que la base refuse n'entre pas dans le projet.

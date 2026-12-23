@@ -43,6 +43,8 @@ export const FORMES_QUI_TRAHISSENT = [
     auLieu: 'give each item what makes it real: an editorial list with its photo or drawing, one large featured item with the others smaller, a statement set large with the items woven in, a split with a photo, tabs; or write the items as one sentence' },
   { id: 'aplat-de-couleur', auMoins: 1, quoi: 'a large section painted in one saturated or dark plain colour, with hard edges against its neighbours (a pale tint is allowed)',
     auLieu: 'colour that fades: `fondu` on the section, or `bande-ancre` (it fades from the anchor towards the accent), a photo, or the page background' },
+  { id: 'mot-souligne', auMoins: 1, quoi: 'a word of a headline underlined or circled with a hand-drawn stroke',
+    auLieu: 'let the headline carry itself: its font, its size and its words; set one word apart, if needed, by the italic or the weight of the same family' },
 ] as const;
 
 export interface FormeQuiTrahit { readonly what: string; readonly found: string; readonly instead: string }

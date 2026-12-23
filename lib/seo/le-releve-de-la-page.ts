@@ -20,7 +20,7 @@
 export const FORMES_RELEVEES = [
   'bande-d-appel', 'heros-centre', 'carrousel-d-ouverture',
   'icones-en-pastille', 'emojis', 'halos', 'degrade-etendu', 'meme-carte-partout', 'ligne-legale-absente',
-  'cartes-a-texte-seul', 'aplat-de-couleur',
+  'cartes-a-texte-seul', 'aplat-de-couleur', 'mot-souligne',
 ] as const;
 export type FormeRelevee = (typeof FORMES_RELEVEES)[number];
 /** `dessin` (26/11) : le dessin le plus travaillé de l'accueil, `n` ses formes (0 : aucun dessin), `exemple` son titre. */
@@ -189,6 +189,13 @@ export const RELEVER_LA_PAGE = `(() => {
   for (const page of ['mentions-legales', 'confidentialite']) {
     const lie = [...document.querySelectorAll('a[href]')].some((a) => { try { return new URL(a.href, location.href).pathname.replace(/[/]+$/, '').endsWith('/' + page); } catch (e) { return false; } });
     if (!lie) noter('ligne-legale-absente', page);
+  }
+
+  // ── LE MOT SOULIGNÉ (Antoine, 23/12 : « encore trop le design IA ») : un mot d'un titre souligné ou entouré d'un trait
+  // dessiné, la brique d'hier ou un SVG posé en absolu dans un titre, sous ou autour de ses mots. Une forme, aucun mot lu.
+  for (const t of document.querySelectorAll('h1, h2, h3')) {
+    const trait = [...t.querySelectorAll('svg')].some((v) => getComputedStyle(v).position === 'absolute' && !!(v.parentElement && v.parentElement.textContent.trim()));
+    if (t.querySelector('[data-piece="mot-souligne"]') || trait) noter('mot-souligne', t.textContent);
   }
 
   // ── LE DESSIN (26/11) : combien de formes porte le plus travaillé des dessins de l'accueil (les trames de la brique à part).
