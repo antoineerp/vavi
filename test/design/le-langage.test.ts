@@ -22,7 +22,7 @@ describe('le langage visuel', () => {
   });
   it('avant le projet : comment écrire la direction, le langage, le guide de la nature', () => {
     const g = leGuideAvantLeProjet('boutique');
-    expect(g.direction.join(' ')).toMatch(/art director[\s\S]*Never violet[\s\S]*Space Grotesk is not proposed/);
+    expect(g.direction.join(' ')).toMatch(/art director[\s\S]*Never violet[\s\S]*they are no longer offered/);
     expect(g.langage.join(' ')).toMatch(/Typography is the design/);
     expect(g.guide.join(' ')).toMatch(/catalogue shows each product/);
   });

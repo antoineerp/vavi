@@ -8,7 +8,7 @@
  * majuscules ou des accents, `langues: "fr"`…), chacun coûtant un aller-retour à Claude et un « Erreur » à la personne.
  * Règle de vavi : réparer plutôt que refuser (Antoine, 25/11). PURE.
  */
-import { NOMS_DES_POLICES } from '../fige/polices';
+import { NOMS_DES_POLICES, POLICES } from '../fige/polices';
 
 interface Brut { [cle: string]: unknown }
 const objet = (x: unknown): x is Brut => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
@@ -28,7 +28,7 @@ const TYPES: Readonly<Record<string, string>> = {
   datetime: 'date_heure', timestamp: 'date_heure', date_time: 'date_heure',
   select: 'choix', enum: 'choix', liste: 'choix', file: 'fichier', photo: 'image', picture: 'image', relation: 'reference', ref: 'reference',
 };
-const SERIFS = new Set(['Fraunces', 'Playfair Display', 'Newsreader', 'Lora', 'EB Garamond', 'Cormorant']);
+const SERIFS = new Set([...POLICES].filter(([, p]) => p.repli === 'serif').map(([n]) => n));
 
 export function lesFormesReparees(json: unknown): { readonly valeur: unknown; readonly repare: readonly string[] } {
   if (!objet(json)) return { valeur: json, repare: [] };
@@ -74,7 +74,7 @@ export function lesFormesReparees(json: unknown): { readonly valeur: unknown; re
       const v = p[cle];
       if (typeof v !== 'string' || (NOMS_DES_POLICES as readonly string[]).includes(v)) continue;
       const exacte = NOMS_DES_POLICES.find((n) => n.toLowerCase() === v.trim().toLowerCase());
-      const remplace = exacte ?? (/serif|garamond|playfair|merriweather|georgia|times|baskerville|libre|crimson|cormorant|spectral|bodoni/i.test(v) && !/sans/i.test(v) ? 'Fraunces' : cle === 'titres' && SERIFS.has(String(p.texte)) ? 'Fraunces' : 'Inter');
+      const remplace = exacte ?? (/serif|garamond|playfair|merriweather|georgia|times|baskerville|libre|crimson|cormorant|spectral|bodoni/i.test(v) && !/sans/i.test(v) ? 'Literata' : cle === 'titres' && SERIFS.has(String(p.texte)) ? 'Literata' : 'Public Sans');
       dire(`la police « ${v} » n’est pas livrée par vavi : ${remplace} à la place`);
       p[cle] = remplace;
     }
