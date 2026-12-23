@@ -222,8 +222,10 @@ export const RELEVER_LA_PAGE = `(() => {
   // ── LE LOGO (02/12) : le lien de l'en-tête vers l'accueil porte-t-il un logo dessiné (un SVG, ses formes) ou le déposé ?
   // Le lien de la marque mène à l'accueil : rendue pour la capture, l'app est servie sous une base (/__vavi_base__/), si
   // bien que son lien n'est jamais « / » (INCIDENT 23/12 : « le nom est en texte » dit sur trois sites qui avaient un logo).
-  const base = new URL(document.baseURI).pathname;
-  const marque = [...document.querySelectorAll('header a[href]')].find((a) => { const p = new URL(a.href, location.href).pathname; return p === '/' || p === base; }) || null;
+  // Le routeur écrit ce lien sans barre finale (/__vavi_base__), la base en porte une : on compare sans elle.
+  const sansBarre = (p) => p.replace(/\\/+$/, '') || '/';
+  const base = sansBarre(new URL(document.baseURI).pathname);
+  const marque = [...document.querySelectorAll('header a[href]')].find((a) => { const p = sansBarre(new URL(a.href, location.href).pathname); return p === '/' || p === base; }) || null;
   const svg = marque ? marque.querySelector('svg') : null;
   releve['logo'] = { n: svg ? [...svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline, line')].filter((e) => !e.closest('defs')).length : marque && marque.querySelector('img') ? -1 : 0, exemple: court(marque ? marque.textContent : '') };
 
