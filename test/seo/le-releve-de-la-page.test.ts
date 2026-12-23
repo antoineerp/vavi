@@ -80,5 +80,8 @@ describe.runIf(process.env.VAVI_NAVIGATEUR === 'oui')('le relevé de la page ren
     const r = await relever(`<html><head>${STYLE}</head><body><header><a href="/__vavi_base__/"><svg width="40" height="40">${'<circle cx="10" cy="10" r="4"/>'.repeat(8)}</svg>Marque</a></header><main>${['Un', 'Deux', 'Trois'].map(titre).join('')}<section><h2>Seul</h2></section></main></body></html>`);
     expect(r['surtitres-partout']).toEqual({ n: 3, exemple: 'Un' });
     expect(r.logo.n).toBe(8);
+    // Le routeur écrit le lien de la marque sans barre finale (essai sur un site neuf, 23/12 : encore « le nom est en texte »).
+    const sansBarre = await relever(`<html><head>${STYLE}</head><body><header><a href="/__vavi_base__"><svg width="40" height="40">${'<path d="M0 0 L9 9"/>'.repeat(4)}</svg>Marque</a></header><main><h1>Titre</h1></main></body></html>`);
+    expect(sansBarre.logo.n).toBe(4);
   }, 60_000);
 });
