@@ -6,7 +6,8 @@ import { autoriser } from '@/lib/mcp/l-autorisation';
 import { compteDeLaSession, leCourrielDuCompte, lesBranchementsReels } from '@/lib/mcp/le-contexte-reel';
 import { adresseDeLaPlateforme } from '@/lib/mcp/l-adresse';
 import { lEmpreinteDeLaTentative } from '@/lib/administration/les-tentatives-du-connecteur';
-import { noterUneTentative } from '@/lib/administration/sur-supabase';
+import { leCompteApresLAccord, noterUneTentative } from '@/lib/administration/sur-supabase';
+import { laLangueConnue, montrerLeGuideApresLAccord } from '@/lib/administration/le-premier-pas';
 import { clientDeService } from '@/lib/supabase/service';
 import { lAdresseDuClient, LIMITES, tropDAppels, uneFenetre } from '@/lib/mcp/les-limites';
 
@@ -25,5 +26,19 @@ export async function POST(requete: Request) {
   const o = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;
   const empreinte = lEmpreinteDeLaTentative(o.client_id, o.code_challenge);
   if (empreinte) await noterUneTentative(clientDeService(), empreinte, r.valeur.compte).catch(() => undefined);
-  return Response.json({ redirection: r.valeur.redirection });
+  // Le premier pas après l'accord (29/12, `le-premier-pas.ts`) : la langue du navigateur gardée sur le compte s'il n'en a
+  // pas (le courriel de relance l'écrira dans la bonne), et le guide montré à qui n'a encore aucun projet. Rien de cela ne
+  // retarde ni n'empêche le retour vers Claude.
+  const guide = await (async () => {
+    try {
+      const base = clientDeService();
+      const langue = laLangueConnue(o.langue);
+      const u = await base.auth.admin.getUserById(r.valeur.compte);
+      const meta = (u.data?.user?.user_metadata ?? {}) as Record<string, unknown>;
+      if (langue && !laLangueConnue(meta.langue)) await base.auth.admin.updateUserById(r.valeur.compte, { user_metadata: { ...meta, langue } });
+      const etat = await leCompteApresLAccord(base, r.valeur.compte, u.data?.user?.email ?? null);
+      return etat ? montrerLeGuideApresLAccord(etat) : false;
+    } catch { return false; }
+  })();
+  return Response.json({ redirection: r.valeur.redirection, ...(guide ? { premierPas: true } : {}) });
 }

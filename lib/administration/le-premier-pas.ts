@@ -130,3 +130,112 @@ export function lesComptesSansBranchement(comptes: readonly UnCompte[], branches
 export function lesComptesJamaisEntres(comptes: readonly UnCompte[], exclus: ReadonlySet<string>, depuis: string): number {
   return comptes.filter((c) => c.creeLe.slice(0, 10) >= depuis && !c.derniereConnexion && !exclus.has(c.id)).length;
 }
+
+/*
+ * LA RELANCE DU PREMIER PROJET (Antoine, 29/12 : « Oui, relancer et guider ») — trois inscrits de décembre ont branché Claude,
+ * autorisé vavi, puis rien : aucun appel, aucun projet (L. 28/12, S. 22/12). Le rappel du branchement les excluait : ils
+ * avaient branché. Deux pièces, le même guide (le premier message de « Commencer », prêt à envoyer à Claude) :
+ *   · juste après « Autoriser », avant le retour vers Claude, la page montre ce message et le copie en revenant ;
+ *   · UN courriel par compte, 3 heures après le premier accord, s'il n'a toujours aucun projet, jamais au-delà de 14 jours,
+ *     jamais à un administrateur, jamais à un invité sur le projet d'un autre (il n'a pas à créer de projet).
+ * Remplace : rien (l'étape n'avait aucune relance). Même tournée que le rappel du branchement (`/api/compte/relance`).
+ */
+export const CHEMIN_DE_LA_MIGRATION_DE_LA_RELANCE_DU_PREMIER_PROJET = 'supabase/migrations/20261229110000_la_relance_du_premier_projet.sql';
+
+export const SQL_DE_LA_RELANCE_DU_PREMIER_PROJET = String.raw`
+-- UNE RELANCE « ÉCRIVEZ À CLAUDE » PAR COMPTE BRANCHÉ SANS PROJET : prise avant l'envoi, deux tournées n'écrivent pas deux fois.
+CREATE TABLE IF NOT EXISTS public.vavi_relances_du_premier_projet (
+  compte UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  envoyee_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.vavi_relances_du_premier_projet ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vavi_relances_du_premier_projet FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.vavi_relances_du_premier_projet TO service_role;
+NOTIFY pgrst, 'reload schema';
+`;
+
+/** PURE — le texte de la migration. */
+export function laMigrationDeLaRelanceDuPremierProjet(): string {
+  return [
+    '-- LA RELANCE DU PREMIER PROJET — écrite par scripts/ecrire-la-migration-du-socle.ts depuis lib/administration/le-premier-pas.ts.',
+    '-- Ne pas modifier à la main : modifier la source, puis relancer le script.',
+    SQL_DE_LA_RELANCE_DU_PREMIER_PROJET.trim(), '',
+  ].join('\n');
+}
+
+/** La relance part 3 heures après le premier accord donné à Claude, jamais plus de 14 jours après. */
+export const FENETRE_DE_LA_RELANCE_DU_PREMIER_PROJET_MS = 14 * 24 * HEURE_MS;
+
+export interface FaitsDeLaRelanceDuPremierProjet {
+  readonly comptes: readonly UnCompte[];
+  /** Le premier accord donné à Claude par chaque compte (ms). */
+  readonly autorisesLe: ReadonlyMap<string, number>;
+  /** Les comptes déjà relancés pour leur premier projet. */
+  readonly relances: ReadonlySet<string>;
+  readonly avecUnProjet: ReadonlySet<string>;
+  /** Les comptes invités sur le projet d'un autre (invitation à leur adresse, ou branchement d'invité). */
+  readonly invites: ReadonlySet<string>;
+  readonly exclus: ReadonlySet<string>;
+  readonly maintenant: number;
+}
+
+/** PURE — les comptes à relancer maintenant : Claude autorisé depuis 3 heures à 14 jours, aucun projet (même à la corbeille),
+ * jamais relancés, ni invités ni administrateurs, avec une adresse. */
+export function lesComptesARelancerPourLeProjet(f: FaitsDeLaRelanceDuPremierProjet): readonly UnCompte[] {
+  return f.comptes.filter((c) => {
+    const accord = f.autorisesLe.get(c.id);
+    if (!c.courriel || accord === undefined || !Number.isFinite(accord)) return false;
+    const age = f.maintenant - accord;
+    return age >= ATTENTE_DU_RAPPEL_MS && age <= FENETRE_DE_LA_RELANCE_DU_PREMIER_PROJET_MS
+      && !f.relances.has(c.id) && !f.avecUnProjet.has(c.id) && !f.invites.has(c.id) && !f.exclus.has(c.id);
+  });
+}
+
+/** PURE — le guide se montre après « Autoriser » au compte qui n'a encore aucun projet et n'est l'invité de personne. */
+export const montrerLeGuideApresLAccord = (o: { readonly aUnProjet: boolean; readonly estInvite: boolean }): boolean => !o.aUnProjet && !o.estInvite;
+
+/** PURE — la langue d'un navigateur ou d'un compte, réduite à celles de vavi ; `null` si on ne la connaît pas. */
+export function laLangueConnue(v: unknown): 'fr' | 'en' | null {
+  if (typeof v !== 'string') return null;
+  const l = v.trim().toLowerCase();
+  return l.startsWith('fr') ? 'fr' : l.startsWith('en') ? 'en' : null;
+}
+
+/** PURE — le courriel de la relance du premier projet, au vous, en texte seul : le lien qui ouvre une conversation de
+ * Claude.ai avec le premier message déjà écrit, ce message à copier, trois exemples de projets. Langue inconnue
+ * (`null`) : les deux, le français d'abord. `premiers` : le premier message de « Commencer » dans chaque langue. */
+export function leCourrierDuPremierProjet(o: { readonly langue: 'fr' | 'en' | null; readonly premiers: { readonly fr: string; readonly en: string } }): { readonly sujet: string; readonly texte: string } {
+  const fr = [
+    'Bonjour,', '',
+    'Claude est bien relié à votre compte vavi. Il ne reste qu’à lui écrire : c’est en conversation avec Claude que votre site ou votre app se construit.', '',
+    '1. Ouvrez ce lien : une nouvelle conversation de Claude s’ouvre avec le premier message déjà écrit.',
+    `   ${lienDuPremierMessage(o.premiers.fr)}`,
+    '2. Ajoutez votre projet en une phrase à la fin, puis envoyez.',
+    '3. Claude vous pose ses questions une par une, puis vous montre un premier aperçu. Rien n’est mis en ligne sans vous.', '',
+    'Le message, si vous préférez le copier :',
+    `   ${o.premiers.fr.trim()} …`, '',
+    'Exemples de projets : « un site pour mon cabinet de kinésithérapie, avec la prise de rendez-vous », « une boutique pour vendre mes céramiques », « une app pour suivre les interventions de mon équipe ».', '',
+    'Si Claude ne parle pas de vavi, vérifiez dans le menu des outils de la conversation que le connecteur vavi est activé.', '',
+    'Une question, un blocage ? Répondez simplement à ce courriel.', '',
+    '— vavi', '',
+    'C’est le seul courriel à ce sujet.',
+  ];
+  const en = [
+    'Hello,', '',
+    'Claude is connected to your vavi account. All that is left is to write to it: your site or app is built in a conversation with Claude.', '',
+    '1. Open this link: a new Claude conversation opens with the first message already written.',
+    `   ${lienDuPremierMessage(o.premiers.en)}`,
+    '2. Add your project in one sentence at the end, then send.',
+    '3. Claude asks its questions one at a time, then shows you a first preview. Nothing goes online without you.', '',
+    'The message, if you prefer to copy it:',
+    `   ${o.premiers.en.trim()} …`, '',
+    'Project examples: “a site for my physiotherapy practice, with online booking”, “a shop to sell my ceramics”, “an app to track my team’s jobs”.', '',
+    'If Claude does not mention vavi, check in the conversation’s tools menu that the vavi connector is turned on.', '',
+    'A question, stuck somewhere? Just reply to this email.', '',
+    '— vavi', '',
+    'This is the only email about it.',
+  ];
+  const sujets = { fr: 'Claude est prêt : votre premier message est écrit', en: 'Claude is ready: your first message is written' };
+  if (o.langue) return { sujet: sujets[o.langue], texte: (o.langue === 'fr' ? fr : en).join('\n') };
+  return { sujet: `${sujets.fr} / ${sujets.en}`, texte: [...fr, '', '———— English ————', '', ...en].join('\n') };
+}

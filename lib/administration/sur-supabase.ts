@@ -151,3 +151,40 @@ export async function lesFaitsDuRappel(base: Pick<SupabaseClient, 'from'>): Prom
     avecUnProjet: new Set(v(p).map((x) => x.proprietaire)),
   } };
 }
+
+/** Les faits de la relance du premier projet (`lesComptesARelancerPourLeProjet`) : le premier accord de chaque compte,
+ * les comptes déjà relancés, ceux qui ont un projet, et les invités (adresses invitées, comptes à branchement d'invité). */
+export async function lesFaitsDeLaRelanceDuPremierProjet(base: Pick<SupabaseClient, 'from'>): Promise<Issue<{
+  autorisesLe: Map<string, number>; relances: Set<string>; avecUnProjet: Set<string>; adressesInvitees: Set<string>; comptesInvites: Set<string> }>> {
+  const [t, r, p, i, b] = await Promise.all([
+    parPages<{ compte: string; autorisee_le: string }>((de, x) => base.from('vavi_tentatives_du_connecteur').select('compte, autorisee_le').not('compte', 'is', null).not('autorisee_le', 'is', null).order('empreinte').range(de, x)),
+    parPages<{ compte: string }>((de, x) => base.from('vavi_relances_du_premier_projet').select('compte').order('compte').range(de, x)),
+    parPages<{ proprietaire: string }>((de, x) => base.from('vavi_projets').select('proprietaire').order('id').range(de, x)),
+    parPages<{ courriel: string }>((de, x) => base.from('vavi_invites').select('courriel').order('projet').order('courriel').range(de, x)),
+    parPages<{ compte: string }>((de, x) => base.from('vavi_branchements').select('compte').not('invite', 'is', null).order('attache').range(de, x)),
+  ]);
+  // Sans l'un de ces faits, on ne sait pas qui relancer : on n'écrit à personne.
+  for (const x of [t, r, p, i, b]) if (!x.lu) return { lu: false, pourquoi: x.pourquoi };
+  const v = <T>(x: Issue<readonly T[]>): readonly T[] => (x.lu ? x.valeur : []);
+  const autorisesLe = new Map<string, number>();
+  for (const x of v(t)) { const d = Date.parse(x.autorisee_le); if (Number.isFinite(d) && !(d >= (autorisesLe.get(x.compte) ?? Infinity))) autorisesLe.set(x.compte, d); }
+  return { lu: true, valeur: {
+    autorisesLe,
+    relances: new Set(v(r).map((x) => x.compte)),
+    avecUnProjet: new Set(v(p).map((x) => x.proprietaire)),
+    adressesInvitees: new Set(v(i).map((x) => x.courriel.toLowerCase())),
+    comptesInvites: new Set(v(b).map((x) => x.compte)),
+  } };
+}
+
+/** Après l'accord donné à Claude : le compte a-t-il un projet, est-il l'invité de quelqu'un (`montrerLeGuideApresLAccord`).
+ * `null` : illisible, le guide ne se montre pas (jamais il ne retarde le retour vers Claude). */
+export async function leCompteApresLAccord(base: Pick<SupabaseClient, 'from'>, compte: string, courriel: string | null): Promise<{ aUnProjet: boolean; estInvite: boolean } | null> {
+  const [p, b, i] = await Promise.all([
+    base.from('vavi_projets').select('id').eq('proprietaire', compte).limit(1),
+    base.from('vavi_branchements').select('attache').eq('compte', compte).not('invite', 'is', null).limit(1),
+    courriel ? base.from('vavi_invites').select('projet').eq('courriel', courriel.toLowerCase()).limit(1) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (p.error || b.error || i.error) return null;
+  return { aUnProjet: (p.data ?? []).length > 0, estInvite: (b.data ?? []).length > 0 || (i.data ?? []).length > 0 };
+}
