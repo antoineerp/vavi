@@ -608,7 +608,8 @@ describe('des sites aussi riches qu’en août (Antoine, 25/11)', () => {
     expect(etat.to_tidy.map((x) => x.why)).toContain('missing_file');
     const ch = (await ok('ouvrir_chantier', { project, intention: 'ranger', resume: true })).project_notes as { to_tidy: unknown[] };
     expect(ch.to_tidy.length).toBeGreaterThan(0);
-    const rangees = '## Client\n- a client\n## Brand\n- teal buttons\n## Decisions\n- 2026-12-10: teal and blue charter\n## Requests\n- 2026-12-11: still to do: the contact page';
+    // Une demande d'aujourd'hui : écrite au 11/12 en dur, elle devenait « ancienne » (plus de 14 jours) le 26/12 et le test rougissait.
+    const rangees = `## Client\n- a client\n## Brand\n- teal buttons\n## Decisions\n- 2026-12-10: teal and blue charter\n## Requests\n- ${new Date().toISOString().slice(0, 10)}: still to do: the contact page`;
     const r = await ok('write_notes', { project, notes: rangees, read_fingerprint: (w.notes as { fingerprint: string }).fingerprint });
     expect(r.notes).not.toHaveProperty('to_tidy');
     expect(r.notes).not.toHaveProperty('template');
