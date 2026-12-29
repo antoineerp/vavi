@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lesComptesJamaisEntres, ATTENTE_DU_RAPPEL_MS, FENETRE_DU_RAPPEL_MS, laMigrationDuPremierPas, leCourrierDeRappel, lesComptesARappeler, lesComptesSansBranchement, lienDuPremierMessage } from '@/lib/administration/le-premier-pas';
+import { lesComptesJamaisEntres, ATTENTE_DU_RAPPEL_MS, FENETRE_DU_RAPPEL_MS, laMigrationDuPremierPas, leCourrierDeRappel, lesComptesARappeler, lesComptesSansBranchement, lienDuPremierMessage, lesComptesARelancerPourLeProjet, FENETRE_DE_LA_RELANCE_DU_PREMIER_PROJET_MS, montrerLeGuideApresLAccord, laLangueConnue, leCourrierDuPremierProjet, laMigrationDeLaRelanceDuPremierProjet } from '@/lib/administration/le-premier-pas';
+import { TEXTES } from '@/app/_partage/textes';
 import { ceQuiSupprime } from '../../scripts/appliquer-les-migrations';
 import { laVraieConnexion, type UnCompte } from '@/lib/administration/le-tableau';
 
@@ -72,4 +73,59 @@ it('la migration ne supprime aucune donnée et pose le rappel toutes les heures'
   const sql = laMigrationDuPremierPas();
   expect(ceQuiSupprime(sql)).toBeNull();
   expect(sql).toMatch(/cron\.schedule\('vavi-relance-du-branchement'/);
+});
+
+describe('la relance du premier projet (29/12 : Claude branché, aucun projet)', () => {
+  const accordIl = (ms: number) => maintenant - ms;
+  const relance = (comptes: UnCompte[], autorises: Record<string, number>, o: Partial<Parameters<typeof lesComptesARelancerPourLeProjet>[0]> = {}) =>
+    lesComptesARelancerPourLeProjet({ comptes, autorisesLe: new Map(Object.entries(autorises)), relances: vide, avecUnProjet: vide, invites: vide, exclus: vide, maintenant, ...o }).map((c) => c.id);
+  it('relance le compte qui a autorisé Claude sans créer de projet (le cas du 28/12), que le rappel du branchement excluait', () => {
+    const c = compte('l', 20 * 3600_000);
+    // INCIDENT : le rappel du branchement ne l'atteint pas (il a branché)…
+    expect(faits([c], { branches: new Set(['l']) })).toEqual([]);
+    // … la relance du premier projet, si.
+    expect(relance([c], { l: accordIl(17 * 3600_000) })).toEqual(['l']);
+  });
+  it('attend 3 heures après l’accord, et plus après 14 jours', () => {
+    expect(relance([compte('tot', 30 * 86_400_000), compte('vieux', 30 * 86_400_000)], { tot: accordIl(ATTENTE_DU_RAPPEL_MS - 1000), vieux: accordIl(FENETRE_DE_LA_RELANCE_DU_PREMIER_PROJET_MS + 1000) })).toEqual([]);
+  });
+  it('jamais sans accord, déjà relancé, avec un projet, invité, administrateur ou sans adresse', () => {
+    const age = 2 * 86_400_000, a = accordIl(86_400_000);
+    const ids = ['s', 'r', 'p', 'i', 'x', 'm'];
+    const comptes = ids.map((id) => compte(id, age, id === 'm' ? { courriel: null } : {}));
+    expect(relance(comptes, { r: a, p: a, i: a, x: a, m: a }, { relances: new Set(['r']), avecUnProjet: new Set(['p']), invites: new Set(['i']), exclus: new Set(['x']) })).toEqual([]);
+  });
+  it('le guide se montre après l’accord à qui n’a ni projet ni invitation', () => {
+    expect(montrerLeGuideApresLAccord({ aUnProjet: false, estInvite: false })).toBe(true);
+    expect(montrerLeGuideApresLAccord({ aUnProjet: true, estInvite: false })).toBe(false);
+    expect(montrerLeGuideApresLAccord({ aUnProjet: false, estInvite: true })).toBe(false);
+  });
+  it('lit la langue d’un navigateur', () => {
+    expect(laLangueConnue('fr-FR')).toBe('fr');
+    expect(laLangueConnue('en-KE')).toBe('en');
+    expect(laLangueConnue('de-DE')).toBeNull();
+    expect(laLangueConnue(undefined)).toBeNull();
+  });
+  const premiers = { fr: TEXTES.fr.commencer.premierTexte, en: TEXTES.en.commencer.premierTexte };
+  it('le courriel ouvre la conversation de Claude avec le premier message déjà écrit, au vous, une seule fois', () => {
+    const m = leCourrierDuPremierProjet({ langue: 'fr', premiers });
+    expect(m.texte).toContain(lienDuPremierMessage(premiers.fr));
+    expect(m.texte).toContain(premiers.fr.trim());
+    expect(m.texte).not.toMatch(/\btu\b|\bton\b|\bta\b/);
+    expect(m.texte).toMatch(/seul courriel/);
+    expect(m.texte).not.toMatch(/English/);
+    expect(leCourrierDuPremierProjet({ langue: 'en', premiers }).texte).toContain(lienDuPremierMessage(premiers.en));
+  });
+  it('langue inconnue : les deux langues, le français d’abord', () => {
+    const m = leCourrierDuPremierProjet({ langue: null, premiers });
+    expect(m.texte.indexOf(lienDuPremierMessage(premiers.fr))).toBeLessThan(m.texte.indexOf(lienDuPremierMessage(premiers.en)));
+    expect(m.sujet).toMatch(/Claude est prêt.*Claude is ready/);
+  });
+  it('ne dit jamais à Claude de ne pas utiliser autre chose (règle de l’annuaire, 14/12)', () => {
+    const m = leCourrierDuPremierProjet({ langue: null, premiers });
+    expect(m.texte).not.toMatch(/n’utilise pas|ne pas utiliser|do not use|don’t use|only vavi|seulement vavi/i);
+  });
+  it('la migration ne supprime aucune donnée', () => {
+    expect(ceQuiSupprime(laMigrationDeLaRelanceDuPremierProjet())).toBeNull();
+  });
 });
